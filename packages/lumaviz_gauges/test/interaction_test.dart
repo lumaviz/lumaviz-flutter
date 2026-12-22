@@ -38,7 +38,7 @@ List<LvPointer> _needle(List<double> v, void Function(int, double) set) =>
       LvGaugeNeedle(
         value: v[0],
         draggable: true,
-        onValueChanged: (double x) => set(0, x),
+        onChanged: (double x) => set(0, x),
       ),
     ];
 
@@ -107,7 +107,7 @@ void main() {
               value: v[0],
               draggable: true,
               step: 5,
-              onValueChanged: (double x) => set(0, x),
+              onChanged: (double x) => set(0, x),
             ),
           ],
         ),
@@ -141,7 +141,7 @@ void main() {
         host(
           LvRadialGauge(
             pointers: <LvPointer>[
-              LvGaugeNeedle(value: 50, onValueChanged: changes.add),
+              LvGaugeNeedle(value: 50, onChanged: changes.add),
             ],
           ),
         ),
@@ -208,13 +208,13 @@ void main() {
             LvGaugeBar(
               value: v[0],
               draggable: true,
-              onValueChanged: (double x) => set(0, x),
+              onChanged: (double x) => set(0, x),
             ),
             LvGaugeMarker(
               value: v[1],
               draggable: true,
               offset: 40,
-              onValueChanged: (double x) => set(1, x),
+              onChanged: (double x) => set(1, x),
             ),
           ],
         ),
@@ -251,7 +251,7 @@ void main() {
               LvGaugeMarker(
                 value: v[i],
                 draggable: true,
-                onValueChanged: (double x) => set(i, x),
+                onChanged: (double x) => set(i, x),
               ),
           ];
       await tester.pumpWidget(_gauge(<double>[50, 50], two));
@@ -279,7 +279,7 @@ void main() {
             LvGaugeMarker(
               value: v[1],
               draggable: true,
-              onValueChanged: (double x) => set(1, x),
+              onChanged: (double x) => set(1, x),
             ),
           ],
         ),
@@ -318,7 +318,7 @@ void main() {
                     LvGaugeNeedle(
                       value: 50,
                       draggable: on,
-                      onValueChanged: changes.add,
+                      onChanged: changes.add,
                     ),
                   ],
                 ),
@@ -493,7 +493,7 @@ void main() {
               value: v[0],
               draggable: true,
               step: 5,
-              onValueChanged: (double x) => set(0, x),
+              onChanged: (double x) => set(0, x),
             ),
           ],
           textDirection: TextDirection.rtl,
@@ -519,9 +519,9 @@ void main() {
         _gauge(
           <double>[20, 50, 80],
           (List<double> v, void Function(int, double) set) => <LvPointer>[
-            LvGaugeBar(value: v[0], draggable: true, onValueChanged: (_) {}),
-            LvGaugeNeedle(value: v[1], draggable: true, onValueChanged: (_) {}),
-            LvGaugeMarker(value: v[2], draggable: true, onValueChanged: (_) {}),
+            LvGaugeBar(value: v[0], draggable: true, onChanged: (_) {}),
+            LvGaugeNeedle(value: v[1], draggable: true, onChanged: (_) {}),
+            LvGaugeMarker(value: v[2], draggable: true, onChanged: (_) {}),
           ],
         ),
       );
@@ -585,11 +585,7 @@ void main() {
       Widget gauge({required bool draggable}) => host(
         LvRadialGauge(
           pointers: <LvPointer>[
-            LvGaugeMarker(
-              value: 40,
-              draggable: draggable,
-              onValueChanged: (_) {},
-            ),
+            LvGaugeMarker(value: 40, draggable: draggable, onChanged: (_) {}),
           ],
         ),
       );
@@ -626,7 +622,7 @@ void main() {
               value: v[0],
               draggable: true,
               semanticLabel: 'Speed',
-              onValueChanged: (double x) => set(0, x),
+              onChanged: (double x) => set(0, x),
             ),
           ],
         ),
@@ -670,7 +666,7 @@ void main() {
               value: v[0],
               draggable: true,
               step: 0.5,
-              onValueChanged: (double x) => set(0, x),
+              onChanged: (double x) => set(0, x),
             ),
           ],
           axes: const <LvArcAxis>[

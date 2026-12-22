@@ -177,7 +177,7 @@ class _LvRadialGaugeState extends State<LvRadialGauge>
   /// Reports [value] for pointer [i], if it differs from what it shows.
   void _report(int i, double value) {
     final LvPointer p = widget.pointers[i];
-    if (value != p.value) p.onValueChanged?.call(value);
+    if (value != p.value) p.onChanged?.call(value);
   }
 
   void _onDragStart(int i) {
@@ -347,7 +347,7 @@ class _LvRadialGaugeState extends State<LvRadialGauge>
     final double value = scale.clamp(p.value);
     final double up = _adjusted(scale, p, _Adjust.up);
     final double down = _adjusted(scale, p, _Adjust.down);
-    final bool adjustable = p.onValueChanged != null;
+    final bool adjustable = p.onChanged != null;
     return _PointerControl(
       focusNode: _focusNode(i),
       label: p.semanticLabel ?? widget.semanticLabel ?? 'Gauge',

@@ -22,7 +22,7 @@ typedef LvPointerPainter = void Function(Canvas canvas, Size size, Color color);
 /// Pointers animate to a new [value] (see
 /// [LvRadialGauge.animationDuration]). A [draggable] pointer can also be
 /// moved by the user, with a finger, the mouse, the arrow keys or a screen
-/// reader, and reports the new value through [onValueChanged]. The gauge
+/// reader, and reports the new value through [onChanged]. The gauge
 /// does not change [value] itself: rebuild it with the reported value, as
 /// with a slider.
 @immutable
@@ -33,7 +33,7 @@ sealed class LvPointer {
     this.color,
     this.draggable = false,
     this.step,
-    this.onValueChanged,
+    this.onChanged,
     this.semanticLabel,
   }) : assert(axisIndex >= 0, 'axisIndex must not be negative'),
        assert(step == null || step > 0, 'step must be positive');
@@ -60,7 +60,7 @@ sealed class LvPointer {
 
   /// Called with the new value, already clamped to the axis and snapped to
   /// [step], when the user moves a [draggable] pointer.
-  final ValueChanged<double>? onValueChanged;
+  final ValueChanged<double>? onChanged;
 
   /// What a screen reader calls this pointer, such as "Speed". A draggable
   /// pointer without one takes the gauge's label.
@@ -72,7 +72,7 @@ sealed class LvPointer {
       other.color == color &&
       other.draggable == draggable &&
       other.step == step &&
-      other.onValueChanged == onValueChanged &&
+      other.onChanged == onChanged &&
       other.semanticLabel == semanticLabel;
 
   int get _hash => Object.hash(
@@ -81,7 +81,7 @@ sealed class LvPointer {
     color,
     draggable,
     step,
-    onValueChanged,
+    onChanged,
     semanticLabel,
   );
 }
@@ -101,7 +101,7 @@ final class LvGaugeNeedle extends LvPointer {
     super.color,
     super.draggable,
     super.step,
-    super.onValueChanged,
+    super.onChanged,
     super.semanticLabel,
     this.length = 0.75,
     this.width = 4,
@@ -173,7 +173,7 @@ final class LvGaugeMarker extends LvPointer {
     super.color,
     super.draggable,
     super.step,
-    super.onValueChanged,
+    super.onChanged,
     super.semanticLabel,
     this.shape = LvGaugeMarkerShape.circle,
     this.size = 16,
@@ -222,7 +222,7 @@ final class LvGaugeBar extends LvPointer {
     super.color,
     super.draggable,
     super.step,
-    super.onValueChanged,
+    super.onChanged,
     super.semanticLabel,
     this.origin,
     this.thickness,
