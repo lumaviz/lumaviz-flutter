@@ -74,3 +74,22 @@ First paint and memory:
    - `naive`: 32 to 38 ms frames. It also added about 4 GB of RSS, because the engine tessellates a 1M-segment path.
    - `fl_chart`: 96 to 105 ms frames, about 66 ms of them on the UI thread. It added 541 MB of RSS, including 72 MB for one `FlSpot` per point. First paint took 204 ms.
 4. **At 100k points** every candidate except fl\_chart (12 to 16 ms) stays under 8 ms. First paint was 14 ms for the prototypes and 43 ms for fl\_chart; the gate is 150 ms.
+
+## The real chart (Dec 22, 2026)
+
+`lumaviz` is `LvCartesianChart` from `lumaviz_charts` with a line series over the bench's `Float64List` columns, with the default axes, tick labels and grid lines on. Each pan or zoom frame moves the x-axis range, so every frame also redoes layout, ticks and labels. It ran right after a fresh `columns` run on the same idle Mac (`mac-1m-chart-*`, `mac-1m-chart-repeat-*`, `mac-100k-chart-*`).
+
+Frame time p95, ms, and (UI / raster):
+
+| Scenario | lumaviz 1M | lumaviz 1M, repeat | columns 1M | lumaviz 100k |
+| --- | --- | --- | --- | --- |
+| pan | 2.3 (2.3 / 1.3) | 2.3 (2.3 / 1.4) | 2.9 (0.6 / 2.9) | 1.7 |
+| zoom | 3.2 (3.2 / 1.2) | 3.1 (3.1 / 1.2) | 2.7 (2.3 / 2.7) | 1.9 |
+| full\_redraw | 5.3 (5.3 / 0.5) | 4.6 (4.6 / 0.5) | 3.4 (3.4 / 3.1) | 2.5 |
+| First paint (ms) | 24.4 | 21.5 | 14.9 | 16.6 |
+| Peak RSS (MB) | 153.2 | 153.1 | 158.4 | 139.4 |
+
+- **Within the gate:** at most 5.3 ms p95 at 1M points, against 8 ms. Phones are still to be measured.
+- **Raster is cheaper than the prototype.** The chart draws one `Path` per series, which rasters in about 1.3 ms against 2.9 ms for the prototype's `drawRawPoints` polygon, and joins thick or translucent lines properly. The UI thread pays for that path and for the axes: building the path, laying out ticks and labels.
+- **First paint** includes the first text layout. An earlier build read every point for bounds even with both axis ranges given and took 73 ms; it now reads bounds only for an axis that follows the data, and once per data object.
+

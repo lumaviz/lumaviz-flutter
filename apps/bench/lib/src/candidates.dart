@@ -3,15 +3,18 @@ import 'dart:ui';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:lumaviz_charts/lumaviz_charts.dart';
+import 'package:lumaviz_core/lumaviz_core.dart';
 
 import 'decimate.dart';
 import 'series.dart';
 
 const Color kLineColor = Color(0xFF3B5BDB);
 
-/// What is compared. The prototypes are not Lumaviz code: they stand in for
-/// `lumaviz_charts` until it exists, and set the numbers it must reach.
+/// What is compared. The prototypes are not Lumaviz code: they set the
+/// numbers `lumaviz_charts` must reach, and `lumaviz` is the real chart.
 enum Candidate {
+  lumaviz('lumaviz', 'lumaviz_charts LvCartesianChart, axes and labels on'),
   naive('naive', 'Naive CustomPainter (one Path through every point)'),
   flChart('fl_chart', 'fl_chart 1.3.2 LineChart'),
   columns('columns', 'Prototype: min-max over typed columns'),
@@ -33,11 +36,15 @@ enum Candidate {
 /// fl_chart needs an `FlSpot` per point, and the mapped prototype reads the
 /// app's own `Sample` objects.
 class PreparedData {
-  PreparedData._(this.series, {this.spots, this.samples});
+  PreparedData._(this.series, {this.spots, this.samples, this.xy});
 
   factory PreparedData.of(Candidate candidate, BenchSeries series) =>
       switch (candidate) {
         Candidate.naive || Candidate.columns => PreparedData._(series),
+        Candidate.lumaviz => PreparedData._(
+          series,
+          xy: LvXYColumns(x: series.xs, y: series.ys),
+        ),
         Candidate.flChart => PreparedData._(
           series,
           spots: List<FlSpot>.generate(
@@ -52,6 +59,9 @@ class PreparedData {
   final BenchSeries series;
   final List<FlSpot>? spots;
   final List<Sample>? samples;
+
+  /// The series' own columns, read in place by `lumaviz_charts`.
+  final LvXYColumns? xy;
 }
 
 /// Builds the chart for [candidate], following [range].
@@ -62,6 +72,16 @@ Widget buildChart(
 ) {
   final BenchSeries s = data.series;
   return switch (candidate) {
+    Candidate.lumaviz => ValueListenableBuilder<XRange>(
+      valueListenable: range,
+      builder: (BuildContext context, XRange r, Widget? _) => LvCartesianChart(
+        xAxis: LvNumericAxis(min: r.start, max: r.end),
+        yAxis: LvNumericAxis(min: s.minY, max: s.maxY),
+        series: <LvCartesianSeries>[
+          LvLineSeries(data: data.xy!, color: kLineColor, width: 1),
+        ],
+      ),
+    ),
     Candidate.naive => CustomPaint(
       painter: NaivePainter(s, range),
       size: Size.infinite,

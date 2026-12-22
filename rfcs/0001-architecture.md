@@ -28,7 +28,7 @@ Two problems drive this RFC.
 ### 1. Naming
 
 - Every public type in a Lumaviz package starts with `Lv`. That covers classes, enums, typedefs, extension types and mixins. Examples: `LvDataGrid`, `LvGridColumn`, `LvCartesianChart`, `LvLineSeries`, `LvRadialGauge`, `LvTheme`, `LvZoomBehavior`.
-- Members, parameters and named constructors carry no prefix: `LvLineSeries.columns(...)`, not `LvLineSeries.lvColumns(...)`.
+- Members, parameters and named constructors carry no prefix: `LvDataGrid.indexed(...)`, not `LvDataGrid.lvIndexed(...)`.
 - Package names stay `lumaviz_*`. Inside the code, "Lumaviz" appears only in docs.
 
 ### 2. Data model: no object per row, cell or point
@@ -80,21 +80,28 @@ LvDataGrid.indexed(
 
 #### Charts
 
-Every series takes one of two forms:
+Every series reads its points through an `LvXYData` from `lumaviz_core`, in one of three forms:
 
 ```dart
 // Fast path, for large or streaming data: the app's typed lists, zero copy.
-LvLineSeries.columns(x: xs, y: ys) // Float64List each
+LvLineSeries(data: LvXYColumns(x: xs, y: ys)) // Float64List each
 
 // Convenient path, for app models: read in place through mappers.
-LvLineSeries<Sale>(
-  data: sales,
-  x: (Sale s) => s.time.millisecondsSinceEpoch.toDouble(),
-  y: (Sale s) => s.amount,
+LvLineSeries(
+  data: LvXYMapped<Sale>(
+    sales,
+    x: (Sale s) => s.time.millisecondsSinceEpoch.toDouble(),
+    y: (Sale s) => s.amount,
+  ),
 )
+
+// No list at all: values by index.
+LvLineSeries(data: LvXYIndexed(length: n, x: (int i) => ..., y: (int i) => ...))
 ```
 
-- **Mapped series** keep no copy by default. The renderer calls the mappers only for points in the visible x-range. It finds that range by binary search, which assumes x is sorted (unsorted data is an open question).
+The data form is a separate object rather than a named constructor (`LvLineSeries.columns`), as first sketched, for two reasons. A named constructor can't introduce the `<T>` that mappers need. And a series that stored `double Function(T)` fields would fail at runtime when read through a `<dynamic>` view. A separate object also lets every series type, and later the trackball and tooltip, share one data form. Each form projects onto the screen with its own loop, so typed columns stay a direct read.
+
+- **Mapped series** keep no copy by default. The renderer calls the mappers only for points in the visible x-range. It finds that range by binary search, which assumes x never decreases. Debug builds check this when the data object is made. Unsorted data is an open question for scatter series.
 - **Downsampling** keeps one min-max summary per pixel column, so its memory follows the chart's width, not the data size.
 - **Streaming** uses a ring buffer over typed lists, owned by an `LvSeriesController`.
 
