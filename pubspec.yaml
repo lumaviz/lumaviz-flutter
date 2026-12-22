@@ -1,0 +1,36 @@
+name: lumaviz_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.13.0 # The Dart that ships with Flutter 3.47, the minimum supported.
+
+workspace:
+  - packages/lumaviz_core
+  - packages/lumaviz_charts
+  - packages/lumaviz_grid
+  - packages/lumaviz_gauges
+  - packages/lumaviz_material
+  - packages/lumaviz_cupertino
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  melos: ^8.11.1
+
+melos:
+  scripts:
+    analyze:
+      description: Analyze every package with the root analysis options.
+      run: flutter analyze
+    test:
+      description: Run the tests of every package that has them.
+      exec: flutter test
+      packageFilters:
+        dirExists: test
+    test:web:
+      description: Run the tests of every package that has them in Chrome.
+      exec: flutter test --platform chrome
+      packageFilters:
+        dirExists: test
+    check:widgets-only:
+      description: Fail if a component package imports Material or Cupertino.
+      run: sh tool/check_widgets_only.sh

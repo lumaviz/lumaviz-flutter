@@ -1,0 +1,17 @@
+# Dart and Flutter
+.dart_tool/
+build/
+pubspec.lock
+pubspec_overrides.yaml
+.flutter-plugins
+.flutter-plugins-dependencies
+coverage/
+
+# Editors and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Run logs hold local paths; the JSON results are kept.
+spikes/*/results/*.log

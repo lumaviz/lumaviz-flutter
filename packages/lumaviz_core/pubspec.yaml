@@ -1,0 +1,18 @@
+name: lumaviz_core
+description: "Shared engine for Lumaviz: scales, data sources, theme tokens and behaviours used by the chart, grid and gauge packages."
+version: 0.1.0-dev.1
+repository: https://github.com/lumaviz/lumaviz-flutter/tree/main/packages/lumaviz_core
+issue_tracker: https://github.com/lumaviz/lumaviz-flutter/issues
+# Nothing goes to pub.dev before 0.1.0: empty placeholder packages count as
+# name-squatting there.
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
