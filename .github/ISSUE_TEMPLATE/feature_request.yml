@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest something a Lumaviz package should do.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        v1 scope is fixed in the plan (docs/plan.md). Anything outside it, a new component, or a change to lumaviz_core's public API needs an RFC (rfcs/README.md).
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      options: [lumaviz_charts, lumaviz_grid, lumaviz_gauges, lumaviz_core, lumaviz_material, lumaviz_cupertino, New component]
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you'd like

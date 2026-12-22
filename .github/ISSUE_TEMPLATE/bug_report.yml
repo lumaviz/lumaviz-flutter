@@ -1,0 +1,32 @@
+name: Bug report
+description: Something in a Lumaviz package doesn't work as documented.
+labels: [bug]
+body:
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      options: [lumaviz_charts, lumaviz_grid, lumaviz_gauges, lumaviz_core, lumaviz_material, lumaviz_cupertino, Not sure]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The smallest code that shows the problem.
+      render: dart
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Package version, `flutter --version`, and platform (e.g. Android 15, Chrome 140, macOS 27).
+    validations:
+      required: true
