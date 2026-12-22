@@ -4,9 +4,11 @@
 /// such as [LvLineSeries], numeric, log, time and category axes such as
 /// [LvNumericAxis], zooming and panning with [LvZoomBehavior],
 /// [LvPanBehavior] and [LvChartController], reading values with
-/// [LvTrackballBehavior] and [LvTooltipBehavior], and an [LvLegend]. Series read their points
-/// in place through `lumaviz_core`'s x/y data, and draw a million points
-/// about as fast as a thousand.
+/// [LvTrackballBehavior] and [LvTooltipBehavior], an [LvLegend], and live
+/// charts that follow `lumaviz_core`'s `LvSeriesController` with
+/// [LvFollowBehavior]. Series read their points in place through
+/// `lumaviz_core`'s x/y data, and draw a million points about as fast as a
+/// thousand.
 ///
 /// [LvSparkline] is a small chart with no axes, for table cells, KPI tiles
 /// and inline text.

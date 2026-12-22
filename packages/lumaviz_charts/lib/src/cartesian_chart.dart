@@ -43,6 +43,7 @@ class LvCartesianChart extends StatefulWidget {
     this.panBehavior,
     this.trackballBehavior,
     this.tooltipBehavior,
+    this.followBehavior,
     this.legend,
     this.semanticLabel,
   });
@@ -74,6 +75,10 @@ class LvCartesianChart extends StatefulWidget {
   /// Shows the value of the point under the pointer, or null (the default)
   /// for no tooltip.
   final LvTooltipBehavior? tooltipBehavior;
+
+  /// Keeps the newest data in view while the x range is not set, or null
+  /// (the default) to show all of it.
+  final LvFollowBehavior? followBehavior;
 
   /// A legend with an item per series, or null (the default) for none.
   final LvLegend? legend;
@@ -219,6 +224,7 @@ class _LvCartesianChartState extends State<LvCartesianChart> {
       gestureSettings: MediaQuery.maybeGestureSettingsOf(context),
       trackballBehavior: widget.trackballBehavior,
       tooltipBehavior: widget.tooltipBehavior,
+      followBehavior: widget.followBehavior,
       hit: _hit,
     ),
   );
@@ -436,6 +442,7 @@ class _CartesianChartRenderer extends LeafRenderObjectWidget {
     required this.gestureSettings,
     required this.trackballBehavior,
     required this.tooltipBehavior,
+    required this.followBehavior,
     required this.hit,
   });
 
@@ -452,6 +459,7 @@ class _CartesianChartRenderer extends LeafRenderObjectWidget {
   final DeviceGestureSettings? gestureSettings;
   final LvTrackballBehavior? trackballBehavior;
   final LvTooltipBehavior? tooltipBehavior;
+  final LvFollowBehavior? followBehavior;
   final ValueNotifier<LvChartHit?> hit;
 
   @override
@@ -470,6 +478,7 @@ class _CartesianChartRenderer extends LeafRenderObjectWidget {
         gestureSettings: gestureSettings,
         trackballBehavior: trackballBehavior,
         tooltipBehavior: tooltipBehavior,
+        followBehavior: followBehavior,
         hit: hit,
       );
 
@@ -492,6 +501,7 @@ class _CartesianChartRenderer extends LeafRenderObjectWidget {
       ..gestureSettings = gestureSettings
       ..trackballBehavior = trackballBehavior
       ..tooltipBehavior = tooltipBehavior
+      ..followBehavior = followBehavior
       ..hit = hit;
   }
 }

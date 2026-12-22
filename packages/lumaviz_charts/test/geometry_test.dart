@@ -140,4 +140,51 @@ void main() {
       expect(projector.project(data, window, 0).length, 2);
     });
   });
+
+  group('LttbProjector', () {
+    // 10,000 points over a 100-pixel plot.
+    const int n = 10000;
+    final LvXYColumns data = LvXYColumns(
+      x: Float64List.fromList(<double>[for (int i = 0; i < n; i++) i / 10]),
+      y: Float64List.fromList(<double>[
+        for (int i = 0; i < n; i++) (i * 7919 % 101).toDouble(),
+      ]),
+    );
+    LvXYWindow window(double start, double end) => LvXYWindow(
+      xStart: start,
+      xEnd: end,
+      yStart: 0,
+      yEnd: 100,
+      left: 10,
+      top: 20,
+      width: 100,
+      height: 50,
+    );
+
+    test('keeps a point per pixel column, from beyond each edge', () {
+      final LvXYWindow w = window(100, 500);
+      final Float32List out = Float32List(w.capacity);
+      final int m = LttbProjector().project(data, w, out);
+      expect(m, 102);
+      // The visible points run from just before x = 100 to just after 500.
+      final Int32List kept = LvLttb.select(data, 102, start: 999, end: 5001);
+      for (int k = 0; k < m; k++) {
+        final int i = kept[k];
+        expect(out[2 * k], closeTo(10 + (data.xAt(i) - 100) / 4, 1e-3));
+        expect(out[2 * k + 1], closeTo(70 - data.yAt(i) / 2, 1e-3));
+      }
+    });
+
+    test('draws every point when there are few, and reuses its buffer', () {
+      final LttbProjector projector = LttbProjector();
+      final LvXYWindow wide = window(0, 1000);
+      final Float32List out = Float32List(wide.capacity);
+      expect(projector.project(data, wide, out), 102);
+      final LvXYWindow narrow = window(10, 15);
+      final Float32List expected = Float32List(narrow.capacity);
+      final int n = projector.project(data, narrow, out);
+      expect(n, data.project(narrow, expected));
+      expect(out.sublist(0, 2 * n), expected.sublist(0, 2 * n));
+    });
+  });
 }

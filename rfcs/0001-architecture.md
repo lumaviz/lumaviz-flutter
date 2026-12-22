@@ -103,7 +103,8 @@ The data form is a separate object rather than a named constructor (`LvLineSerie
 
 - **Mapped series** keep no copy by default. The renderer calls the mappers only for points in the visible x-range. It finds that range by binary search, which assumes x never decreases. Debug builds check this when the data object is made. Unsorted data is an open question for scatter series.
 - **Downsampling** keeps one min-max summary per pixel column, so its memory follows the chart's width, not the data size.
-- **Streaming** uses a ring buffer over typed lists, owned by an `LvSeriesController`.
+- **Streaming** uses a ring buffer over typed lists, owned by an `LvSeriesController`. The buffer, `LvXYRingBuffer`, is one more `LvXYData` form, so every series reads it. It lives in core with its controller, because `LvXYData` is sealed and only the controller may write to it. Two members on `LvXYData` let a renderer cache what it reads: `revision`, which goes up with every change and is always 0 for the fixed forms, and `changes`, a `Listenable` that notifies at most once a frame and never during build or layout (null for the fixed forms). Caches key on the data object and its revision. The buffer keeps a min and max per block of about √capacity slots, so its bounds cost about 2√capacity steps, not a read of every point.
+- **LTTB** is opt-in, next to min-max: `LvLttb.select` returns the kept indices as an `Int32List`, and never copies points.
 
 ### 3. Layers, restated with what goes where
 

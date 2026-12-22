@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:fl_chart/fl_chart.dart';
@@ -8,6 +9,7 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 
 import 'decimate.dart';
 import 'series.dart';
+import 'stream.dart';
 
 const Color kLineColor = Color(0xFF3B5BDB);
 
@@ -31,6 +33,11 @@ enum Candidate {
     'lumaviz_charts LvLineSeries moved by an LvChartController, no rebuilds, '
         'with a trackball',
   ),
+  lumavizStream(
+    'lumaviz_stream',
+    'lumaviz_charts: 5 live LvSeriesController series at 1,000 points/s '
+        'each, following the newest 10 s',
+  ),
   naive('naive', 'Naive CustomPainter (one Path through every point)'),
   flChart('fl_chart', 'fl_chart 1.3.2 LineChart'),
   columns('columns', 'Prototype: min-max over typed columns'),
@@ -52,7 +59,7 @@ enum Candidate {
 /// fl_chart needs an `FlSpot` per point, and the mapped prototype reads the
 /// app's own `Sample` objects.
 class PreparedData {
-  PreparedData._(this.series, {this.spots, this.samples, this.xy});
+  PreparedData._(this.series, {this.spots, this.samples, this.xy, this.feed});
 
   factory PreparedData.of(Candidate candidate, BenchSeries series) =>
       switch (candidate) {
@@ -78,6 +85,13 @@ class PreparedData {
           ),
         ),
         Candidate.mapped => PreparedData._(series, samples: toSamples(series)),
+        // The points are split between the live series, each prefilled.
+        Candidate.lumavizStream => PreparedData._(
+          series,
+          feed: StreamFeed(
+            capacity: math.max(1, series.length ~/ kStreamSeries),
+          )..prefill(),
+        ),
       };
 
   final BenchSeries series;
@@ -86,6 +100,10 @@ class PreparedData {
 
   /// The series' own columns, read in place by `lumaviz_charts`.
   final LvXYColumns? xy;
+
+  /// The live series, for the streaming candidate; it ignores [series]'
+  /// points and the visible range.
+  final StreamFeed? feed;
 }
 
 /// Builds the chart for [candidate], following [range].
@@ -137,6 +155,7 @@ Widget buildChart(
       ),
     ),
     Candidate.lumavizZoom => ControllerChart(data: data, range: range),
+    Candidate.lumavizStream => StreamChart(feed: data.feed!),
     Candidate.naive => CustomPaint(
       painter: NaivePainter(s, range),
       size: Size.infinite,

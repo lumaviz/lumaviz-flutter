@@ -11,7 +11,9 @@ import 'sparkline.dart';
 /// Lays out and paints an [LvSparkline].
 ///
 /// Layout depends only on the constraints. The points are read in full once
-/// per data object, for the y range, the markers and the average; after
+/// per data object and revision, for the y range, the markers and the
+/// average; data that reports its changes, such as an
+/// `LvSeriesController`'s, repaints when it changes. After
 /// that a paint projects them onto the box with the same min-max decimation
 /// per pixel column as the cartesian chart, so it costs about as much as
 /// the box is wide.
@@ -61,13 +63,30 @@ class RenderLvSparkline extends RenderBox {
   void setPoints({LvXYData? data, List<double>? values}) {
     assert((data == null) != (values == null), 'Give either data or values.');
     if (identical(data, _data) && identical(values, _values)) return;
+    if (attached) _data?.changes?.removeListener(_dataChanged);
     _data = data;
     _values = values;
     _view = null;
     _viewOf = null;
     assert(_debugCheckSorted());
+    if (attached) _data?.changes?.addListener(_dataChanged);
     _changed();
   }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _data?.changes?.addListener(_dataChanged);
+  }
+
+  @override
+  void detach() {
+    _data?.changes?.removeListener(_dataChanged);
+    super.detach();
+  }
+
+  // The data changed in place: read it again at the next paint.
+  void _dataChanged() => _changed();
 
   /// Whether to draw a line, an area or bars.
   LvSparklineKind get kind => _kind;
@@ -230,12 +249,14 @@ class RenderLvSparkline extends RenderBox {
   // stays the same, and the smallest x gap, which only bars need.
   _Stats _stats = _Stats.empty;
   LvXYData? _statsOf;
+  int _statsRevision = 0;
   double? _gap;
 
   _Stats get _summary {
     final LvXYData points = _points;
-    if (!identical(points, _statsOf)) {
+    if (!identical(points, _statsOf) || points.revision != _statsRevision) {
       _statsOf = points;
+      _statsRevision = points.revision;
       _stats = _scan(points, _values);
       _gap = null;
       _resolved = false;

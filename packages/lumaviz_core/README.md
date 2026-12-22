@@ -41,6 +41,23 @@ LvXYIndexed(length: 1000, x: (int i) => i.toDouble(), y: (int i) => math.sin(i /
 
 `project` maps the visible points onto the screen and reduces each pixel column to its first, lowest, highest and last points, so a million points cost about as much to draw as the chart is wide. x must not decrease from point to point, which lets `project` and `lowerBoundX` binary-search the visible range. Scatter data in any order passes `sortedByX: false`.
 
+### Live data
+
+`LvSeriesController` keeps the newest points of a stream in an `LvXYRingBuffer`, a ring buffer of fixed capacity over two `Float64List`s:
+
+```dart
+final LvSeriesController live = LvSeriesController(capacity: 10000);
+live.append(t, value);
+live.appendAll(times, values); // a batch, such as two Float64Lists
+live.data; // the points, oldest first: give it to a chart series
+```
+
+Once the buffer is full, each new point drops the oldest. Listeners hear about changes once per frame, never during build or layout, so the controller needs a Flutter binding. Every change raises `data.revision`: readers that cache facts about the points, such as their bounds, keep them while it stays the same. The buffer keeps its own bounds up to date in about `2 * sqrt(capacity)` steps.
+
+### Downsampling
+
+`LvLttb.select(data, count)` picks `count` points with Largest-Triangle-Three-Buckets (Steinarsson, 2013) and returns their indices as an `Int32List`. It always keeps the first and last points, and from each bucket the point that best keeps the line's shape. `selectInto` writes into a list you reuse. Typed columns and ring buffers are read straight from their lists.
+
 ## Formatting and theme
 
 `LvFormatter<T>` turns values into label text. `LvNumberFormatter.forStep(0.5)` shows one decimal, and `LvDateTimeFormatter('d MMM yyyy, HH:mm')` formats times; its month and weekday names can be replaced. Locale-aware formatting plugs in by implementing `LvFormatter` with a package such as `intl`.

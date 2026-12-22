@@ -13,10 +13,19 @@ const List<String> _candidates = <String>[
   'lumaviz_time',
   'lumaviz_scatter',
   'lumaviz_zoom',
+  'lumaviz_stream',
   'columns',
   'mapped',
   'naive',
   'fl_chart',
+];
+
+const List<String> _scenarios = <String>[
+  'pan',
+  'zoom',
+  'full_redraw',
+  'stream',
+  'hover',
 ];
 
 Map<String, Map<String, dynamic>> _load(File file) {
@@ -64,7 +73,7 @@ void main(List<String> args) {
 
   print('Frame time p95, ms (the larger of UI and raster thread):\n');
   print('| Scenario | $header |\n| --- | $rule |');
-  for (final String s in <String>['pan', 'zoom', 'full_redraw', 'hover']) {
+  for (final String s in _scenarios) {
     final String cells = names
         .map((String c) {
           final Map<String, dynamic>? r = runs[c]![s];
@@ -73,7 +82,9 @@ void main(List<String> args) {
           if (r['stalled'] == true) {
             note = ' (stalled)';
           } else if (r['capped'] == true) {
-            note = ' (${r['steps']} of 120 frames in ${meta?['capSeconds']} s)';
+            note =
+                ' (${r['steps']} of ${r['planned'] ?? 120} frames in '
+                '${meta?['capSeconds']} s)';
           }
           return '${_stat(r, 'frame', 'p95')}$note';
         })
@@ -83,7 +94,7 @@ void main(List<String> args) {
 
   print('\nUI thread / raster thread p95, ms:\n');
   print('| Scenario | $header |\n| --- | $rule |');
-  for (final String s in <String>['pan', 'zoom', 'full_redraw', 'hover']) {
+  for (final String s in _scenarios) {
     final String cells = names
         .map(
           (String c) =>

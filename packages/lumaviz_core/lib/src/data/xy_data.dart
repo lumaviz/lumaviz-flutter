@@ -1,7 +1,12 @@
+import 'dart:async';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
-import 'package:meta/meta.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
+
+part 'lttb.dart';
+part 'ring_buffer.dart';
+part 'series_controller.dart';
 
 /// The bounding box of a series' points.
 @immutable
@@ -108,12 +113,13 @@ final class LvXYWindow {
 /// The points of an x/y series, read where the app keeps them. Lumaviz never
 /// copies them or makes an object per point (RFC-0001).
 ///
-/// Three forms:
+/// Four forms:
 ///
-/// * [LvXYColumns]: two `Float64List`s, the fastest form for large or
-///   streaming data;
+/// * [LvXYColumns]: two `Float64List`s, the fastest form for large data;
 /// * [LvXYMapped]: the app's own `List<T>`, read through mapper functions;
-/// * [LvXYIndexed]: callbacks by index, for data with no list at all.
+/// * [LvXYIndexed]: callbacks by index, for data with no list at all;
+/// * [LvXYRingBuffer]: the newest points of a live stream, kept and filled
+///   by an [LvSeriesController].
 ///
 /// By default x must not decrease from one point to the next, which lets
 /// [project] and [lowerBoundX] find the visible points by binary search. This
@@ -135,8 +141,23 @@ sealed class LvXYData {
   /// The y of point [i].
   double yAt(int i);
 
+  /// A count that goes up whenever the points change. Readers that cache
+  /// facts about the points, such as their [bounds], keep them while the
+  /// data object and its revision stay the same.
+  ///
+  /// It is always 0 for data that Lumaviz is not told about changes to:
+  /// [LvXYColumns], [LvXYMapped] and [LvXYIndexed].
+  int get revision => 0;
+
+  /// Notifies its listeners after the points change, at most once a frame,
+  /// or null for data that never says. Charts listen to it to redraw.
+  ///
+  /// An [LvXYRingBuffer] returns the [LvSeriesController] that fills it.
+  Listenable? get changes => null;
+
   /// The bounds of all points, or null when there are none. This reads every
-  /// point, so cache the result while the data stays the same.
+  /// point (an [LvXYRingBuffer] keeps them up to date instead), so cache the
+  /// result while the data and its [revision] stay the same.
   LvXYBounds? bounds() {
     final int n = length;
     if (n == 0) return null;
