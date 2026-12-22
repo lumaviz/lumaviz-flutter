@@ -108,6 +108,10 @@ final class LvLegendItem {
 /// The default legend item: a swatch drawn like the series (a line, a
 /// filled area, a bar or a marker) and its name, faded when the series is
 /// hidden. Its text follows [LvChartThemeData.legendTextStyle].
+///
+/// A series with a renderer shows the swatch its
+/// [LvSeriesRenderer.paintSwatch] paints, if it paints one; an
+/// [LvCustomSeries] otherwise shows a filled square.
 class LvLegendTile extends StatelessWidget {
   /// Creates the default item for [item].
   const LvLegendTile({super.key, required this.item});
@@ -143,6 +147,7 @@ class _SwatchPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (series.renderer?.paintSwatch(canvas, size, color) ?? false) return;
     final Offset c = size.center(Offset.zero);
     final Paint fill = Paint()..color = color;
     switch (series) {
@@ -168,7 +173,7 @@ class _SwatchPainter extends CustomPainter {
               ..color = color
               ..strokeWidth = 2,
           );
-      case LvBarSeries():
+      case LvBarSeries() || LvCustomSeries():
         canvas.drawRect(
           Rect.fromCenter(center: c, width: 10, height: 10),
           fill,

@@ -10,6 +10,11 @@
 /// `lumaviz_core`'s x/y data, and draw a million points about as fast as a
 /// thousand.
 ///
+/// An [LvSeriesRenderer] draws any series its own way, and an
+/// [LvCustomSeries] is a series only its renderer draws. The renderer gets
+/// an [LvSeriesPaintContext] with the visible ranges, a projection to
+/// pixels, the visible points and the built-ins' per-pixel decimation.
+///
 /// [LvSparkline] is a small chart with no axes, for table cells, KPI tiles
 /// and inline text.
 library;
@@ -18,6 +23,7 @@ import 'src/axis.dart';
 import 'src/cartesian_chart.dart';
 import 'src/interaction.dart';
 import 'src/legend.dart';
+import 'src/render_cartesian_chart.dart';
 import 'src/series.dart';
 import 'src/sparkline.dart';
 

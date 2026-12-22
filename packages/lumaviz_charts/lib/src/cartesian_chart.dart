@@ -88,7 +88,7 @@ class LvCartesianChart extends StatefulWidget {
   final String? semanticLabel;
 
   /// The default [semanticLabel], such as "Line chart, 2 series: Revenue,
-  /// Costs". Series of mixed kinds make a "Chart".
+  /// Costs". Series of mixed kinds, and [LvCustomSeries], make a "Chart".
   String describe() {
     final Set<String> kinds = <String>{
       for (final LvCartesianSeries s in series) _kindOf(s),
@@ -108,6 +108,7 @@ class LvCartesianChart extends StatefulWidget {
     LvAreaSeries() => 'Area chart',
     LvBarSeries() => 'Bar chart',
     LvScatterSeries() => 'Scatter chart',
+    LvCustomSeries() => 'Chart',
   };
 
   @override

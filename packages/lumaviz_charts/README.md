@@ -43,8 +43,62 @@ x must not decrease from point to point, except for scatter series. Only the vis
 | `LvAreaSeries` | The area down to a baseline, with an optional line on top | The axis includes the baseline |
 | `LvBarSeries` | A bar from a baseline to each point | `widthFactor` of the smallest x gap; the axis pads half a gap at each end |
 | `LvScatterSeries` | A marker at each point | Points in any order (`sortedByX: false`); at most one marker per pixel |
+| `LvCustomSeries` | Whatever its renderer draws | See [Custom drawing](#custom-drawing); points in any order |
 
 Series can be mixed in one chart, and take the theme's palette in order unless given a `color`. On a Mac, each type pans and zooms over 1M points in under 6 ms a frame.
+
+## Custom drawing
+
+Any series can be drawn your own way by giving it an `LvSeriesRenderer`, and `LvCustomSeries` is a series that only its renderer draws:
+
+```dart
+class LollipopRenderer extends LvSeriesRenderer {
+  const LollipopRenderer();
+
+  @override
+  void paint(Canvas canvas, LvSeriesPaintContext context) {
+    final Paint stem = Paint()
+      ..color = context.color
+      ..strokeWidth = 1;
+    final Paint head = Paint()..color = context.color;
+    final double base = context.mapY(0);
+    final LvXYData data = context.data;
+    for (int i = context.visibleStart; i < context.visibleEnd; i++) {
+      final Offset top = Offset(context.mapX(data.xAt(i)), context.mapY(data.yAt(i)));
+      canvas
+        ..drawLine(Offset(top.dx, base), top, stem)
+        ..drawCircle(top, 3, head);
+    }
+  }
+}
+
+LvCartesianChart(
+  series: <LvCartesianSeries>[
+    LvCustomSeries(name: 'Orders', data: orders, renderer: const LollipopRenderer()),
+    // A built-in series drawn another way, such as with dashes:
+    LvLineSeries(name: 'Trend', data: trend, renderer: const DashedRenderer()),
+  ],
+)
+```
+
+`paint` gets the canvas, clipped to the plot, and an `LvSeriesPaintContext`:
+
+| Member | Gives |
+| --- | --- |
+| `series`, `seriesIndex`, `data` | The series, its options, and its points read in place |
+| `color`, `theme`, `textDirection`, `textScaler` | The resolved colour and theme tokens, and what labels need |
+| `plotRect`, `xRange`, `yRange`, `window` | The plot and the visible ranges, after zooming, panning and following |
+| `mapX`, `mapY` | A data value's pixel position, through log10 on a log axis |
+| `visibleStart`, `visibleEnd` | The visible points' indices, found by binary search, with one point beyond each edge |
+| `project()` | The visible points as screen (x, y) pairs, reduced per pixel column as the built-in line does (min-max, or LTTB) |
+| `smallestXGap` | The smallest gap between x values, in pixels, for a bar or candle width |
+| `paintDefault(canvas)` | The series type's own drawing, to draw on top of it |
+
+- **Large data.** `paint` runs on every frame the chart paints. Read only the points from `visibleStart` to `visibleEnd`, or draw what `project()` returns, which holds at most about four points per pixel column. Then a renderer over a million points costs about what the built-in line does. In loops over many points, read `LvXYColumns`' typed lists directly.
+- **Equality.** A renderer is part of its series' equality. Give it a `const` constructor and, if it has fields, `==` and `hashCode`, so a rebuilt chart with an equal series doesn't paint again. Otherwise renderers compare by identity.
+- **What stays the series'.** The axes fit the points as for the series type (with a bar's padding and an area's baseline). The trackball and tooltip find the points where the data puts them. The legend shows the swatch that `paintSwatch` paints, or the type's: a filled square for `LvCustomSeries`. To draw beyond the points, such as error bars, give the axes a `min` and `max` with room.
+- `LvCustomSeries` takes points in any order. All of them then count as visible, and `project()`, which needs sorted data, throws.
+- Series without a renderer draw exactly as before.
 
 ## Downsampling
 
@@ -210,4 +264,4 @@ Following is how the chart picks its x range while the controller's `xRange` is 
 
 ## Status
 
-So far: line, step, area, bar and scatter series with numeric, log, time and category axes, zoom and pan, the trackball and tooltip, the legend, live streaming, LTTB downsampling and sparklines: every chart feature planned for 0.1.0. Benchmarks on phones come before the release.
+So far: line, step, area, bar and scatter series with numeric, log, time and category axes, custom drawing with series renderers, zoom and pan, the trackball and tooltip, the legend, live streaming, LTTB downsampling and sparklines: every chart feature planned for 0.1.0. Benchmarks on phones come before the release.
