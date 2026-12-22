@@ -9,6 +9,7 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 
 import 'decimate.dart';
 import 'series.dart';
+import 'sparklines.dart';
 import 'stream.dart';
 
 const Color kLineColor = Color(0xFF3B5BDB);
@@ -38,6 +39,16 @@ enum Candidate {
     'lumaviz_charts: 5 live LvSeriesController series at 1,000 points/s '
         'each, following the newest 10 s',
   ),
+  lumavizSparkline(
+    'lumaviz_sparkline',
+    'lumaviz_charts LvSparkline.values over a view of the y column, '
+        'following the visible range',
+  ),
+  lumavizSparklines(
+    'lumaviz_sparklines',
+    'lumaviz_charts: $kSparklineRows LvSparkline.values rows in a ListView, '
+        'the points split between them',
+  ),
   naive('naive', 'Naive CustomPainter (one Path through every point)'),
   flChart('fl_chart', 'fl_chart 1.3.2 LineChart'),
   columns('columns', 'Prototype: min-max over typed columns'),
@@ -59,11 +70,24 @@ enum Candidate {
 /// fl_chart needs an `FlSpot` per point, and the mapped prototype reads the
 /// app's own `Sample` objects.
 class PreparedData {
-  PreparedData._(this.series, {this.spots, this.samples, this.xy, this.feed});
+  PreparedData._(
+    this.series, {
+    this.spots,
+    this.samples,
+    this.xy,
+    this.feed,
+    this.sparklines,
+  });
 
   factory PreparedData.of(Candidate candidate, BenchSeries series) =>
       switch (candidate) {
-        Candidate.naive || Candidate.columns => PreparedData._(series),
+        Candidate.naive ||
+        Candidate.columns ||
+        Candidate.lumavizSparkline => PreparedData._(series),
+        Candidate.lumavizSparklines => PreparedData._(
+          series,
+          sparklines: SparklineListFeed(series),
+        ),
         Candidate.lumaviz ||
         Candidate.lumavizBar ||
         Candidate.lumavizArea ||
@@ -104,6 +128,10 @@ class PreparedData {
   /// The live series, for the streaming candidate; it ignores [series]'
   /// points and the visible range.
   final StreamFeed? feed;
+
+  /// The sparkline list's scroll position and data, for the list candidate;
+  /// it ignores the visible range.
+  final SparklineListFeed? sparklines;
 }
 
 /// Builds the chart for [candidate], following [range].
@@ -156,6 +184,8 @@ Widget buildChart(
     ),
     Candidate.lumavizZoom => ControllerChart(data: data, range: range),
     Candidate.lumavizStream => StreamChart(feed: data.feed!),
+    Candidate.lumavizSparkline => SparklineChart(series: s, range: range),
+    Candidate.lumavizSparklines => SparklineList(feed: data.sparklines!),
     Candidate.naive => CustomPaint(
       painter: NaivePainter(s, range),
       size: Size.infinite,

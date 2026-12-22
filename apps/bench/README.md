@@ -7,6 +7,8 @@ Results: [`results/summary.md`](results/summary.md).
 | Candidate | Code |
 | --- | --- |
 | `lumaviz_stream` | `StreamFeed` and `StreamChart` in `lib/src/stream.dart`: 5 live series at 1,000 points/s each, following the newest 10 s |
+| `lumaviz_sparkline` | `SparklineChart` in `lib/src/sparklines.dart`: one `LvSparkline.values` over a view of the y column, following the visible range |
+| `lumaviz_sparklines` | `SparklineList` in `lib/src/sparklines.dart`: 500 rows, each a label and an `LvSparkline.values` over its share of the points, in a `ListView` |
 | `columns`, `mapped` (prototypes) | `lib/src/decimate.dart`, painted by `MinMaxPainter` in `lib/src/candidates.dart` |
 | `naive` | `NaivePainter` in `lib/src/candidates.dart` |
 | `fl_chart` | `buildChart` in `lib/src/candidates.dart` |
@@ -21,6 +23,8 @@ dart run tool/compare.dart <label>                # Markdown tables for one labe
 ```
 
 `lumaviz_stream` is not in the default list; pass it as the third argument, such as `tool/run_bench.sh macos mac-1m lumaviz_stream`. It splits `POINTS` between its 5 series, fills them, and runs a `stream` scenario (600 frames, appending the points due at the start of each frame) in place of pan, zoom and full redraw.
+
+`lumaviz_sparklines` is not in the default list either. It splits `POINTS` between its 500 rows and runs `scroll` (the whole list, top to bottom, in 120 frames, so rows scroll in and paint for the first time) and `refresh` (every row takes new data each frame, as on a live dashboard) in place of pan, zoom and full redraw. `lumaviz_sparkline` runs the usual scenarios.
 
 Profile mode, one fresh process per candidate. Keep the window visible and the machine idle: a hidden window gets no frames (the run then records `"stalled": true` and moves on). Each scenario stops after `CAP_SECONDS` (default 20) and records how many frames it reached. For the reference devices, use the labels `mac`, `android-mid`, `android-low` and `iphone`, with the point count, such as `android-mid-1m`.
 
