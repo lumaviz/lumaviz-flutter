@@ -36,6 +36,7 @@ final class AxisLayout {
     required this.end,
     required this.ticks,
     required this.labels,
+    this.format = _plain,
   }) : assert(labels.length == ticks.length, 'one label slot per tick'),
        from = log ? log10(start) : start,
        to = log ? log10(end) : end;
@@ -64,6 +65,11 @@ final class AxisLayout {
   /// The label of each tick, or null for a tick with a grid line only.
   final List<String?> labels;
 
+  /// Formats any value along the axis as its labels do.
+  final String Function(double value) format;
+
+  static String _plain(double value) => '$value';
+
   /// [start] and [end] in axis space.
   final double from;
 
@@ -72,6 +78,10 @@ final class AxisLayout {
 
   /// A value's position in axis space.
   double toAxis(double value) => log ? log10(value) : value;
+
+  /// The value at a position in axis space.
+  double fromAxis(double position) =>
+      log ? math.pow(10, position).toDouble() : position;
 
   /// How far along the axis a value lies: 0 at the start, 1 at the end.
   double fraction(double value) => (toAxis(value) - from) / (to - from);
@@ -86,6 +96,7 @@ double pow10(int p) =>
     p >= 0 ? math.pow(10, p).toDouble() : 1 / math.pow(10, -p).toDouble();
 
 bool _isPowerOfTen(double value) {
+  if (!(value > 0) || !value.isFinite) return false;
   final int p = log10(value).round();
   return (pow10(p) - value).abs() <= value * 1e-9;
 }
@@ -94,12 +105,17 @@ bool _isPowerOfTen(double value) {
 /// with more categories tick every second, third … category.
 const int maxTicks = 1000;
 
-/// Resolves [axis] for data spanning [data].
-AxisLayout resolveAxis(LvAxis axis, AxisData data) => switch (axis) {
-  LvNumericAxis() => _numeric(axis, data),
-  LvLogAxis() => _log(axis, data),
-  LvDateTimeAxis() => _dateTime(axis, data),
-  LvCategoryAxis() => _category(axis, data),
+/// Resolves [axis] for data spanning [data]. With a [window], the axis
+/// shows exactly that range, in data values, with ticks for it.
+AxisLayout resolveAxis(
+  LvAxis axis,
+  AxisData data, {
+  (double, double)? window,
+}) => switch (axis) {
+  LvNumericAxis() => _numeric(axis, data, window),
+  LvLogAxis() => _log(axis, data, window),
+  LvDateTimeAxis() => _dateTime(axis, data, window),
+  LvCategoryAxis() => _category(axis, data, window),
 };
 
 List<String?> _labelsFor<T>(
@@ -108,8 +124,13 @@ List<String?> _labelsFor<T>(
   String? Function(T tick) label,
 ) => <String?>[for (final T t in ticks) axis.showLabels ? label(t) : null];
 
-AxisLayout _numeric(LvNumericAxis axis, AxisData data) {
-  final (double start, double end) = axis.resolveRange(data.min, data.max);
+AxisLayout _numeric(
+  LvNumericAxis axis,
+  AxisData data,
+  (double, double)? window,
+) {
+  final (double start, double end) =
+      window ?? axis.resolveRange(data.min, data.max);
   final List<double> ticks = axis.tickCount == 0
       ? const <double>[]
       : LvTicks.linear(start, end, count: axis.tickCount);
@@ -124,10 +145,11 @@ AxisLayout _numeric(LvNumericAxis axis, AxisData data) {
     end: end,
     ticks: ticks,
     labels: _labelsFor(axis, ticks, formatter.format),
+    format: formatter.format,
   );
 }
 
-AxisLayout _log(LvLogAxis axis, AxisData data) {
+AxisLayout _log(LvLogAxis axis, AxisData data, (double, double)? window) {
   final double? dataMax = data.max != null && data.max! > 0 ? data.max : null;
   double start = axis.min ?? data.positiveMin ?? (axis.max ?? 10) / 10;
   double end = axis.max ?? dataMax ?? start * 10;
@@ -140,7 +162,9 @@ AxisLayout _log(LvLogAxis axis, AxisData data) {
       end = start * 10;
     }
   }
-  if (axis.nice) {
+  if (window != null) {
+    (start, end) = window;
+  } else if (axis.nice) {
     final (double niceStart, double niceEnd) = LvLogScale(domain: (start, end))
         .nice()
         .domain;
@@ -163,6 +187,7 @@ AxisLayout _log(LvLogAxis axis, AxisData data) {
       ticks,
       (double t) => minor && !_isPowerOfTen(t) ? null : format(t),
     ),
+    format: format,
   );
 }
 
@@ -175,7 +200,11 @@ String _logLabel(double value) {
   return value.toStringAsExponential(1);
 }
 
-AxisLayout _dateTime(LvDateTimeAxis axis, AxisData data) {
+AxisLayout _dateTime(
+  LvDateTimeAxis axis,
+  AxisData data,
+  (double, double)? window,
+) {
   const double day = 24 * 60 * 60 * 1000.0;
   DateTime at(double ms) =>
       DateTime.fromMillisecondsSinceEpoch(ms.round(), isUtc: axis.utc);
@@ -190,8 +219,9 @@ AxisLayout _dateTime(LvDateTimeAxis axis, AxisData data) {
     if (givenEnd == null) end += day / 2;
     if (start == end) end = start + day;
   }
+  if (window != null) (start, end) = window;
   LvTimeScale scale = LvTimeScale(domain: (at(start), at(end)), utc: axis.utc);
-  if (axis.nice && axis.tickCount > 0) {
+  if (window == null && axis.nice && axis.tickCount > 0) {
     final (DateTime niceStart, DateTime niceEnd) = scale
         .nice(count: axis.tickCount)
         .domain;
@@ -210,24 +240,37 @@ AxisLayout _dateTime(LvDateTimeAxis axis, AxisData data) {
     end: end,
     ticks: <double>[for (final DateTime t in times) ms(t)],
     labels: _labelsFor(axis, times, formatter.format),
+    format: (double value) => formatter.format(at(value)),
   );
 }
 
-AxisLayout _category(LvCategoryAxis axis, AxisData data) {
+AxisLayout _category(
+  LvCategoryAxis axis,
+  AxisData data,
+  (double, double)? window,
+) {
   final int count = axis.labels.isNotEmpty
       ? axis.labels.length
       : (data.max == null ? 0 : math.max(0, data.max!.floor() + 1));
-  final int stride = (count / maxTicks).ceil().clamp(1, count + 1);
-  final List<int> indices = <int>[for (int i = 0; i < count; i += stride) i];
+  final (double start, double end) = window ?? (-0.5, math.max(count, 1) - 0.5);
+  // The categories whose centres the range shows.
+  final int first = math.max(0, start.ceil());
+  final int last = math.min(count - 1, end.floor());
+  final int shown = math.max(0, last - first + 1);
+  final int stride = math.max(1, (shown / maxTicks).ceil());
+  final List<int> indices = <int>[
+    for (int i = first; i <= last; i += stride) i,
+  ];
+  String name(int i) => axis.labels.isNotEmpty ? axis.labels[i] : '$i';
   return AxisLayout(
     log: false,
-    start: -0.5,
-    end: math.max(count, 1) - 0.5,
+    start: start,
+    end: end,
     ticks: <double>[for (final int i in indices) i.toDouble()],
-    labels: _labelsFor(
-      axis,
-      indices,
-      (int i) => axis.labels.isNotEmpty ? axis.labels[i] : '$i',
-    ),
+    labels: _labelsFor(axis, indices, name),
+    format: (double value) {
+      final int i = value.round();
+      return i >= 0 && i < count ? name(i) : '$i';
+    },
   );
 }

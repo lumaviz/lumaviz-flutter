@@ -3,12 +3,14 @@ import 'dart:typed_data';
 import 'dart:ui' show PointMode;
 
 import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
 
 import 'axis.dart';
 import 'axis_layout.dart';
 import 'geometry.dart';
+import 'interaction.dart';
 import 'series.dart';
 
 /// Lays out and paints an [LvCartesianChart]: axes, tick labels, grid lines
@@ -17,6 +19,10 @@ import 'series.dart';
 /// Axis ranges and tick labels are computed in layout. Series points are
 /// projected onto the plot in paint, one min-max-decimated path per series,
 /// so a series costs about as much to draw as the plot is wide.
+///
+/// The visible ranges come from a [LvChartController]. With a zoom or pan
+/// behaviour, this handles the gestures itself and writes the new ranges
+/// back to the controller.
 class RenderLvCartesianChart extends RenderBox {
   /// Creates the render object.
   RenderLvCartesianChart({
@@ -26,7 +32,14 @@ class RenderLvCartesianChart extends RenderBox {
     required this._theme,
     required this._textScaler,
     required this._textDirection,
-  });
+    required this._controller,
+    this._zoomBehavior,
+    this._panBehavior,
+    this._semanticLabel = '',
+    this._gestureSettings,
+  }) {
+    _updateRecognizers();
+  }
 
   /// The size used along an axis with no bounding constraint, such as the
   /// height inside a scrolling column.
@@ -89,6 +102,68 @@ class RenderLvCartesianChart extends RenderBox {
     markNeedsLayout();
   }
 
+  /// Holds the visible ranges.
+  LvChartController get controller => _controller;
+  LvChartController _controller;
+  set controller(LvChartController value) {
+    if (identical(value, _controller)) return;
+    if (attached) _controller.removeListener(markNeedsLayout);
+    _controller = value;
+    if (attached) _controller.addListener(markNeedsLayout);
+    markNeedsLayout();
+  }
+
+  /// How the user can zoom, or null for no zooming.
+  LvZoomBehavior? get zoomBehavior => _zoomBehavior;
+  LvZoomBehavior? _zoomBehavior;
+  set zoomBehavior(LvZoomBehavior? value) {
+    if (value == _zoomBehavior) return;
+    _zoomBehavior = value;
+    _updateRecognizers();
+    markNeedsSemanticsUpdate();
+  }
+
+  /// How the user can pan, or null for no panning.
+  LvPanBehavior? get panBehavior => _panBehavior;
+  LvPanBehavior? _panBehavior;
+  set panBehavior(LvPanBehavior? value) {
+    if (value == _panBehavior) return;
+    _panBehavior = value;
+    _updateRecognizers();
+    markNeedsSemanticsUpdate();
+  }
+
+  /// What a screen reader announces for the chart.
+  String get semanticLabel => _semanticLabel;
+  String _semanticLabel;
+  set semanticLabel(String value) {
+    if (value == _semanticLabel) return;
+    _semanticLabel = value;
+    markNeedsSemanticsUpdate();
+  }
+
+  /// Touch slop and similar settings for the gestures, from the platform.
+  DeviceGestureSettings? get gestureSettings => _gestureSettings;
+  DeviceGestureSettings? _gestureSettings;
+  set gestureSettings(DeviceGestureSettings? value) {
+    if (value == _gestureSettings) return;
+    _gestureSettings = value;
+    _drag?.gestureSettings = value;
+    _scale?.gestureSettings = value;
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _controller.addListener(markNeedsLayout);
+  }
+
+  @override
+  void detach() {
+    _controller.removeListener(markNeedsLayout);
+    super.detach();
+  }
+
   // Facts about each series' data that read every point, kept while the
   // data object stays the same: bounds, smallest x gap, smallest positive x
   // and y, and the log view a log axis reads through.
@@ -98,8 +173,11 @@ class RenderLvCartesianChart extends RenderBox {
   Map<LvXYData, double?> _positiveY = Map<LvXYData, double?>.identity();
   Map<LvXYData, _LogView> _views = Map<LvXYData, _LogView>.identity();
 
+  // The visible axes, and the axes' own ranges that gestures keep inside.
   AxisLayout _x = AxisLayout.empty;
   AxisLayout _y = AxisLayout.empty;
+  AxisLayout _xFull = AxisLayout.empty;
+  AxisLayout _yFull = AxisLayout.empty;
   List<_Label> _xLabels = <_Label>[];
   List<_Label> _yLabels = <_Label>[];
   List<_Label> _xShown = const <_Label>[];
@@ -158,8 +236,13 @@ class RenderLvCartesianChart extends RenderBox {
     assert(_debugCheckSorted());
 
     final (AxisData xData, AxisData yData) = _collectData();
-    _x = resolveAxis(_xAxis, xData);
-    _y = resolveAxis(_yAxis, yData);
+    _xFull = resolveAxis(_xAxis, xData);
+    _yFull = resolveAxis(_yAxis, yData);
+    final (double, double)? xWindow = _validWindow(_xAxis, _controller.xRange);
+    final (double, double)? yWindow = _validWindow(_yAxis, _controller.yRange);
+    _x = xWindow == null ? _xFull : resolveAxis(_xAxis, xData, window: xWindow);
+    _y = yWindow == null ? _yFull : resolveAxis(_yAxis, yData, window: yWindow);
+    markNeedsSemanticsUpdate();
 
     _disposeLabels();
     _xLabels = _makeLabels(_x);
@@ -275,6 +358,14 @@ class RenderLvCartesianChart extends RenderBox {
       AxisData(min: minY, max: maxY, positiveMin: posY),
     );
   }
+
+  // A log axis can't show a range that reaches zero; it ignores one.
+  static (double, double)? _validWindow(
+    LvAxis axis,
+    (double, double)? window,
+  ) => window != null && axis is LvLogAxis && !(window.$1 > 0 && window.$2 > 0)
+      ? null
+      : window;
 
   static bool _needsData(LvAxis axis) => switch (axis) {
     LvNumericAxis(:final double? min, :final double? max) ||
@@ -565,12 +656,228 @@ class RenderLvCartesianChart extends RenderBox {
     ..strokeJoin = StrokeJoin.round
     ..strokeCap = StrokeCap.round;
 
+  // Gestures. A pan along one axis goes to a drag recognizer for that axis.
+  // Pinches, trackpad gestures and pans along both axes go to a scale
+  // recognizer, which pans by the movement of the fingers' focal point.
+  DragGestureRecognizer? _drag;
+  ScaleGestureRecognizer? _scale;
+  double _lastScale = 1;
+  Offset _lastFocal = Offset.zero;
+
+  void _updateRecognizers() {
+    _drag?.dispose();
+    _scale?.dispose();
+    _drag = null;
+    _scale = null;
+    final LvPanBehavior? pan = _panBehavior;
+    // A drag along one axis only, so a drag along the other still reaches a
+    // scrolling parent. The scale recognizer pans both axes itself.
+    if (pan != null && pan.axes != LvAxes.both) {
+      _drag =
+          (pan.axes == LvAxes.x
+                ? HorizontalDragGestureRecognizer(debugOwner: this)
+                : VerticalDragGestureRecognizer(debugOwner: this))
+            ..dragStartBehavior = DragStartBehavior.down
+            ..onUpdate = (DragUpdateDetails d) {
+              _change(shift: d.delta);
+            }
+            ..gestureSettings = _gestureSettings;
+    }
+    if ((_zoomBehavior?.pinch ?? false) || pan != null) {
+      _scale = ScaleGestureRecognizer(debugOwner: this)
+        ..dragStartBehavior = DragStartBehavior.down
+        ..onStart = (ScaleStartDetails d) {
+          _lastScale = 1;
+          _lastFocal = d.localFocalPoint;
+        }
+        ..onUpdate = _onScaleUpdate
+        ..gestureSettings = _gestureSettings;
+    }
+  }
+
+  void _onScaleUpdate(ScaleUpdateDetails d) {
+    final double scale = d.scale / _lastScale;
+    final Offset shift = d.localFocalPoint - _lastFocal;
+    _lastScale = d.scale;
+    _lastFocal = d.localFocalPoint;
+    final bool pinch = _zoomBehavior?.pinch ?? false;
+    _change(focal: d.localFocalPoint, zoom: pinch ? scale : 1, shift: shift);
+  }
+
+  @override
+  bool hitTestSelf(Offset position) =>
+      _zoomBehavior != null || _panBehavior != null;
+
+  @override
+  void handleEvent(PointerEvent event, covariant BoxHitTestEntry entry) {
+    if (event is PointerDownEvent) {
+      _drag?.addPointer(event);
+      _scale?.addPointer(event);
+    } else if (event is PointerPanZoomStartEvent) {
+      _scale?.addPointerPanZoom(event);
+    } else if (event is PointerScrollEvent) {
+      final bool zoom = _zoomBehavior?.mouseWheel ?? false;
+      final bool pan =
+          (_panBehavior?.axes.hasX ?? false) && event.scrollDelta.dx != 0;
+      if (zoom || pan) {
+        GestureBinding.instance.pointerSignalResolver.register(
+          event,
+          (PointerSignalEvent e) => _onWheel(e as PointerScrollEvent, zoom),
+        );
+      }
+    }
+  }
+
+  // The wheel zooms around the pointer, twofold for every 200 logical pixels
+  // it scrolls; a sideways wheel pans.
+  void _onWheel(PointerScrollEvent event, bool zoom) {
+    _change(
+      focal: globalToLocal(event.position),
+      zoom: zoom ? math.pow(2, -event.scrollDelta.dy / 200).toDouble() : 1,
+      shift: Offset(-event.scrollDelta.dx, 0),
+    );
+  }
+
+  /// Zooms by [zoom] around [focal] (local coordinates; the plot's centre
+  /// when null) and moves the content by [shift] pixels, on the axes the
+  /// behaviours allow, keeping inside the axes' own ranges.
+  void _change({Offset? focal, double zoom = 1, Offset shift = Offset.zero}) {
+    final _Ranges? ranges = _after(focal: focal, zoom: zoom, shift: shift);
+    if (ranges != null) _controller.setRanges(x: ranges.$1, y: ranges.$2);
+  }
+
+  /// The ranges that [_change] would set, or null when it changes nothing.
+  _Ranges? _after({
+    Offset? focal,
+    double zoom = 1,
+    Offset shift = Offset.zero,
+  }) {
+    if (_plot.width <= 0 || _plot.height <= 0) return null;
+    final LvZoomBehavior? zoomBehavior = _zoomBehavior;
+    final LvPanBehavior? pan = _panBehavior;
+    final double maxZoom = zoomBehavior?.maxZoom ?? double.infinity;
+    final double zx = zoomBehavior != null && zoomBehavior.axes.hasX ? zoom : 1;
+    final double zy = zoomBehavior != null && zoomBehavior.axes.hasY ? zoom : 1;
+    final double dx = pan != null && pan.axes.hasX ? shift.dx : 0;
+    final double dy = pan != null && pan.axes.hasY ? shift.dy : 0;
+    if (zx == 1 && zy == 1 && dx == 0 && dy == 0) return null;
+    final Offset at = focal ?? _plot.center;
+    // Start from the controller's ranges rather than the last layout's:
+    // several pointer events can arrive between two frames.
+    final (double, double)? xWindow = _validWindow(_xAxis, _controller.xRange);
+    final (double, double)? yWindow = _validWindow(_yAxis, _controller.yRange);
+    return (
+      zx == 1 && dx == 0
+          ? xWindow
+          : _moved(
+              _xFull,
+              xWindow,
+              scale: zx,
+              focus: ((at.dx - _plot.left) / _plot.width).clamp(0.0, 1.0),
+              shift: -dx / _plot.width,
+              maxZoom: maxZoom,
+            ),
+      zy == 1 && dy == 0
+          ? yWindow
+          : _moved(
+              _yFull,
+              yWindow,
+              scale: zy,
+              focus: ((_plot.bottom - at.dy) / _plot.height).clamp(0.0, 1.0),
+              shift: dy / _plot.height,
+              maxZoom: maxZoom,
+            ),
+    );
+  }
+
+  /// [window] (all of [full] when null) zoomed by [scale] around [focus]
+  /// (0 to 1 along it) and moved by [shift] of its spans, in axis space,
+  /// then kept inside [full]. Returns the range in data values, or null when
+  /// it covers all of [full].
+  static (double, double)? _moved(
+    AxisLayout full,
+    (double, double)? window, {
+    required double scale,
+    required double focus,
+    required double shift,
+    required double maxZoom,
+  }) {
+    final double from0 = window == null ? full.from : full.toAxis(window.$1);
+    final double to0 = window == null ? full.to : full.toAxis(window.$2);
+    final double fullSpan = full.to - full.from;
+    final double span0 = to0 - from0;
+    // Never zoom in past maxZoom, but leave a narrower range an app set.
+    final double minSpan = math.min(span0, fullSpan / maxZoom);
+    final double span = (span0 / scale).clamp(minSpan, fullSpan);
+    if (span >= fullSpan * (1 - 1e-12)) return null;
+    final double anchor = from0 + focus * span0;
+    final double from = (anchor - focus * span + shift * span0).clamp(
+      full.from,
+      full.to - span,
+    );
+    return (full.fromAxis(from), full.fromAxis(from + span));
+  }
+
+  @override
+  void describeSemanticsConfiguration(SemanticsConfiguration config) {
+    super.describeSemanticsConfiguration(config);
+    config
+      ..isSemanticBoundary = true
+      ..label = _semanticLabel
+      ..textDirection = _textDirection;
+    final LvZoomBehavior? zoom = _zoomBehavior;
+    final LvPanBehavior? pan = _panBehavior;
+    if (zoom == null && pan == null) {
+      config.isImage = true;
+      return;
+    }
+    final _Ranges now = ((_x.start, _x.end), (_y.start, _y.end));
+    config.value = _describe(now);
+    if (zoom != null) {
+      config
+        ..increasedValue = _describe(_after(zoom: 2) ?? now)
+        ..decreasedValue = _describe(_after(zoom: 0.5) ?? now);
+      config.onIncrease = () => _change(zoom: 2);
+      config.onDecrease = () => _change(zoom: 0.5);
+    }
+    if (pan != null) {
+      // Scrolling left shows what lies to the right, and so on.
+      if (pan.axes.hasX && _controller.xRange != null) {
+        config.onScrollLeft = () => _change(shift: Offset(-_plot.width / 2, 0));
+        config.onScrollRight = () => _change(shift: Offset(_plot.width / 2, 0));
+      }
+      if (pan.axes.hasY && _controller.yRange != null) {
+        config.onScrollUp = () => _change(shift: Offset(0, -_plot.height / 2));
+        config.onScrollDown = () => _change(shift: Offset(0, _plot.height / 2));
+      }
+    }
+  }
+
+  /// Says what [ranges] show, on the axes that zoom or pan, such as
+  /// "Showing x 25 to 75". A null range is the axis's own.
+  String _describe(_Ranges ranges) {
+    bool acts(bool Function(LvAxes axes) on) =>
+        (_zoomBehavior != null && on(_zoomBehavior!.axes)) ||
+        (_panBehavior != null && on(_panBehavior!.axes));
+    String span(AxisLayout visible, AxisLayout full, (double, double)? range) {
+      final (double from, double to) = range ?? (full.start, full.end);
+      return '${visible.format(from)} to ${visible.format(to)}';
+    }
+
+    return 'Showing ${<String>[if (acts((LvAxes a) => a.hasX)) 'x ${span(_x, _xFull, ranges.$1)}', if (acts((LvAxes a) => a.hasY)) 'y ${span(_y, _yFull, ranges.$2)}'].join(', ')}';
+  }
+
   @override
   void dispose() {
+    _drag?.dispose();
+    _scale?.dispose();
     _disposeLabels();
     super.dispose();
   }
 }
+
+/// The visible x and y ranges; null is the axis's own.
+typedef _Ranges = ((double, double)?, (double, double)?);
 
 /// A laid-out tick label and the index of its tick.
 final class _Label {

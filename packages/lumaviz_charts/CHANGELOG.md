@@ -4,3 +4,4 @@
 - `LvLineSeries`, reading its points in place through `lumaviz_core`'s `LvXYData`, min-max decimated per pixel column.
 - `LvStepLineSeries`, `LvAreaSeries`, `LvBarSeries` and `LvScatterSeries`. Scatter takes points in any order and draws at most one marker per pixel.
 - Axes: `LvNumericAxis`, `LvLogAxis`, `LvDateTimeAxis` (calendar ticks, local or UTC) and `LvCategoryAxis` (one band per category). An axis fits the data or takes a fixed range, and labels that would overlap are thinned.
+- Zoom and pan: `LvZoomBehavior` (pinch, trackpad, mouse wheel) and `LvPanBehavior` (drag, trackpad, sideways wheel) on any axis, within the axes' own ranges, with screen reader actions. `LvChartController` holds the visible ranges, for apps to set, follow or share between charts.

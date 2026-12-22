@@ -25,6 +25,10 @@ enum Candidate {
     'lumaviz_scatter',
     'lumaviz_charts LvScatterSeries, data marked unsorted (full scan)',
   ),
+  lumavizZoom(
+    'lumaviz_zoom',
+    'lumaviz_charts LvLineSeries moved by an LvChartController, no rebuilds',
+  ),
   naive('naive', 'Naive CustomPainter (one Path through every point)'),
   flChart('fl_chart', 'fl_chart 1.3.2 LineChart'),
   columns('columns', 'Prototype: min-max over typed columns'),
@@ -54,7 +58,8 @@ class PreparedData {
         Candidate.lumaviz ||
         Candidate.lumavizBar ||
         Candidate.lumavizArea ||
-        Candidate.lumavizTime => PreparedData._(
+        Candidate.lumavizTime ||
+        Candidate.lumavizZoom => PreparedData._(
           series,
           xy: LvXYColumns(x: series.xs, y: series.ys),
         ),
@@ -126,6 +131,7 @@ Widget buildChart(
         ],
       ),
     ),
+    Candidate.lumavizZoom => ControllerChart(data: data, range: range),
     Candidate.naive => CustomPaint(
       painter: NaivePainter(s, range),
       size: Size.infinite,
@@ -180,6 +186,55 @@ Widget buildChart(
       ),
     ),
   };
+}
+
+/// A chart that follows [range] through its [LvChartController], as zoom
+/// and pan gestures move it: the widget is built once.
+class ControllerChart extends StatefulWidget {
+  const ControllerChart({super.key, required this.data, required this.range});
+
+  final PreparedData data;
+  final ValueListenable<XRange> range;
+
+  @override
+  State<ControllerChart> createState() => _ControllerChartState();
+}
+
+class _ControllerChartState extends State<ControllerChart> {
+  final LvChartController _controller = LvChartController();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.range.addListener(_follow);
+    _follow();
+  }
+
+  void _follow() {
+    final XRange r = widget.range.value;
+    _controller.xRange = (r.start, r.end);
+  }
+
+  @override
+  void dispose() {
+    widget.range.removeListener(_follow);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final BenchSeries s = widget.data.series;
+    return LvCartesianChart(
+      controller: _controller,
+      zoomBehavior: const LvZoomBehavior(),
+      panBehavior: const LvPanBehavior(),
+      yAxis: LvNumericAxis(min: s.minY, max: s.maxY),
+      series: <LvCartesianSeries>[
+        LvLineSeries(data: widget.data.xy!, color: kLineColor, width: 1),
+      ],
+    );
+  }
 }
 
 double _time(Sample s) => s.time;

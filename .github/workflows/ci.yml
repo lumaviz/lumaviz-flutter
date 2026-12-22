@@ -41,7 +41,7 @@ jobs:
           for tz in America/New_York Australia/Lord_Howe America/Santiago Asia/Kathmandu; do
             echo "== $tz"
             (cd packages/lumaviz_core && TZ=$tz flutter test test/scales/time_scale_test.dart)
-            (cd packages/lumaviz_charts && TZ=$tz flutter test test/axes_test.dart)
+            (cd packages/lumaviz_charts && TZ=$tz flutter test test/axes_test.dart test/zoom_pan_test.dart)
           done
       - name: Format
         run: dart format --output=none --set-exit-if-changed .

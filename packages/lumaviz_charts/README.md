@@ -76,6 +76,33 @@ On a log axis, values at or below zero have no place: on x those points are skip
 
 Colours, line width and label style come from the nearest `LvTheme`.
 
+## Zoom and pan
+
+Zooming and panning are off until a chart is given behaviours:
+
+```dart
+final LvChartController controller = LvChartController();
+
+LvCartesianChart(
+  controller: controller,
+  zoomBehavior: const LvZoomBehavior(), // pinch, trackpad and mouse wheel
+  panBehavior: const LvPanBehavior(), // drag, two-finger trackpad, sideways wheel
+  series: series,
+)
+```
+
+| Input | Does |
+| --- | --- |
+| Pinch, or trackpad pinch | Zooms around the fingers |
+| Mouse wheel | Zooms around the pointer |
+| Drag, two fingers on a trackpad, sideways wheel | Pans a zoomed chart |
+| Screen reader increase and decrease | Zooms in and out around the middle |
+| Screen reader scroll | Pans by half the plot |
+
+Both act on the x-axis unless given `axes: LvAxes.y` or `LvAxes.both`. Zooming stops at `maxZoom` and never goes further out than the axes' own ranges, and panning stops at their edges. With an x-only pan, a vertical drag still scrolls a list the chart is in.
+
+The controller holds the visible ranges, in data values (milliseconds on a time axis, indices on a category axis). Set `controller.xRange = (100, 200)` to show part of the data, `controller.reset()` to show it all, listen to it to follow the user, or give two charts the same controller to keep them in step. A chart without a controller keeps its own. Moving the view through the controller rebuilds nothing, and costs the same as a pan.
+
 ## Status
 
-So far: line, step, area, bar and scatter series with numeric, log, time and category axes. Zoom and pan, trackball, tooltip and legend are planned for 0.1.0.
+So far: line, step, area, bar and scatter series with numeric, log, time and category axes, and zoom and pan. Trackball, tooltip and legend are planned for 0.1.0.

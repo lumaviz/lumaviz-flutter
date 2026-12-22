@@ -112,3 +112,17 @@ The same chart with one series of each type over the 1M bench points (`mac-1m-se
 
 `lumaviz_time` is the line chart with an `LvDateTimeAxis`, reading the bench's x values as milliseconds since the epoch (`mac-1m-series-lumaviz_time.jsonl`). Each pan or zoom frame computes calendar ticks, formats their labels and thins any that overlap. p95 frame: pan 2.3 ms, zoom 3.5 ms, full redraw 4.8 ms, first paint 21.0 ms. That is the same as the numeric axis (2.2, 3.5 and 5.1 ms).
 
+
+## Zoom and pan (Dec 23, 2026)
+
+`lumaviz_zoom` moves the line chart through an `LvChartController`, as zoom and pan gestures do: the widget is built once and each frame only sets the controller's x range, while `lumaviz` rebuilds the chart with new axis limits (`mac-1m-zoom-*`, run side by side).
+
+| p95 frame, ms | lumaviz (rebuild) | lumaviz\_zoom (controller) |
+| --- | --- | --- |
+| pan | 2.4 | 2.3 |
+| zoom | 3.4 | 3.3 |
+| full\_redraw | 4.9 | 4.8 |
+| First paint (ms) | 23.5 | 25.9 |
+
+- **The controller costs nothing extra.** Both paths re-lay out the same render object; the controller only skips the widget rebuild.
+- **First paint** is about 2 ms higher because the x-axis follows the data, so the first layout reads every point once for the axis's full range, which zooming out returns to. Later frames reuse those bounds.
