@@ -1,0 +1,190 @@
+// Runs the chart scenarios for one candidate and prints one JSON line per
+// result, prefixed with `@@BENCH@@`. Run it in profile mode:
+//
+//   flutter run --profile -d <device> --dart-define=CANDIDATE=columns
+//
+// tool/run_bench.sh runs every candidate and collects the lines. Defines:
+// CANDIDATE (naive, fl_chart, columns, mapped), POINTS (default 1000000),
+// CAP_SECONDS (wall-time cap per scenario, default 20) and AUTO_EXIT.
+// ignore_for_file: avoid_print
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
+
+import 'src/app.dart';
+import 'src/candidates.dart';
+import 'src/series.dart';
+import 'src/timing.dart';
+
+const String _candidateId = String.fromEnvironment(
+  'CANDIDATE',
+  defaultValue: 'columns',
+);
+const int _points = int.fromEnvironment('POINTS', defaultValue: 1000000);
+const int _capSeconds = int.fromEnvironment('CAP_SECONDS', defaultValue: 20);
+const bool _autoExit = bool.fromEnvironment('AUTO_EXIT', defaultValue: true);
+
+/// Frames per animated scenario.
+const int _steps = 120;
+
+double _mb(int bytes) => (bytes / (1024 * 1024) * 10).roundToDouble() / 10;
+
+void _emit(Map<String, Object?> result) =>
+    print('@@BENCH@@ ${jsonEncode(result)}');
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final FrameRecorder recorder = FrameRecorder()..attach();
+  final Candidate candidate = Candidate.parse(_candidateId);
+
+  final int rssStart = ProcessInfo.currentRss;
+  final BenchSeries series = BenchSeries.generate(_points);
+  final int rssSeries = ProcessInfo.currentRss;
+  final Stopwatch prepare = Stopwatch()..start();
+  final PreparedData data = PreparedData.of(candidate, series);
+  final double prepareMs = durationMs(prepare.elapsed);
+  final int rssPrepared = ProcessInfo.currentRss;
+
+  final ValueNotifier<XRange> range = ValueNotifier<XRange>(series.fullRange);
+  final GlobalKey<BenchHostState> host = GlobalKey<BenchHostState>();
+  runApp(
+    BenchApp(
+      child: BenchHost(
+        key: host,
+        builder: () => buildChart(candidate, data, range),
+      ),
+    ),
+  );
+  await SchedulerBinding.instance.endOfFrame;
+  final FlutterView view = PlatformDispatcher.instance.views.first;
+
+  _emit(<String, Object?>{
+    'type': 'meta',
+    'candidate': candidate.id,
+    'label': candidate.label,
+    'points': _points,
+    'capSeconds': _capSeconds,
+    'os': Platform.operatingSystem,
+    'osVersion': Platform.operatingSystemVersion,
+    'cpus': Platform.numberOfProcessors,
+    'viewport': <double>[
+      (view.physicalSize.width / view.devicePixelRatio).roundToDouble(),
+      (view.physicalSize.height / view.devicePixelRatio).roundToDouble(),
+    ],
+    'devicePixelRatio': view.devicePixelRatio,
+    'prepareMs': prepareMs,
+    'rssStartMB': _mb(rssStart),
+    'rssSeriesMB': _mb(rssSeries),
+    'rssPreparedMB': _mb(rssPrepared),
+  });
+
+  // First paint of the whole series, data already in memory.
+  double firstWallMs = 0;
+  final List<FrameTiming> first = await recorder.record(() async {
+    final Stopwatch wall = Stopwatch()..start();
+    host.currentState!.show();
+    await SchedulerBinding.instance.endOfFrame.timeout(
+      const Duration(seconds: 60),
+      onTimeout: () => stderr.writeln('first_paint: no frame in 60 s'),
+    );
+    firstWallMs = durationMs(wall.elapsed);
+  });
+  _emit(
+    summarize('first_paint', first, <String, Object?>{
+      'wallMs': firstWallMs,
+      'rssMB': _mb(ProcessInfo.currentRss),
+    }),
+  );
+
+  final XRange full = series.fullRange;
+
+  // Pan a window of 10% of the data from the start to the end.
+  final double window = full.span * 0.1;
+  await _scenario('pan', recorder, range, <XRange>[
+    for (int i = 0; i < _steps; i++)
+      XRange(
+        full.start + (full.span - window) * i / (_steps - 1),
+        full.start + (full.span - window) * i / (_steps - 1) + window,
+      ),
+  ]);
+
+  // Zoom from the whole series to 0.1% of it, around the middle.
+  final double middle = full.start + full.span / 2;
+  await _scenario('zoom', recorder, range, <XRange>[
+    for (int i = 0; i < _steps; i++)
+      () {
+        final double span = full.span * math.pow(0.001, i / (_steps - 1));
+        return XRange(middle - span / 2, middle + span / 2);
+      }(),
+  ]);
+
+  // Every point visible every frame: the worst case for reading in place.
+  await _scenario('full_redraw', recorder, range, <XRange>[
+    for (int i = 0; i < _steps ~/ 2; i++)
+      XRange(full.start + (i.isEven ? 0 : 0.5), full.end),
+  ]);
+
+  _emit(<String, Object?>{
+    'type': 'memory',
+    'scenario': 'memory',
+    'rssMB': _mb(ProcessInfo.currentRss),
+    'maxRssMB': _mb(ProcessInfo.maxRss),
+  });
+  _emit(<String, Object?>{'type': 'done'});
+  if (_autoExit) exit(0);
+}
+
+/// Sets [range] to each of [steps], one per frame, and records the frames.
+/// Stops early after [_capSeconds], for candidates that take seconds a frame.
+Future<void> _scenario(
+  String name,
+  FrameRecorder recorder,
+  ValueNotifier<XRange> range,
+  List<XRange> steps,
+) async {
+  int done = 0;
+  bool capped = false;
+  bool stalled = false;
+  final Stopwatch wall = Stopwatch();
+  final List<FrameTiming> frames = await recorder.record(() {
+    final Completer<void> finished = Completer<void>();
+    wall.start();
+    // A hidden window gets no frames, so tick would never run again.
+    final Timer watchdog = Timer(Duration(seconds: _capSeconds + 30), () {
+      stalled = true;
+      if (!finished.isCompleted) finished.complete();
+    });
+    void tick(Duration _) {
+      if (finished.isCompleted) return;
+      if (done == steps.length || wall.elapsed.inSeconds >= _capSeconds) {
+        capped = done < steps.length;
+        watchdog.cancel();
+        finished.complete();
+        return;
+      }
+      range.value = steps[done++];
+      SchedulerBinding.instance.scheduleFrameCallback(tick);
+    }
+
+    SchedulerBinding.instance
+      ..scheduleFrameCallback(tick)
+      ..scheduleFrame();
+    return finished.future;
+  });
+  wall.stop();
+  _emit(
+    summarize(name, frames, <String, Object?>{
+      'steps': done,
+      'capped': capped,
+      'stalled': stalled,
+      'wallMs': durationMs(wall.elapsed),
+    }),
+  );
+}

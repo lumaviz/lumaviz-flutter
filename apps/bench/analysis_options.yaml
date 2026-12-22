@@ -1,0 +1,12 @@
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - macos/**
+include: ../../analysis_options.yaml
+
+linter:
+  rules:
+    # An app, not a published package.
+    public_member_api_docs: false
