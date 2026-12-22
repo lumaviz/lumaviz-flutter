@@ -64,6 +64,11 @@ jobs:
         run: |
           missing=0
           for sha in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            # Bots such as Dependabot can't certify the DCO; a maintainer
+            # reviews their pull requests instead.
+            case "$(git log -1 --format=%ae "$sha")" in
+              *"[bot]@users.noreply.github.com") continue ;;
+            esac
             if ! git log -1 --format=%B "$sha" | grep -q '^Signed-off-by: '; then
               echo "::error::Commit $sha has no Signed-off-by line. Sign off with 'git commit -s' (see CONTRIBUTING.md)."
               missing=1
@@ -78,14 +83,15 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        flutter: ["3.47.x", "stable"]
+        # Minimum supported, and the latest stable (move to 4.x when Flutter 4 ships).
+        flutter: ["3.47.x", "3.x"]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: ${{ matrix.flutter == 'stable' && '' || matrix.flutter }}
+          flutter-version: ${{ matrix.flutter }}
           cache: true
       - run: dart pub get
       - run: flutter analyze
