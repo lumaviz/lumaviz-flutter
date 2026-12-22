@@ -14,6 +14,8 @@ const List<String> _candidates = <String>[
   'lumaviz_scatter',
   'lumaviz_zoom',
   'lumaviz_stream',
+  'lumaviz_sparkline',
+  'lumaviz_sparklines',
   'columns',
   'mapped',
   'naive',
@@ -25,6 +27,8 @@ const List<String> _scenarios = <String>[
   'zoom',
   'full_redraw',
   'stream',
+  'scroll',
+  'refresh',
   'hover',
 ];
 

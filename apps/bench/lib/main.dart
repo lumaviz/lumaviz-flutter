@@ -7,7 +7,7 @@
 // CANDIDATE (naive, fl_chart, columns, mapped), POINTS (default 1000000),
 // CAP_SECONDS (wall-time cap per scenario, default 20) and AUTO_EXIT. The
 // lumaviz_stream candidate runs the stream scenario in place of pan, zoom
-// and full_redraw.
+// and full_redraw, and lumaviz_sparklines runs scroll and refresh.
 // ignore_for_file: avoid_print
 
 import 'dart:async';
@@ -24,6 +24,7 @@ import 'package:flutter/widgets.dart';
 import 'src/app.dart';
 import 'src/candidates.dart';
 import 'src/series.dart';
+import 'src/sparklines.dart';
 import 'src/stream.dart';
 import 'src/timing.dart';
 
@@ -112,10 +113,25 @@ Future<void> main() async {
 
   final XRange full = series.fullRange;
   final StreamFeed? feed = data.feed;
+  final SparklineListFeed? list = data.sparklines;
 
   if (feed != null) {
     // Live data in real time, the chart following the newest points.
     await _stream(recorder, feed);
+  } else if (list != null) {
+    // Scroll the whole list, top to bottom: rows scroll in and paint for the
+    // first time.
+    final ScrollPosition position = list.scroll.position;
+    final double extent = position.maxScrollExtent;
+    await _frames('scroll', recorder, _steps, (int i) {
+      position.jumpTo(extent * i / (_steps - 1));
+    });
+    // Every row gets new data each frame, as on a live dashboard: each
+    // visible sparkline reads and paints its points again.
+    position.jumpTo(0);
+    await _frames('refresh', recorder, _steps, (int i) {
+      list.shift.value = i.isEven ? 1 : 0;
+    });
   } else {
     // Pan a window of 10% of the data from the start to the end.
     final double window = full.span * 0.1;
@@ -262,6 +278,16 @@ Future<void> _scenario(
   FrameRecorder recorder,
   ValueNotifier<XRange> range,
   List<XRange> steps,
+) => _frames(name, recorder, steps.length, (int i) => range.value = steps[i]);
+
+/// Calls [step] with 0 to [count] − 1, one call per frame, and records the
+/// frames. Stops early after [_capSeconds], for candidates that take seconds
+/// a frame.
+Future<void> _frames(
+  String name,
+  FrameRecorder recorder,
+  int count,
+  void Function(int step) step,
 ) async {
   int done = 0;
   bool capped = false;
@@ -277,13 +303,13 @@ Future<void> _scenario(
     });
     void tick(Duration _) {
       if (finished.isCompleted) return;
-      if (done == steps.length || wall.elapsed.inSeconds >= _capSeconds) {
-        capped = done < steps.length;
+      if (done == count || wall.elapsed.inSeconds >= _capSeconds) {
+        capped = done < count;
         watchdog.cancel();
         finished.complete();
         return;
       }
-      range.value = steps[done++];
+      step(done++);
       SchedulerBinding.instance.scheduleFrameCallback(tick);
     }
 
