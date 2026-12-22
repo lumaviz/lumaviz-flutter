@@ -76,7 +76,7 @@ void main() {
         LvGaugeNeedle(value: 1, color: Color(0xFF000000)),
         LvGaugeNeedle(value: 1, draggable: true),
         LvGaugeNeedle(value: 1, step: 1),
-        LvGaugeNeedle(value: 1, onValueChanged: _onChanged),
+        LvGaugeNeedle(value: 1, onChanged: _onChanged),
         LvGaugeNeedle(value: 1, semanticLabel: 'Speed'),
         LvGaugeNeedle(value: 1, length: 0.5),
         LvGaugeNeedle(value: 1, width: 2),

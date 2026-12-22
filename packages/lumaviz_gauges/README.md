@@ -77,7 +77,7 @@ LvGaugeMarker(
   draggable: true,
   step: 5,
   semanticLabel: 'Target',
-  onValueChanged: (double value) => setState(() => target = value),
+  onChanged: (double value) => setState(() => target = value),
 )
 ```
 

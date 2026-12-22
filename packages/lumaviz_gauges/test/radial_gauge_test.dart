@@ -409,7 +409,7 @@ void main() {
         host(
           LvRadialGauge(
             pointers: <LvPointer>[
-              LvGaugeMarker(value: 0, draggable: true, onValueChanged: (_) {}),
+              LvGaugeMarker(value: 0, draggable: true, onChanged: (_) {}),
             ],
             annotations: <LvRadialAnnotation>[
               LvRadialAnnotation(
@@ -685,7 +685,7 @@ void main() {
           pointers: <LvPointer>[
             const LvGaugeNeedle(value: 42, semanticLabel: 'Speed'),
             const LvGaugeBar(value: 180),
-            LvGaugeMarker(value: 7, draggable: true, onValueChanged: (_) {}),
+            LvGaugeMarker(value: 7, draggable: true, onChanged: (_) {}),
           ],
         ),
       ),
