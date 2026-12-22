@@ -7,6 +7,8 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 
 import 'axis.dart';
 import 'interaction.dart';
+import 'legend.dart';
+import 'legend_view.dart';
 import 'render_cartesian_chart.dart';
 import 'series.dart';
 
@@ -41,6 +43,7 @@ class LvCartesianChart extends StatefulWidget {
     this.panBehavior,
     this.trackballBehavior,
     this.tooltipBehavior,
+    this.legend,
     this.semanticLabel,
   });
 
@@ -71,6 +74,9 @@ class LvCartesianChart extends StatefulWidget {
   /// Shows the value of the point under the pointer, or null (the default)
   /// for no tooltip.
   final LvTooltipBehavior? tooltipBehavior;
+
+  /// A legend with an item per series, or null (the default) for none.
+  final LvLegend? legend;
 
   /// What a screen reader announces for the chart. When null, it announces
   /// the kind of chart and the series names.
@@ -126,8 +132,53 @@ class _LvCartesianChartState extends State<LvCartesianChart> {
     super.dispose();
   }
 
+  // Keeps the plot's render object, and what it shows, when a legend comes
+  // or goes.
+  final GlobalKey _plotKey = GlobalKey();
+
   @override
   Widget build(BuildContext context) {
+    final Widget plot = KeyedSubtree(key: _plotKey, child: _plot(context));
+    final LvLegend? legend = widget.legend;
+    if (legend == null) return plot;
+    final Widget legendView = ChartLegend(
+      legend: legend,
+      series: widget.series,
+      controller: _controller,
+    );
+    // A legend above or below stacks with the plot vertically.
+    final bool stacked = legend.position.isHorizontal;
+    final bool first =
+        legend.position == LvLegendPosition.top ||
+        legend.position == LvLegendPosition.left;
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool boundedMain = stacked
+            ? constraints.hasBoundedHeight
+            : constraints.hasBoundedWidth;
+        final bool boundedCross = stacked
+            ? constraints.hasBoundedWidth
+            : constraints.hasBoundedHeight;
+        // Along an unbounded direction the plot takes its default size.
+        final Widget body = boundedMain ? Expanded(child: plot) : plot;
+        return Flex(
+          direction: stacked ? Axis.vertical : Axis.horizontal,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: boundedCross
+              ? CrossAxisAlignment.stretch
+              : CrossAxisAlignment.center,
+          textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
+          children: <Widget>[
+            if (first) legendView,
+            body,
+            if (!first) legendView,
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _plot(BuildContext context) {
     final LvTrackballBehavior? trackball = widget.trackballBehavior;
     final LvTooltipBehavior? tooltip = widget.tooltipBehavior;
     // The same shape whatever the behaviours, so that changing them keeps

@@ -21,22 +21,29 @@ enum LvAxes {
   bool get hasY => this != x;
 }
 
-/// Holds what an [LvCartesianChart] shows: the visible range of each axis.
+/// Holds what an [LvCartesianChart] shows: the visible range of each axis,
+/// and which series are hidden.
 ///
 /// A range is in data values (milliseconds since the epoch on a time axis,
 /// category indices on a category axis). Null means the axis decides, as
-/// it does with no controller. Zoom and pan gestures write here, and an app
-/// can set the ranges itself, listen for changes, or give two charts the
-/// same controller so they zoom together.
+/// it does with no controller. Zoom and pan gestures write here, and so do
+/// legend taps. An app can set the state itself, listen for changes, or give
+/// two charts the same controller so they zoom together.
 ///
 /// ```dart
 /// final LvChartController controller = LvChartController();
 /// controller.xRange = (100, 200); // show x from 100 to 200
 /// controller.reset(); // back to the whole data
+/// controller.toggleSeries(1); // hide the second series
 /// ```
 class LvChartController extends ChangeNotifier {
-  /// Creates a controller, optionally starting zoomed in.
-  LvChartController({this._xRange, this._yRange});
+  /// Creates a controller, optionally starting zoomed in or with some series
+  /// hidden.
+  LvChartController({
+    this._xRange,
+    this._yRange,
+    Iterable<int> hiddenSeries = const <int>[],
+  }) : _hidden = <int>{...hiddenSeries};
 
   /// The visible x range, or null when the x-axis decides.
   (double, double)? get xRange => _xRange;
@@ -71,6 +78,30 @@ class LvChartController extends ChangeNotifier {
 
   /// Shows the axes' own ranges again.
   void reset() => setRanges();
+
+  /// The positions, in the chart's series list, of the hidden series.
+  Set<int> get hiddenSeries => Set<int>.unmodifiable(_hidden);
+  final Set<int> _hidden;
+
+  /// Whether the series at [index] is hidden.
+  bool isSeriesHidden(int index) => _hidden.contains(index);
+
+  /// Hides or shows the series at [index]. Hidden series are not drawn,
+  /// leave the axes' ranges, and have no trackball or tooltip.
+  void setSeriesHidden(int index, {required bool hidden}) {
+    if (hidden ? _hidden.add(index) : _hidden.remove(index)) notifyListeners();
+  }
+
+  /// Hides the series at [index] if it shows, and shows it if it is hidden.
+  void toggleSeries(int index) =>
+      setSeriesHidden(index, hidden: !isSeriesHidden(index));
+
+  /// Shows every series.
+  void showAllSeries() {
+    if (_hidden.isEmpty) return;
+    _hidden.clear();
+    notifyListeners();
+  }
 }
 
 /// Lets the user zoom an [LvCartesianChart]: with a pinch on a touch screen

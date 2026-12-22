@@ -23,6 +23,10 @@ final class LvChartThemeData {
       color: Color(0xFFF9FAFB),
     ),
     this.trackballLineColor = const Color(0x994B5563),
+    this.legendTextStyle = const TextStyle(
+      fontSize: 12,
+      color: Color(0xFF374151),
+    ),
   });
 
   /// The Okabe–Ito colour-blind-safe palette without its yellow, which is too
@@ -64,6 +68,9 @@ final class LvChartThemeData {
   /// The colour of the trackball's vertical line.
   final Color trackballLineColor;
 
+  /// The style of series names in the legend.
+  final TextStyle legendTextStyle;
+
   /// The colour of series [index], repeating the palette.
   Color seriesColor(int index) => palette[index % palette.length];
 
@@ -78,6 +85,7 @@ final class LvChartThemeData {
     Color? tooltipColor,
     TextStyle? tooltipTextStyle,
     Color? trackballLineColor,
+    TextStyle? legendTextStyle,
   }) => LvChartThemeData(
     palette: palette ?? this.palette,
     axisLineColor: axisLineColor ?? this.axisLineColor,
@@ -88,6 +96,7 @@ final class LvChartThemeData {
     tooltipColor: tooltipColor ?? this.tooltipColor,
     tooltipTextStyle: tooltipTextStyle ?? this.tooltipTextStyle,
     trackballLineColor: trackballLineColor ?? this.trackballLineColor,
+    legendTextStyle: legendTextStyle ?? this.legendTextStyle,
   );
 
   /// Interpolates between [a] and [b], for animated theme changes.
@@ -121,6 +130,7 @@ final class LvChartThemeData {
         b.trackballLineColor,
         t,
       )!,
+      legendTextStyle: TextStyle.lerp(a.legendTextStyle, b.legendTextStyle, t)!,
     );
   }
 
@@ -135,7 +145,8 @@ final class LvChartThemeData {
       other.labelGap == labelGap &&
       other.tooltipColor == tooltipColor &&
       other.tooltipTextStyle == tooltipTextStyle &&
-      other.trackballLineColor == trackballLineColor;
+      other.trackballLineColor == trackballLineColor &&
+      other.legendTextStyle == legendTextStyle;
 
   @override
   int get hashCode => Object.hash(
@@ -148,6 +159,7 @@ final class LvChartThemeData {
     tooltipColor,
     tooltipTextStyle,
     trackballLineColor,
+    legendTextStyle,
   );
 }
 
