@@ -2,9 +2,10 @@
 /// used by the chart, grid and gauge packages.
 ///
 /// So far: scales with "nice" ticks, the x/y data forms that chart series
-/// read in place, value formatters and theme tokens. Scales, data and
-/// formatters are pure Dart, so they work without a widget tree and in
-/// isolates.
+/// read in place, live series kept by an `LvSeriesController`, LTTB
+/// downsampling (`LvLttb`), value formatters and theme tokens. Scales, data
+/// and formatters work without a widget tree and in isolates; only the
+/// series controller needs a Flutter binding, to time its notifications.
 library;
 
 export 'src/data/xy_data.dart';

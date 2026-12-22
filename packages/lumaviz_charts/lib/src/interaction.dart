@@ -26,9 +26,10 @@ enum LvAxes {
 ///
 /// A range is in data values (milliseconds since the epoch on a time axis,
 /// category indices on a category axis). Null means the axis decides, as
-/// it does with no controller. Zoom and pan gestures write here, and so do
-/// legend taps. An app can set the state itself, listen for changes, or give
-/// two charts the same controller so they zoom together.
+/// it does with no controller; on a chart with an [LvFollowBehavior], a
+/// null x range follows the newest data. Zoom and pan gestures write here,
+/// and so do legend taps. An app can set the state itself, listen for
+/// changes, or give two charts the same controller so they zoom together.
 ///
 /// ```dart
 /// final LvChartController controller = LvChartController();
@@ -165,6 +166,43 @@ final class LvPanBehavior {
 
   @override
   int get hashCode => axes.hashCode;
+}
+
+/// Keeps the newest data of a live chart in view: the x-axis shows the
+/// last [span] of the data, and moves along as points arrive.
+///
+/// ```dart
+/// LvCartesianChart(
+///   followBehavior: const LvFollowBehavior(span: 10000), // the last 10 s
+///   xAxis: const LvDateTimeAxis(),
+///   series: <LvCartesianSeries>[LvLineSeries(data: live.data)],
+/// )
+/// ```
+///
+/// [span] is in x values: milliseconds on a time axis, indices on a
+/// category axis. Until the data covers a whole span, it starts at the left
+/// edge and grows to the right. The y-axis still fits every point held.
+///
+/// Following is how the chart picks its x range while the
+/// [LvChartController]'s `xRange` is null. A zoom or pan stops it, leaving
+/// the view where the gesture put it, even fully zoomed out; the zoom and
+/// pan limits take in all the data held. Setting `xRange` to null, for
+/// instance with `controller.reset()`, follows again.
+@immutable
+final class LvFollowBehavior {
+  /// Creates a follow behaviour showing the last [span] of the data.
+  const LvFollowBehavior({required this.span})
+    : assert(span > 0, 'span must be positive');
+
+  /// How much of the newest data to show, in x values.
+  final double span;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LvFollowBehavior && other.span == span;
+
+  @override
+  int get hashCode => span.hashCode;
 }
 
 /// Builds the box a trackball or tooltip shows for [hit].

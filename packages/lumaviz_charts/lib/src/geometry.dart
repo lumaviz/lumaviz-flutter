@@ -99,6 +99,42 @@ double? smallestGap(LvXYData data) {
   return gap.isFinite ? gap : null;
 }
 
+/// Projects a line's visible points onto the screen through LTTB, keeping
+/// about one point per pixel column. Its index buffer follows the plot's
+/// width and is reused from frame to frame.
+final class LttbProjector {
+  Int32List _kept = Int32List(0);
+
+  /// Writes the points of sorted [data] that LTTB keeps in [window] to [out]
+  /// as screen-space (x, y) pairs, and returns how many it wrote. One point
+  /// beyond each edge is included, so the line reaches the edges. When the
+  /// window holds no more points than pixel columns, every point is drawn.
+  ///
+  /// [out] must hold at least [LvXYWindow.capacity] floats.
+  int project(LvXYData data, LvXYWindow window, Float32List out) {
+    final int n = data.length;
+    int i0 = data.lowerBoundX(window.xStart);
+    if (i0 > 0) i0--;
+    int i1 = data.lowerBoundX(window.xEnd);
+    if (i1 < n) i1++;
+    // A point per pixel column, and the two beyond the edges.
+    final int count = window.width.ceil() + 2;
+    if (i1 - i0 <= count) return data.project(window, out);
+    if (_kept.length < count) _kept = Int32List(count);
+    final Int32List kept = _kept;
+    final int m = LvLttb.selectInto(data, count, kept, start: i0, end: i1);
+    final double sx = window.width / (window.xEnd - window.xStart);
+    final double sy = window.height / (window.yEnd - window.yStart);
+    final double bottom = window.top + window.height;
+    for (int k = 0; k < m; k++) {
+      final int i = kept[k];
+      out[2 * k] = window.left + (data.xAt(i) - window.xStart) * sx;
+      out[2 * k + 1] = bottom - (data.yAt(i) - window.yStart) * sy;
+    }
+    return m;
+  }
+}
+
 /// Projects scatter points onto the screen, keeping at most one point per
 /// pixel. Its buffers follow the plot's area, not the point count, and are
 /// reused from frame to frame.

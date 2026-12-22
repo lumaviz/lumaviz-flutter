@@ -32,6 +32,21 @@ sealed class LvCartesianSeries {
       Object.hash(runtimeType, identityHashCode(data), name, color);
 }
 
+/// How a line or area series draws more points than the plot has pixel
+/// columns.
+enum LvDownsampling {
+  /// Each pixel column keeps its first, lowest, highest and last points. The
+  /// line looks exactly as if every point were drawn, at up to four points
+  /// per column. The default.
+  minMax,
+
+  /// Largest-Triangle-Three-Buckets ([LvLttb]): about one point per pixel
+  /// column, picked to keep the line's shape. The line is smoother through
+  /// noise and lone peaks stay, but a narrow spike next to others can be
+  /// lost.
+  lttb,
+}
+
 /// A line through the points of [data], in order of x.
 ///
 /// ```dart
@@ -44,18 +59,29 @@ sealed class LvCartesianSeries {
 /// [data] must be sorted by x.
 final class LvLineSeries extends LvCartesianSeries {
   /// Creates a line series.
-  const LvLineSeries({required super.data, super.name, super.color, this.width})
-    : assert(width == null || width > 0, 'width must be positive');
+  const LvLineSeries({
+    required super.data,
+    super.name,
+    super.color,
+    this.width,
+    this.downsampling = LvDownsampling.minMax,
+  }) : assert(width == null || width > 0, 'width must be positive');
 
   /// The stroke width. When null, the theme's line width.
   final double? width;
 
-  @override
-  bool operator ==(Object other) =>
-      other is LvLineSeries && _sameAs(other) && other.width == width;
+  /// How the line is thinned where points are denser than pixel columns.
+  final LvDownsampling downsampling;
 
   @override
-  int get hashCode => Object.hash(_baseHash, width);
+  bool operator ==(Object other) =>
+      other is LvLineSeries &&
+      _sameAs(other) &&
+      other.width == width &&
+      other.downsampling == downsampling;
+
+  @override
+  int get hashCode => Object.hash(_baseHash, width, downsampling);
 }
 
 /// Where a step line changes level between two points.
@@ -114,6 +140,7 @@ final class LvAreaSeries extends LvCartesianSeries {
     this.fillColor,
     this.lineWidth,
     this.baseline = 0,
+    this.downsampling = LvDownsampling.minMax,
   }) : assert(lineWidth == null || lineWidth >= 0, 'lineWidth is negative');
 
   /// The fill. When null, the series colour at 25% opacity.
@@ -126,16 +153,21 @@ final class LvAreaSeries extends LvCartesianSeries {
   /// The y the area reaches down (or up) to.
   final double baseline;
 
+  /// How the outline is thinned where points are denser than pixel columns.
+  final LvDownsampling downsampling;
+
   @override
   bool operator ==(Object other) =>
       other is LvAreaSeries &&
       _sameAs(other) &&
       other.fillColor == fillColor &&
       other.lineWidth == lineWidth &&
-      other.baseline == baseline;
+      other.baseline == baseline &&
+      other.downsampling == downsampling;
 
   @override
-  int get hashCode => Object.hash(_baseHash, fillColor, lineWidth, baseline);
+  int get hashCode =>
+      Object.hash(_baseHash, fillColor, lineWidth, baseline, downsampling);
 }
 
 /// A vertical bar from a [baseline] to each point.

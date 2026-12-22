@@ -143,7 +143,9 @@ final class LvSparklineReferenceLine {
 /// from the nearest [LvTheme] unless given.
 ///
 /// It reads every point once per data object, for the y range and the
-/// markers. To show changed values, pass a new data object or list.
+/// markers. To show changed values, pass a new data object or list. Data
+/// that reports its changes, such as an `LvSeriesController`'s, redraws
+/// by itself, reading every point again each frame that it changes.
 ///
 /// It adds no repaint boundary, so hundreds of them in a list cost no extra
 /// layers. Wrap one in a `RepaintBoundary` if it changes often while its

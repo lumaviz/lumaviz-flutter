@@ -5,7 +5,9 @@
 //
 // tool/run_bench.sh runs every candidate and collects the lines. Defines:
 // CANDIDATE (naive, fl_chart, columns, mapped), POINTS (default 1000000),
-// CAP_SECONDS (wall-time cap per scenario, default 20) and AUTO_EXIT.
+// CAP_SECONDS (wall-time cap per scenario, default 20) and AUTO_EXIT. The
+// lumaviz_stream candidate runs the stream scenario in place of pan, zoom
+// and full_redraw.
 // ignore_for_file: avoid_print
 
 import 'dart:async';
@@ -22,6 +24,7 @@ import 'package:flutter/widgets.dart';
 import 'src/app.dart';
 import 'src/candidates.dart';
 import 'src/series.dart';
+import 'src/stream.dart';
 import 'src/timing.dart';
 
 const String _candidateId = String.fromEnvironment(
@@ -34,6 +37,9 @@ const bool _autoExit = bool.fromEnvironment('AUTO_EXIT', defaultValue: true);
 
 /// Frames per animated scenario.
 const int _steps = 120;
+
+/// Frames of the stream scenario: 10 s at 60 Hz.
+const int _streamFrames = 600;
 
 double _mb(int bytes) => (bytes / (1024 * 1024) * 10).roundToDouble() / 10;
 
@@ -105,32 +111,38 @@ Future<void> main() async {
   );
 
   final XRange full = series.fullRange;
+  final StreamFeed? feed = data.feed;
 
-  // Pan a window of 10% of the data from the start to the end.
-  final double window = full.span * 0.1;
-  await _scenario('pan', recorder, range, <XRange>[
-    for (int i = 0; i < _steps; i++)
-      XRange(
-        full.start + (full.span - window) * i / (_steps - 1),
-        full.start + (full.span - window) * i / (_steps - 1) + window,
-      ),
-  ]);
+  if (feed != null) {
+    // Live data in real time, the chart following the newest points.
+    await _stream(recorder, feed);
+  } else {
+    // Pan a window of 10% of the data from the start to the end.
+    final double window = full.span * 0.1;
+    await _scenario('pan', recorder, range, <XRange>[
+      for (int i = 0; i < _steps; i++)
+        XRange(
+          full.start + (full.span - window) * i / (_steps - 1),
+          full.start + (full.span - window) * i / (_steps - 1) + window,
+        ),
+    ]);
 
-  // Zoom from the whole series to 0.1% of it, around the middle.
-  final double middle = full.start + full.span / 2;
-  await _scenario('zoom', recorder, range, <XRange>[
-    for (int i = 0; i < _steps; i++)
-      () {
-        final double span = full.span * math.pow(0.001, i / (_steps - 1));
-        return XRange(middle - span / 2, middle + span / 2);
-      }(),
-  ]);
+    // Zoom from the whole series to 0.1% of it, around the middle.
+    final double middle = full.start + full.span / 2;
+    await _scenario('zoom', recorder, range, <XRange>[
+      for (int i = 0; i < _steps; i++)
+        () {
+          final double span = full.span * math.pow(0.001, i / (_steps - 1));
+          return XRange(middle - span / 2, middle + span / 2);
+        }(),
+    ]);
 
-  // Every point visible every frame: the worst case for reading in place.
-  await _scenario('full_redraw', recorder, range, <XRange>[
-    for (int i = 0; i < _steps ~/ 2; i++)
-      XRange(full.start + (i.isEven ? 0 : 0.5), full.end),
-  ]);
+    // Every point visible every frame: the worst case for reading in place.
+    await _scenario('full_redraw', recorder, range, <XRange>[
+      for (int i = 0; i < _steps ~/ 2; i++)
+        XRange(full.start + (i.isEven ? 0 : 0.5), full.end),
+    ]);
+  }
 
   // A mouse sweeping across the middle of the window, one hover event per
   // frame: the trackball or tooltip's lookup, and the layer above the
@@ -193,6 +205,52 @@ Future<void> _hover(FrameRecorder recorder, FlutterView view) async {
       'steps': done,
       'capped': done < _steps,
       'wallMs': durationMs(wall.elapsed),
+    }),
+  );
+}
+
+/// Appends the points due to [feed]'s series at the start of each frame, in
+/// real time, for [_streamFrames] frames, and records the frames.
+Future<void> _stream(FrameRecorder recorder, StreamFeed feed) async {
+  int done = 0;
+  int appended = 0;
+  bool stalled = false;
+  final Stopwatch wall = Stopwatch();
+  final List<FrameTiming> frames = await recorder.record(() {
+    final Completer<void> finished = Completer<void>();
+    wall.start();
+    final Timer watchdog = Timer(Duration(seconds: _capSeconds + 30), () {
+      stalled = true;
+      if (!finished.isCompleted) finished.complete();
+    });
+    void tick(Duration _) {
+      if (finished.isCompleted) return;
+      if (done == _streamFrames || wall.elapsed.inSeconds >= _capSeconds) {
+        watchdog.cancel();
+        finished.complete();
+        return;
+      }
+      appended += feed.advance(wall.elapsed);
+      done++;
+      SchedulerBinding.instance.scheduleFrameCallback(tick);
+    }
+
+    SchedulerBinding.instance
+      ..scheduleFrameCallback(tick)
+      ..scheduleFrame();
+    return finished.future;
+  });
+  wall.stop();
+  _emit(
+    summarize('stream', frames, <String, Object?>{
+      'steps': done,
+      'planned': _streamFrames,
+      'capped': done < _streamFrames,
+      'stalled': stalled,
+      'wallMs': durationMs(wall.elapsed),
+      'series': feed.seriesCount,
+      'pointsPerSeries': appended,
+      'capacityPerSeries': feed.capacity,
     }),
   );
 }

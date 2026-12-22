@@ -1141,4 +1141,62 @@ void main() {
       expect(a, isNot(Object()));
     });
   });
+
+  testWidgets('follows an LvSeriesController as points arrive', (
+    WidgetTester tester,
+  ) async {
+    final LvSeriesController live = LvSeriesController(capacity: 4);
+    live.appendAll(<double>[0, 1], <double>[5, 7]);
+    await tester.pump();
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: SizedBox(
+            width: 100,
+            height: 24,
+            child: LvSparkline(data: live.data),
+          ),
+        ),
+      ),
+    );
+    final RenderLvSparkline sparkline = tester.renderObject(
+      find.byType(LvSparkline),
+    );
+    expect(sparkline.resolvedYRange, (5.0, 7.0));
+    expect(sparkline.describe(), contains('2 points'));
+
+    live.appendAll(<double>[2, 3, 4], <double>[1, 9, 3]);
+    await tester.pump();
+    await tester.pump();
+    expect(sparkline.describe(), contains('4 points'));
+    expect(sparkline.resolvedYRange, (1.0, 9.0));
+    expect(sparkline.resolvedXRange, (1.0, 4.0));
+
+    // Detached, it stops listening; a new data object moves the listener.
+    final LvSeriesController other = LvSeriesController(capacity: 2);
+    other.append(0, 2);
+    await tester.pump();
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: SizedBox(
+            width: 100,
+            height: 24,
+            child: LvSparkline(data: other.data),
+          ),
+        ),
+      ),
+    );
+    live.append(5, 100);
+    await tester.pump();
+    await tester.pump();
+    expect(sparkline.describe(), startsWith('Sparkline, 1 point: 2'));
+    await tester.pumpWidget(const SizedBox());
+    other.append(1, 3);
+    await tester.pump();
+    live.dispose();
+    other.dispose();
+  });
 }

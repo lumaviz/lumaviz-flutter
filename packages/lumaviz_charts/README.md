@@ -30,6 +30,7 @@ Points are read where the app keeps them:
 - `LvXYColumns(x: xs, y: ys)`: two `Float64List`s, the fastest form, for large or streaming data.
 - `LvXYMapped<T>(list, x: ..., y: ...)`: the app's own objects through mappers.
 - `LvXYIndexed(length: n, x: ..., y: ...)`: values computed by index.
+- `LvSeriesController(capacity: n).data`: the newest points of a live stream (see [Streaming](#streaming)).
 
 x must not decrease from point to point, except for scatter series. Only the visible points are read, and each pixel column keeps its first, lowest, highest and last points, so drawing cost follows the chart's width.
 
@@ -44,6 +45,16 @@ x must not decrease from point to point, except for scatter series. Only the vis
 | `LvScatterSeries` | A marker at each point | Points in any order (`sortedByX: false`); at most one marker per pixel |
 
 Series can be mixed in one chart, and take the theme's palette in order unless given a `color`. On a Mac, each type pans and zooms over 1M points in under 6 ms a frame.
+
+## Downsampling
+
+Where a line has more points than the plot has pixel columns, each column keeps its first, lowest, highest and last points. The line then looks exactly as if every point were drawn. Line and area series can use LTTB (Largest-Triangle-Three-Buckets) instead:
+
+```dart
+LvLineSeries(data: data, downsampling: LvDownsampling.lttb)
+```
+
+LTTB keeps about one point per pixel column, picked to keep the line's shape. The line is smoother through noise and lone peaks stay, but a narrow spike next to others can be lost, and the points picked can shift as the view moves. Both read only the visible points. `LvLttb.select(data, count)` in `lumaviz_core` returns the indices LTTB keeps, for use outside a chart.
 
 ## Axes
 
@@ -167,8 +178,36 @@ SizedBox(
 
 The y range fits the data, the baseline and the reference line unless `yRange` is given. A sparkline fills its constraints, and takes 100 by 24 along an unbounded axis, such as the height in a `ListView`. Inside text, give it a width with a `SizedBox`, or it takes the paragraph's.
 
-It reads every point once per data object, for the range and the markers. After that it draws like the line series: each pixel column keeps its first, lowest, highest and last points, so drawing cost follows the sparkline's width, not the point count. It makes no widget or object per point and adds no repaint boundary, so hundreds fit in a scrolling list. To show changed values, pass a new data object or list.
+It reads every point once per data object, for the range and the markers. After that it draws like the line series: each pixel column keeps its first, lowest, highest and last points, so drawing cost follows the sparkline's width, not the point count. It makes no widget or object per point and adds no repaint boundary, so hundreds fit in a scrolling list. To show changed values, pass a new data object or list. A sparkline over an `LvSeriesController`'s data redraws by itself as points arrive.
+
+## Streaming
+
+Live data goes into an `LvSeriesController`, which keeps the newest points in a ring buffer of fixed capacity:
+
+```dart
+final LvSeriesController live = LvSeriesController(capacity: 10000);
+
+LvCartesianChart(
+  followBehavior: const LvFollowBehavior(span: 10), // the newest 10 x units
+  series: <LvCartesianSeries>[LvLineSeries(data: live.data)],
+)
+
+// From a timer, a stream or a socket:
+live.append(t, value);
+live.appendAll(times, values); // a batch, such as two Float64Lists
+```
+
+- Once the buffer is full, each new point drops the oldest. Memory stays at 16 bytes per point of capacity, and no object is made per point.
+- x must not decrease from point to point. Debug builds check each append.
+- The chart redraws once per frame, however many points arrive in it. The controller tells its listeners at the start of the next frame, never during build or layout.
+- The axes refit to the points held. The y range is kept up to date as points arrive, without reading every point.
+- `live.data` is an `LvXYRingBuffer`: an `LvXYData` like the others, so every series type, the trackball and the tooltip read it. A shown tooltip stays on its point until that point is dropped.
+- `live.clear()` removes every point. Dispose of the controller when done.
+
+`LvFollowBehavior(span: ...)` keeps the newest points in view. The x-axis shows the last `span` of the data, in x values (milliseconds on a time axis). Until the data covers a span, it starts at the left edge and grows to the right. The y-axis fits every point held, not just the visible ones.
+
+Following is how the chart picks its x range while the controller's `xRange` is null. A zoom or pan stops it and leaves the view where the gesture put it; zooming all the way out shows every point held. `controller.reset()` follows again, so a "Live" button can call it.
 
 ## Status
 
-So far: line, step, area, bar and scatter series with numeric, log, time and category axes, zoom and pan, the trackball and tooltip, the legend, and sparklines. Streaming data comes next, before 0.1.0.
+So far: line, step, area, bar and scatter series with numeric, log, time and category axes, zoom and pan, the trackball and tooltip, the legend, live streaming, LTTB downsampling and sparklines: every chart feature planned for 0.1.0. Benchmarks on phones come before the release.

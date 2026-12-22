@@ -53,6 +53,13 @@ void main() {
     return out.sublist(0, n * 2);
   }
 
+  test('fixed forms never report changes', () {
+    for (final LvXYData data in forms) {
+      expect(data.revision, 0);
+      expect(data.changes, isNull);
+    }
+  });
+
   group('bounds', () {
     test('agree across the three forms', () {
       for (final LvXYData data in forms) {
