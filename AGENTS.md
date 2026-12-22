@@ -10,6 +10,7 @@ dart format .
 dart run melos run analyze
 dart run melos run test
 dart run melos run check:widgets-only
+dart run melos run check:public-names
 ```
 
 Run all of them before saying a change is done.
@@ -20,6 +21,7 @@ Run all of them before saying a change is done.
 - **No new dependencies** without an accepted RFC. Allowed today: Flutter, `meta`, `collection`.
 - **Clean room.** Never reproduce Syncfusion code, docs text, demos or API names, even from memory. Design from first principles.
 - **No widget per data point.** Charts and gauges paint in render objects; keep grid cells cheap.
+- **No public type name in two packages.** Apps import several Lumaviz packages at once, so `LvMarkerShape` in both charts and gauges would be an ambiguous import. CI runs `tool/check_public_names.sh`.
 - **Public API needs doc comments** (`public_member_api_docs` is on) and tests.
 - **Don't add a commit trailer naming an AI tool.** The human contributor signs off (`git commit -s`) and discloses AI help in the pull request description.
 - **Spikes** in `spikes/` are standalone apps outside the workspace. Don't import them from packages.

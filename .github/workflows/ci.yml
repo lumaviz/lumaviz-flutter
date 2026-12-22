@@ -49,6 +49,8 @@ jobs:
         run: flutter analyze
       - name: Widgets layer only (ADR-0001)
         run: sh tool/check_widgets_only.sh
+      - name: No public type name in two packages
+        run: sh tool/check_public_names.sh
       - name: Test
         run: dart run melos run test
       # Web builds print numbers differently (100, not 100.0), which only a

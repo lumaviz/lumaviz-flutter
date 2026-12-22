@@ -37,3 +37,6 @@ melos:
     check:widgets-only:
       description: Fail if a component package imports Material or Cupertino.
       run: sh tool/check_widgets_only.sh
+    check:public-names:
+      description: Fail if two packages declare a public type with the same name.
+      run: sh tool/check_public_names.sh
