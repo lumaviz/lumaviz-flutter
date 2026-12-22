@@ -35,6 +35,14 @@ jobs:
           channel: stable
           cache: true
       - run: dart pub get
+      - name: Time scale tests across clock changes
+        working-directory: packages/lumaviz_core
+        run: |
+          # Ordinary DST, half-hour DST, DST at midnight, and a :45 offset.
+          for tz in America/New_York Australia/Lord_Howe America/Santiago Asia/Kathmandu; do
+            echo "== $tz"
+            TZ=$tz flutter test test/scales/time_scale_test.dart
+          done
       - name: Format
         run: dart format --output=none --set-exit-if-changed .
       - name: Analyze
