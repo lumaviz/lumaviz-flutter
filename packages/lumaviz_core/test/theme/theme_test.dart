@@ -81,6 +81,154 @@ void main() {
     );
   });
 
+  group('LvGaugeThemeData', () {
+    const LvGaugeThemeData base = LvGaugeThemeData();
+    final LvGaugeThemeData night = base.copyWith(
+      axisLineColor: const Color(0xFF374151),
+      axisLineWidth: 10,
+      tickColor: const Color(0xFFD1D5DB),
+      minorTickColor: const Color(0xFF9CA3AF),
+      tickLength: 12,
+      minorTickLength: 6,
+      tickWidth: 2.5,
+      minorTickWidth: 2,
+      labelStyle: const TextStyle(fontSize: 13, color: Color(0xFFF9FAFB)),
+      labelGap: 6,
+      rangeColors: const <Color>[Color(0xFF00FF00), Color(0xFFFF0000)],
+      pointerColor: const Color(0xFFF9FAFB),
+      barColor: const Color(0xFF56B4E9),
+      focusColor: const Color(0xFFE69F00),
+    );
+
+    test('repeats the range colours', () {
+      expect(base.rangeColor(0), LvGaugeThemeData.trafficLight[0]);
+      expect(base.rangeColor(4), LvGaugeThemeData.trafficLight[1]);
+    });
+
+    test('copyWith replaces only what is given', () {
+      expect(base.copyWith(), base);
+      expect(base.copyWith(tickLength: 3).tickLength, 3);
+      expect(
+        base.copyWith(tickLength: 3).minorTickLength,
+        base.minorTickLength,
+      );
+      expect(night.axisLineWidth, 10);
+      expect(night.focusColor, const Color(0xFFE69F00));
+      expect(night, isNot(base));
+    });
+
+    test('has value equality', () {
+      expect(base, const LvGaugeThemeData());
+      expect(base.hashCode, const LvGaugeThemeData().hashCode);
+      expect(
+        night,
+        base.copyWith(
+          axisLineColor: night.axisLineColor,
+          axisLineWidth: night.axisLineWidth,
+          tickColor: night.tickColor,
+          minorTickColor: night.minorTickColor,
+          tickLength: night.tickLength,
+          minorTickLength: night.minorTickLength,
+          tickWidth: night.tickWidth,
+          minorTickWidth: night.minorTickWidth,
+          labelStyle: night.labelStyle,
+          labelGap: night.labelGap,
+          rangeColors: <Color>[...night.rangeColors],
+          pointerColor: night.pointerColor,
+          barColor: night.barColor,
+          focusColor: night.focusColor,
+        ),
+      );
+      // Each token takes part in ==.
+      final List<LvGaugeThemeData> changed = <LvGaugeThemeData>[
+        base.copyWith(axisLineColor: night.axisLineColor),
+        base.copyWith(axisLineWidth: night.axisLineWidth),
+        base.copyWith(tickColor: night.tickColor),
+        base.copyWith(minorTickColor: const Color(0xFF000000)),
+        base.copyWith(tickLength: night.tickLength),
+        base.copyWith(minorTickLength: night.minorTickLength),
+        base.copyWith(tickWidth: night.tickWidth),
+        base.copyWith(minorTickWidth: night.minorTickWidth),
+        base.copyWith(labelStyle: night.labelStyle),
+        base.copyWith(labelGap: night.labelGap),
+        base.copyWith(rangeColors: night.rangeColors),
+        base.copyWith(pointerColor: night.pointerColor),
+        base.copyWith(barColor: night.barColor),
+        base.copyWith(focusColor: night.focusColor),
+      ];
+      for (final LvGaugeThemeData theme in changed) {
+        expect(theme, isNot(base));
+      }
+    });
+
+    test('lerp interpolates every token', () {
+      final LvGaugeThemeData mid = LvGaugeThemeData.lerp(base, night, 0.5);
+      expect(mid.axisLineWidth, 8);
+      expect(mid.tickLength, 10);
+      expect(mid.minorTickLength, 5);
+      expect(mid.tickWidth, 2);
+      expect(mid.minorTickWidth, 1.5);
+      expect(mid.labelGap, 5);
+      expect(mid.labelStyle.fontSize, 12);
+      expect(
+        mid.axisLineColor,
+        Color.lerp(base.axisLineColor, night.axisLineColor, 0.5),
+      );
+      expect(mid.tickColor, Color.lerp(base.tickColor, night.tickColor, 0.5));
+      expect(
+        mid.minorTickColor,
+        Color.lerp(base.minorTickColor, night.minorTickColor, 0.5),
+      );
+      expect(
+        mid.pointerColor,
+        Color.lerp(base.pointerColor, night.pointerColor, 0.5),
+      );
+      expect(mid.barColor, Color.lerp(base.barColor, night.barColor, 0.5));
+      expect(
+        mid.focusColor,
+        Color.lerp(base.focusColor, night.focusColor, 0.5),
+      );
+      expect(LvGaugeThemeData.lerp(base, night, 0), base);
+      expect(LvGaugeThemeData.lerp(base, night, 1), night);
+      expect(LvGaugeThemeData.lerp(night, night, 0.3), same(night));
+    });
+
+    test('lerp blends range colours of the same length, else switches', () {
+      final LvGaugeThemeData two = base.copyWith(
+        rangeColors: const <Color>[Color(0xFF000000), Color(0xFF000000)],
+      );
+      expect(LvGaugeThemeData.lerp(two, night, 0.5).rangeColors, <Color>[
+        Color.lerp(const Color(0xFF000000), night.rangeColors[0], 0.5)!,
+        Color.lerp(const Color(0xFF000000), night.rangeColors[1], 0.5)!,
+      ]);
+      expect(
+        LvGaugeThemeData.lerp(base, night, 0.4).rangeColors,
+        base.rangeColors,
+      );
+      expect(
+        LvGaugeThemeData.lerp(base, night, 0.6).rangeColors,
+        night.rangeColors,
+      );
+    });
+
+    test('hangs off LvThemeData', () {
+      const LvThemeData data = LvThemeData();
+      expect(data.gauge, base);
+      expect(data.copyWith(gauge: night).gauge, night);
+      expect(data.copyWith(gauge: night).chart, data.chart);
+      expect(data.copyWith().gauge, base);
+      expect(data.copyWith(gauge: night), isNot(data));
+      expect(
+        data.copyWith(gauge: night).hashCode,
+        LvThemeData(gauge: night).hashCode,
+      );
+      expect(
+        LvThemeData.lerp(data, data.copyWith(gauge: night), 0.5).gauge,
+        LvGaugeThemeData.lerp(base, night, 0.5),
+      );
+    });
+  });
+
   testWidgets('LvTheme.of finds the nearest theme, or the fallback', (
     WidgetTester tester,
   ) async {
