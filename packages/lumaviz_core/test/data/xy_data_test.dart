@@ -199,6 +199,50 @@ void main() {
     );
   });
 
+  group('unsorted data', () {
+    final Float64List ux = Float64List.fromList(<double>[5, -2, 9, 0]);
+    final Float64List uy = Float64List.fromList(<double>[1, 4, -3, 2]);
+    final List<LvXYData> unsorted = <LvXYData>[
+      LvXYColumns(x: ux, y: uy, sortedByX: false),
+      LvXYMapped<int>(
+        <int>[0, 1, 2, 3],
+        x: (int i) => ux[i],
+        y: (int i) => uy[i],
+        sortedByX: false,
+      ),
+      LvXYIndexed(
+        length: 4,
+        x: (int i) => ux[i],
+        y: (int i) => uy[i],
+        sortedByX: false,
+      ),
+    ];
+
+    test('is accepted and scans x for its bounds', () {
+      for (final LvXYData data in unsorted) {
+        expect(data.sortedByX, isFalse);
+        expect(data.bounds(), const LvXYBounds(-2, 9, -3, 4));
+      }
+    });
+
+    test('cannot be projected as a line', () {
+      for (final LvXYData data in unsorted) {
+        expect(() => project(data, window(0, 1)), throwsStateError);
+        expect(() => data.lowerBoundX(0), throwsA(isA<AssertionError>()));
+      }
+    });
+  });
+
+  test('lowerBoundX finds the first point at or after a value', () {
+    for (final LvXYData data in forms) {
+      expect(data.sortedByX, isTrue);
+      expect(data.lowerBoundX(-1), 0);
+      expect(data.lowerBoundX(10), 10);
+      expect(data.lowerBoundX(10.5), 11);
+      expect(data.lowerBoundX(1e9), data.length);
+    }
+  });
+
   test('reads points by index', () {
     for (final LvXYData data in forms) {
       expect(data.length, xs.length);

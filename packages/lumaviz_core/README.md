@@ -39,7 +39,7 @@ LvXYMapped<Sale>(sales, x: (Sale s) => s.day, y: (Sale s) => s.total);
 LvXYIndexed(length: 1000, x: (int i) => i.toDouble(), y: (int i) => math.sin(i / 50));
 ```
 
-`project` maps the visible points onto the screen and reduces each pixel column to its first, lowest, highest and last points, so a million points cost about as much to draw as the chart is wide. x must not decrease from point to point.
+`project` maps the visible points onto the screen and reduces each pixel column to its first, lowest, highest and last points, so a million points cost about as much to draw as the chart is wide. x must not decrease from point to point, which lets `project` and `lowerBoundX` binary-search the visible range. Scatter data in any order passes `sortedByX: false`.
 
 ## Formatting and theme
 

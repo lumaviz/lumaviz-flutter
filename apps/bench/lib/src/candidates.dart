@@ -15,6 +15,12 @@ const Color kLineColor = Color(0xFF3B5BDB);
 /// numbers `lumaviz_charts` must reach, and `lumaviz` is the real chart.
 enum Candidate {
   lumaviz('lumaviz', 'lumaviz_charts LvCartesianChart, axes and labels on'),
+  lumavizBar('lumaviz_bar', 'lumaviz_charts LvBarSeries'),
+  lumavizArea('lumaviz_area', 'lumaviz_charts LvAreaSeries'),
+  lumavizScatter(
+    'lumaviz_scatter',
+    'lumaviz_charts LvScatterSeries, data marked unsorted (full scan)',
+  ),
   naive('naive', 'Naive CustomPainter (one Path through every point)'),
   flChart('fl_chart', 'fl_chart 1.3.2 LineChart'),
   columns('columns', 'Prototype: min-max over typed columns'),
@@ -41,9 +47,15 @@ class PreparedData {
   factory PreparedData.of(Candidate candidate, BenchSeries series) =>
       switch (candidate) {
         Candidate.naive || Candidate.columns => PreparedData._(series),
-        Candidate.lumaviz => PreparedData._(
+        Candidate.lumaviz ||
+        Candidate.lumavizBar ||
+        Candidate.lumavizArea => PreparedData._(
           series,
           xy: LvXYColumns(x: series.xs, y: series.ys),
+        ),
+        Candidate.lumavizScatter => PreparedData._(
+          series,
+          xy: LvXYColumns(x: series.xs, y: series.ys, sortedByX: false),
         ),
         Candidate.flChart => PreparedData._(
           series,
@@ -72,13 +84,34 @@ Widget buildChart(
 ) {
   final BenchSeries s = data.series;
   return switch (candidate) {
-    Candidate.lumaviz => ValueListenableBuilder<XRange>(
+    Candidate.lumaviz ||
+    Candidate.lumavizBar ||
+    Candidate.lumavizArea ||
+    Candidate.lumavizScatter => ValueListenableBuilder<XRange>(
       valueListenable: range,
       builder: (BuildContext context, XRange r, Widget? _) => LvCartesianChart(
         xAxis: LvNumericAxis(min: r.start, max: r.end),
         yAxis: LvNumericAxis(min: s.minY, max: s.maxY),
         series: <LvCartesianSeries>[
-          LvLineSeries(data: data.xy!, color: kLineColor, width: 1),
+          switch (candidate) {
+            Candidate.lumavizBar => LvBarSeries(
+              data: data.xy!,
+              color: kLineColor,
+              baseline: s.minY,
+            ),
+            Candidate.lumavizArea => LvAreaSeries(
+              data: data.xy!,
+              color: kLineColor,
+              lineWidth: 1,
+              baseline: s.minY,
+            ),
+            Candidate.lumavizScatter => LvScatterSeries(
+              data: data.xy!,
+              color: kLineColor,
+              size: 2,
+            ),
+            _ => LvLineSeries(data: data.xy!, color: kLineColor, width: 1),
+          },
         ],
       ),
     ),

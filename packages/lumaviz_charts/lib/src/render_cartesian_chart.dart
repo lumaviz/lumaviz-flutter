@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' show PointMode;
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
 
 import 'axis.dart';
+import 'geometry.dart';
 import 'series.dart';
 
 /// Lays out and paints an [LvCartesianChart]: axes, tick labels, grid lines
@@ -83,9 +85,10 @@ class RenderLvCartesianChart extends RenderBox {
     markNeedsLayout();
   }
 
-  // Bounds of each series' data, kept while the data object stays the same,
-  // since computing them reads every point.
+  // Bounds and smallest x gaps of each series' data, kept while the data
+  // object stays the same, since computing them reads every point.
   Map<LvXYData, LvXYBounds?> _bounds = Map<LvXYData, LvXYBounds?>.identity();
+  Map<LvXYData, double?> _gaps = Map<LvXYData, double?>.identity();
 
   (double, double) _xRange = (0, 1);
   (double, double) _yRange = (0, 1);
@@ -95,6 +98,8 @@ class RenderLvCartesianChart extends RenderBox {
   List<TextPainter> _yLabels = <TextPainter>[];
   Rect _plot = Rect.zero;
   final List<Float32List> _buffers = <Float32List>[];
+  final List<ScatterProjector> _scatter = <ScatterProjector>[];
+  Float32List _segments = Float32List(0);
 
   /// The plot area, inside the tick labels, in local coordinates.
   Rect get plotRect => _plot;
@@ -148,10 +153,12 @@ class RenderLvCartesianChart extends RenderBox {
   void performLayout() {
     size = _sizeFor(constraints);
 
+    assert(_debugCheckSorted());
     // Bounds read every point, so they are computed only for an axis that
     // takes its range from the data, and kept while the data stays the same.
     final Map<LvXYData, LvXYBounds?> bounds =
         Map<LvXYData, LvXYBounds?>.identity();
+    final Map<LvXYData, double?> gaps = Map<LvXYData, double?>.identity();
     final bool fromData =
         _xAxis.min == null ||
         _xAxis.max == null ||
@@ -159,18 +166,28 @@ class RenderLvCartesianChart extends RenderBox {
         _yAxis.max == null;
     LvXYBounds? all;
     for (final LvCartesianSeries s in _series) {
-      if (!fromData) {
-        if (_bounds.containsKey(s.data)) bounds[s.data] = _bounds[s.data];
-        continue;
-      }
-      final LvXYBounds? b = bounds.containsKey(s.data)
+      if (_bounds.containsKey(s.data)) bounds[s.data] = _bounds[s.data];
+      if (_gaps.containsKey(s.data)) gaps[s.data] = _gaps[s.data];
+      if (!fromData) continue;
+      LvXYBounds? b = bounds.containsKey(s.data)
           ? bounds[s.data]
-          : (bounds[s.data] = _bounds.containsKey(s.data)
-                ? _bounds[s.data]
-                : s.data.bounds());
-      if (b != null) all = all == null ? b : all.union(b);
+          : (bounds[s.data] = s.data.bounds());
+      if (b == null) continue;
+      b = switch (s) {
+        LvAreaSeries(:final double baseline) => _withY(b, baseline),
+        LvBarSeries(:final double baseline) => _padX(
+          _withY(b, baseline),
+          (gaps.containsKey(s.data)
+                  ? gaps[s.data]
+                  : (gaps[s.data] = smallestGap(s.data))) ??
+              1,
+        ),
+        _ => b,
+      };
+      all = all == null ? b : all.union(b);
     }
     _bounds = bounds;
+    _gaps = gaps;
 
     _xRange = _xAxis.resolveRange(all?.minX, all?.maxX);
     _yRange = _yAxis.resolveRange(all?.minY, all?.maxY);
@@ -202,6 +219,29 @@ class RenderLvCartesianChart extends RenderBox {
       math.max(left, size.width - right),
       math.max(top, size.height - bottom),
     );
+  }
+
+  static LvXYBounds _withY(LvXYBounds b, double y) =>
+      LvXYBounds(b.minX, b.maxX, math.min(b.minY, y), math.max(b.maxY, y));
+
+  // Room for half a bar slot beyond the first and last bars.
+  static LvXYBounds _padX(LvXYBounds b, double gap) =>
+      LvXYBounds(b.minX - gap / 2, b.maxX + gap / 2, b.minY, b.maxY);
+
+  double? _gapOf(LvXYData data) =>
+      _gaps.containsKey(data) ? _gaps[data] : (_gaps[data] = smallestGap(data));
+
+  bool _debugCheckSorted() {
+    for (final LvCartesianSeries s in _series) {
+      if (s is! LvScatterSeries && !s.data.sortedByX) {
+        throw FlutterError(
+          '${s.runtimeType} needs data sorted by x.\n'
+          'Its data was created with sortedByX: false. Sort the data, or '
+          'draw it with LvScatterSeries, which takes points in any order.',
+        );
+      }
+    }
+    return true;
   }
 
   List<double> _ticks(LvNumericAxis axis, (double, double) range) =>
@@ -310,32 +350,94 @@ class RenderLvCartesianChart extends RenderBox {
     );
     canvas.save();
     canvas.clipRect(_plot);
+    while (_buffers.length < _series.length) {
+      _buffers.add(Float32List(0));
+      _scatter.add(ScatterProjector());
+    }
     for (int i = 0; i < _series.length; i++) {
       final LvCartesianSeries s = _series[i];
-      if (s is! LvLineSeries) continue;
-      if (_buffers.length <= i) _buffers.add(Float32List(0));
+      final Color color = s.color ?? _theme.seriesColor(i);
+      if (s is LvScatterSeries) {
+        canvas.drawRawPoints(
+          PointMode.points,
+          _scatter[i].project(s.data, window, s.size / 2),
+          Paint()
+            ..color = color
+            ..strokeWidth = s.size
+            ..strokeCap = s.shape == LvMarkerShape.circle
+                ? StrokeCap.round
+                : StrokeCap.square,
+        );
+        continue;
+      }
       if (_buffers[i].length < window.capacity) {
         _buffers[i] = Float32List(window.capacity);
       }
       final Float32List points = _buffers[i];
       final int n = s.data.project(window, points);
-      if (n < 2) continue;
-      final Path path = Path()..moveTo(points[0], points[1]);
-      for (int j = 1; j < n; j++) {
-        path.lineTo(points[2 * j], points[2 * j + 1]);
+      if (n == 0) continue;
+      switch (s) {
+        case LvLineSeries():
+          if (n < 2) continue;
+          canvas.drawPath(
+            linePath(points, n),
+            _stroke(color, s.width ?? _theme.lineWidth),
+          );
+        case LvStepLineSeries():
+          if (n < 2) continue;
+          canvas.drawPath(
+            stepPath(points, n, s.mode),
+            _stroke(color, s.width ?? _theme.lineWidth),
+          );
+        case LvAreaSeries():
+          if (n < 2) continue;
+          canvas.drawPath(
+            areaPath(points, n, _baseY(s.baseline)),
+            Paint()
+              ..color = s.fillColor ?? color.withValues(alpha: color.a / 4),
+          );
+          final double lineWidth = s.lineWidth ?? _theme.lineWidth;
+          if (lineWidth > 0) {
+            canvas.drawPath(linePath(points, n), _stroke(color, lineWidth));
+          }
+        case LvBarSeries():
+          final double perUnit = window.width / (window.xEnd - window.xStart);
+          final double halfWidth = math.max(
+            0.5,
+            (_gapOf(s.data) ?? 1) * perUnit * s.widthFactor / 2,
+          );
+          if (_segments.length < 4 * n) _segments = Float32List(4 * n);
+          final int bars = barSegments(
+            points,
+            n,
+            _baseY(s.baseline),
+            _segments,
+          );
+          canvas.drawRawPoints(
+            PointMode.lines,
+            Float32List.sublistView(_segments, 0, 4 * bars),
+            Paint()
+              ..color = color
+              ..strokeWidth = 2 * halfWidth
+              ..strokeCap = StrokeCap.butt,
+          );
+        case LvScatterSeries():
       }
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = s.color ?? _theme.seriesColor(i)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = s.width ?? _theme.lineWidth
-          ..strokeJoin = StrokeJoin.round
-          ..strokeCap = StrokeCap.round,
-      );
     }
     canvas.restore();
   }
+
+  // A baseline far outside the plot is drawn just past its edge: the clip
+  // hides the rest, and huge coordinates stay out of the path.
+  double _baseY(double baseline) =>
+      mapY(baseline).clamp(_plot.top - 1, _plot.bottom + 1);
+
+  static Paint _stroke(Color color, double width) => Paint()
+    ..color = color
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = width
+    ..strokeJoin = StrokeJoin.round
+    ..strokeCap = StrokeCap.round;
 
   @override
   void dispose() {

@@ -8,6 +8,9 @@ import 'dart:io';
 
 const List<String> _candidates = <String>[
   'lumaviz',
+  'lumaviz_bar',
+  'lumaviz_area',
+  'lumaviz_scatter',
   'columns',
   'mapped',
   'naive',

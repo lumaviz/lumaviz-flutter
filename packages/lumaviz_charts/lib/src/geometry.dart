@@ -1,0 +1,160 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui';
+
+import 'package:lumaviz_core/lumaviz_core.dart';
+
+import 'series.dart' show LvStepMode;
+
+// Series geometry from projected screen points: (x, y) pairs in a
+// Float32List, as LvXYData.project writes them. Kept apart from the render
+// object so tests can check shapes exactly.
+
+/// A polyline through the first [n] points of [pts].
+Path linePath(Float32List pts, int n) {
+  final Path path = Path()..moveTo(pts[0], pts[1]);
+  for (int j = 1; j < n; j++) {
+    path.lineTo(pts[2 * j], pts[2 * j + 1]);
+  }
+  return path;
+}
+
+/// A step line through the first [n] points of [pts].
+Path stepPath(Float32List pts, int n, LvStepMode mode) {
+  final Path path = Path()..moveTo(pts[0], pts[1]);
+  for (int j = 1; j < n; j++) {
+    final double px = pts[2 * j - 2];
+    final double py = pts[2 * j - 1];
+    final double x = pts[2 * j];
+    final double y = pts[2 * j + 1];
+    switch (mode) {
+      case LvStepMode.after:
+        path.lineTo(x, py);
+      case LvStepMode.before:
+        path.lineTo(px, y);
+      case LvStepMode.middle:
+        final double m = (px + x) / 2;
+        path
+          ..lineTo(m, py)
+          ..lineTo(m, y);
+    }
+    path.lineTo(x, y);
+  }
+  return path;
+}
+
+/// The closed area between a line through the first [n] points of [pts] and
+/// the horizontal line at [baseY].
+Path areaPath(Float32List pts, int n, double baseY) {
+  final Path path = Path()..moveTo(pts[0], baseY);
+  for (int j = 0; j < n; j++) {
+    path.lineTo(pts[2 * j], pts[2 * j + 1]);
+  }
+  return path
+    ..lineTo(pts[2 * n - 2], baseY)
+    ..close();
+}
+
+/// Vertical bar segments from [baseY] to the first [n] points of [pts], as
+/// (x, top, x, bottom) in [out], which must hold `4 * n` floats. Returns the
+/// number of segments.
+///
+/// Drawn as lines with butt caps, a segment is a bar as wide as the stroke.
+/// Points that share an x, such as a pixel column that projection reduced to
+/// its first, lowest, highest and last points, merge into one segment over
+/// their full range, so no two bars overlap. (One filled path of overlapping
+/// rectangles stalled the raster thread at 1M points.)
+int barSegments(Float32List pts, int n, double baseY, Float32List out) {
+  int w = 0;
+  int j = 0;
+  while (j < n) {
+    final double x = pts[2 * j];
+    double top = baseY;
+    double bottom = baseY;
+    while (j < n && pts[2 * j] == x) {
+      final double y = pts[2 * j + 1];
+      if (y < top) top = y;
+      if (y > bottom) bottom = y;
+      j++;
+    }
+    out[w++] = x;
+    out[w++] = top;
+    out[w++] = x;
+    out[w++] = bottom;
+  }
+  return w >> 2;
+}
+
+/// The smallest positive gap between neighbouring x values of sorted
+/// [data], or null when there is none. Reads every x.
+double? smallestGap(LvXYData data) {
+  double gap = double.infinity;
+  double previous = data.length == 0 ? 0 : data.xAt(0);
+  for (int i = 1; i < data.length; i++) {
+    final double x = data.xAt(i);
+    final double d = x - previous;
+    if (d > 0 && d < gap) gap = d;
+    previous = x;
+  }
+  return gap.isFinite ? gap : null;
+}
+
+/// Projects scatter points onto the screen, keeping at most one point per
+/// pixel. Its buffers follow the plot's area, not the point count, and are
+/// reused from frame to frame.
+final class ScatterProjector {
+  Uint8List _seen = Uint8List(0);
+  Float32List _out = Float32List(0);
+
+  /// The points of [data] whose markers, [margin] pixels in radius, reach
+  /// into [window], as screen-space (x, y) pairs.
+  Float32List project(LvXYData data, LvXYWindow window, double margin) {
+    final double sx = window.width / (window.xEnd - window.xStart);
+    final double sy = window.height / (window.yEnd - window.yStart);
+    final int cols = (window.width + 2 * margin).ceil() + 1;
+    final int rows = (window.height + 2 * margin).ceil() + 1;
+    final int cells = cols * rows;
+    if (_seen.length < cells) {
+      _seen = Uint8List(cells);
+    } else {
+      _seen.fillRange(0, cells, 0);
+    }
+
+    final double x0 = window.xStart - margin / sx;
+    final double x1 = window.xEnd + margin / sx;
+    final double y0 = window.yStart - margin / sy;
+    final double y1 = window.yEnd + margin / sy;
+    final int n = data.length;
+    int i0 = 0;
+    int i1 = n;
+    if (data.sortedByX) {
+      i0 = data.lowerBoundX(x0);
+      i1 = data.lowerBoundX(x1);
+      while (i1 < n && data.xAt(i1) <= x1) {
+        i1++;
+      }
+    }
+    // Each point kept takes a pixel of its own, so this is enough.
+    final int capacity = 2 * math.min(math.max(i1 - i0, 0), cells);
+    if (_out.length < capacity) _out = Float32List(capacity);
+
+    final double left = window.left - margin;
+    final double top = window.top - margin;
+    int w = 0;
+    for (int i = i0; i < i1; i++) {
+      final double x = data.xAt(i);
+      if (!(x >= x0 && x <= x1)) continue; // also skips NaN
+      final double y = data.yAt(i);
+      if (!(y >= y0 && y <= y1)) continue;
+      final double px = (x - window.xStart) * sx + margin;
+      final double py = (window.yEnd - y) * sy + margin;
+      final int cell =
+          py.floor().clamp(0, rows - 1) * cols + px.floor().clamp(0, cols - 1);
+      if (_seen[cell] != 0) continue;
+      _seen[cell] = 1;
+      _out[w++] = left + px;
+      _out[w++] = top + py;
+    }
+    return Float32List.sublistView(_out, 0, w);
+  }
+}
