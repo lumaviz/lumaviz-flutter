@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
 
 void main() {
+  dateTimeTests();
+
   test('formats with fixed decimals, prefix and suffix', () {
     expect(const LvNumberFormatter().format(12.6), '13');
     expect(const LvNumberFormatter(decimals: 2).format(3.14159), '3.14');
@@ -55,5 +57,103 @@ void main() {
       const LvNumberFormatter(decimals: 1),
       isNot(const LvNumberFormatter(decimals: 1, suffix: '%')),
     );
+  });
+}
+
+void dateTimeTests() {
+  // Monday 5 January 2026, 14:07:09.045 (local time).
+  final DateTime t = DateTime(2026, 1, 5, 14, 7, 9, 45);
+
+  group('LvDateTimeFormatter', () {
+    test('formats every pattern letter', () {
+      expect(
+        const LvDateTimeFormatter('yyyy yy MMMM MMM MM M dd d').format(t),
+        '2026 26 January Jan 01 1 05 5',
+      );
+      expect(
+        const LvDateTimeFormatter('EEEE EEE HH H mm ss SSS S').format(t),
+        'Monday Mon 14 14 07 09 045 0',
+      );
+    });
+
+    test('copies quoted text, quotes and other characters', () {
+      expect(
+        const LvDateTimeFormatter("'week' d, h'h' ''yy").format(t),
+        "week 5, hh '26",
+      );
+      expect(
+        const LvDateTimeFormatter("'it''s' HH:mm").format(t),
+        "it's 14:07",
+      );
+      expect(const LvDateTimeFormatter("d 'open").format(t), '5 open');
+    });
+
+    test('uses the names it is given', () {
+      const LvDateTimeFormatter french = LvDateTimeFormatter(
+        'EEE d MMM',
+        shortMonths: <String>[
+          'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', //
+          'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.',
+        ],
+        shortWeekdays: <String>[
+          'lun.',
+          'mar.',
+          'mer.',
+          'jeu.',
+          'ven.',
+          'sam.',
+          'dim.',
+        ],
+      );
+      expect(french.format(t), 'lun. 5 janv.');
+    });
+
+    test('has value equality', () {
+      expect(
+        const LvDateTimeFormatter('d MMM'),
+        const LvDateTimeFormatter('d MMM'),
+      );
+      expect(
+        const LvDateTimeFormatter('d MMM').hashCode,
+        const LvDateTimeFormatter('d MMM').hashCode,
+      );
+      expect(
+        const LvDateTimeFormatter('d MMM'),
+        isNot(const LvDateTimeFormatter('d MMMM')),
+      );
+      expect(
+        const LvDateTimeFormatter('d MMM'),
+        isNot(
+          const LvDateTimeFormatter(
+            'd MMM',
+            months: <String>[
+              'x',
+              'x',
+              'x',
+              'x',
+              'x',
+              'x',
+              'x',
+              'x',
+              'x',
+              'x',
+              'x',
+              'x',
+            ],
+          ),
+        ),
+      );
+    });
+
+    test('auto picks the shortest label that places a tick', () {
+      String auto(DateTime d) => LvDateTimeFormatter.auto.format(d);
+      expect(auto(DateTime(2026)), '2026');
+      expect(auto(DateTime(2026, 3)), 'Mar');
+      expect(auto(DateTime(2026, 3, 9)), 'Mar 9');
+      expect(auto(DateTime(2026, 3, 9, 6)), '06:00');
+      expect(auto(DateTime(2026, 3, 9, 0, 15)), '00:15');
+      expect(auto(DateTime(2026, 3, 9, 6, 15, 30)), '06:15:30');
+      expect(auto(DateTime(2026, 3, 9, 6, 15, 30, 250)), '06:15:30.250');
+    });
   });
 }

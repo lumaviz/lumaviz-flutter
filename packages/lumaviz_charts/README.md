@@ -45,8 +45,37 @@ x must not decrease from point to point, except for scatter series. Only the vis
 
 Series can be mixed in one chart, and take the theme's palette in order unless given a `color`. On a Mac, each type pans and zooms over 1M points in under 6 ms a frame.
 
-An axis fits the data and widens to round ticks unless it is given `min` and `max`. Labels get just enough decimals for the tick step, or use `formatter:` with any `LvFormatter<double>`. Colours, line width and label style come from the nearest `LvTheme`.
+## Axes
+
+| Axis | For | x | y |
+| --- | --- | --- | --- |
+| `LvNumericAxis` | Numbers, with round ticks | ✓ | ✓ |
+| `LvLogAxis` | Numbers over several orders of magnitude, ticks at powers of ten | ✓ | ✓ |
+| `LvDateTimeAxis` | Times as milliseconds since the epoch, ticks on calendar boundaries | ✓ | |
+| `LvCategoryAxis` | Named categories, x being the category index | ✓ | |
+
+```dart
+LvCartesianChart(
+  xAxis: const LvDateTimeAxis(),
+  yAxis: const LvLogAxis(),
+  series: <LvCartesianSeries>[
+    LvLineSeries(
+      data: LvXYMapped<Reading>(
+        readings,
+        x: (Reading r) => r.time.millisecondsSinceEpoch.toDouble(),
+        y: (Reading r) => r.count,
+      ),
+    ),
+  ],
+)
+```
+
+An axis fits the data unless it is given `min` and `max`. Numeric and log axes widen to round ticks; a time axis fills the data's span exactly unless `nice: true`. Time ticks fall on calendar boundaries in local time (or UTC with `utc: true`), and labels show the shortest text that places them: "2026", "Apr", "Apr 9", "14:30". `formatter:` takes any `LvFormatter`, such as `LvDateTimeFormatter('d MMM')`. Labels that would overlap are thinned to every second, third … label.
+
+On a log axis, values at or below zero have no place: on x those points are skipped, and on y they are drawn below the plot.
+
+Colours, line width and label style come from the nearest `LvTheme`.
 
 ## Status
 
-So far: line, step, area, bar and scatter series with numeric axes. Date, category and log axes, zoom and pan, trackball, tooltip and legend are planned for 0.1.0.
+So far: line, step, area, bar and scatter series with numeric, log, time and category axes. Zoom and pan, trackball, tooltip and legend are planned for 0.1.0.

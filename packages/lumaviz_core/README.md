@@ -43,6 +43,6 @@ LvXYIndexed(length: 1000, x: (int i) => i.toDouble(), y: (int i) => math.sin(i /
 
 ## Formatting and theme
 
-`LvFormatter<T>` turns values into label text. `LvNumberFormatter.forStep(0.5)` shows one decimal. Locale-aware formatting plugs in by implementing `LvFormatter` with a package such as `intl`.
+`LvFormatter<T>` turns values into label text. `LvNumberFormatter.forStep(0.5)` shows one decimal, and `LvDateTimeFormatter('d MMM yyyy, HH:mm')` formats times; its month and weekday names can be replaced. Locale-aware formatting plugs in by implementing `LvFormatter` with a package such as `intl`.
 
 `LvTheme` provides `LvThemeData` to the components below it; `LvChartThemeData` holds the chart tokens (palette, axis and grid colours, label style, line width). Every theme class has `copyWith`, `lerp` and value equality.

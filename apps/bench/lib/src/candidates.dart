@@ -17,6 +17,10 @@ enum Candidate {
   lumaviz('lumaviz', 'lumaviz_charts LvCartesianChart, axes and labels on'),
   lumavizBar('lumaviz_bar', 'lumaviz_charts LvBarSeries'),
   lumavizArea('lumaviz_area', 'lumaviz_charts LvAreaSeries'),
+  lumavizTime(
+    'lumaviz_time',
+    'lumaviz_charts LvLineSeries on an LvDateTimeAxis (x read as ms)',
+  ),
   lumavizScatter(
     'lumaviz_scatter',
     'lumaviz_charts LvScatterSeries, data marked unsorted (full scan)',
@@ -49,7 +53,8 @@ class PreparedData {
         Candidate.naive || Candidate.columns => PreparedData._(series),
         Candidate.lumaviz ||
         Candidate.lumavizBar ||
-        Candidate.lumavizArea => PreparedData._(
+        Candidate.lumavizArea ||
+        Candidate.lumavizTime => PreparedData._(
           series,
           xy: LvXYColumns(x: series.xs, y: series.ys),
         ),
@@ -87,10 +92,16 @@ Widget buildChart(
     Candidate.lumaviz ||
     Candidate.lumavizBar ||
     Candidate.lumavizArea ||
+    Candidate.lumavizTime ||
     Candidate.lumavizScatter => ValueListenableBuilder<XRange>(
       valueListenable: range,
       builder: (BuildContext context, XRange r, Widget? _) => LvCartesianChart(
-        xAxis: LvNumericAxis(min: r.start, max: r.end),
+        xAxis: candidate == Candidate.lumavizTime
+            ? LvDateTimeAxis(
+                min: DateTime.fromMillisecondsSinceEpoch(r.start.round()),
+                max: DateTime.fromMillisecondsSinceEpoch(r.end.round()),
+              )
+            : LvNumericAxis(min: r.start, max: r.end),
         yAxis: LvNumericAxis(min: s.minY, max: s.maxY),
         series: <LvCartesianSeries>[
           switch (candidate) {

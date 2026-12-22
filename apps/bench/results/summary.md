@@ -108,3 +108,7 @@ The same chart with one series of each type over the 1M bench points (`mac-1m-se
 - **Bars first stalled.** The first version drew bars as one filled path of rectangles, and where projection left up to four overlapping rectangles per pixel column, the raster thread stalled: the zoom scenario delivered 83 of 120 frames in 20 s and full redraw delivered none. Bars are now line segments with butt caps in one `drawRawPoints` call, merged to one per pixel column, and every frame arrives.
 - **Area first paint** was 68 ms in its one run, against about 25 ms for the others. That is inside the 150 ms gate but not yet explained; a repeat run and a phone run should tell whether it is a one-off like the first `columns` run.
 
+## Axes (Dec 22, 2026)
+
+`lumaviz_time` is the line chart with an `LvDateTimeAxis`, reading the bench's x values as milliseconds since the epoch (`mac-1m-series-lumaviz_time.jsonl`). Each pan or zoom frame computes calendar ticks, formats their labels and thins any that overlap. p95 frame: pan 2.3 ms, zoom 3.5 ms, full redraw 4.8 ms, first paint 21.0 ms. That is the same as the numeric axis (2.2, 3.5 and 5.1 ms).
+
