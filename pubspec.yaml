@@ -12,6 +12,7 @@ workspace:
   - packages/lumaviz_material
   - packages/lumaviz_cupertino
   - apps/bench
+  - apps/gallery
 
 dev_dependencies:
   flutter_lints: ^6.0.0
