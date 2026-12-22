@@ -1,6 +1,8 @@
 # RFC-0001: Architecture
 
-Status: Draft · Author: @uveshm003 · Date: Dec 22, 2026
+Status: Accepted · Author: @uveshm003 · Date: Dec 22, 2026 · Accepted: Dec 23, 2026
+
+Accepted by the founding maintainer, the only maintainer, before the usual 7-day window ended: there was nobody else to object, and no feedback came in. Sections 2, 5 and 6 were brought in line with the code merged in #5–#16 first.
 
 ## Summary
 
@@ -101,7 +103,8 @@ LvLineSeries(data: LvXYIndexed(length: n, x: (int i) => ..., y: (int i) => ...))
 
 The data form is a separate object rather than a named constructor (`LvLineSeries.columns`), as first sketched, for two reasons. A named constructor can't introduce the `<T>` that mappers need. And a series that stored `double Function(T)` fields would fail at runtime when read through a `<dynamic>` view. A separate object also lets every series type, and later the trackball and tooltip, share one data form. Each form projects onto the screen with its own loop, so typed columns stay a direct read.
 
-- **Mapped series** keep no copy by default. The renderer calls the mappers only for points in the visible x-range. It finds that range by binary search, which assumes x never decreases. Debug builds check this when the data object is made. Unsorted data is an open question for scatter series.
+- **Mapped series** keep no copy by default. The renderer calls the mappers only for points in the visible x-range. It finds that range by binary search, which assumes x never decreases. Debug builds check this when the data object is made.
+- **Unsorted data** says so with `sortedByX: false` on any data form. Only series that don't join points accept it (scatter today): they scan every point and draw at most one marker per pixel, so the cost follows the point count once and the plot's area after that. Line, step, area and bar series, and sparklines, reject it in debug builds.
 - **Downsampling** keeps one min-max summary per pixel column, so its memory follows the chart's width, not the data size.
 - **Streaming** uses a ring buffer over typed lists, owned by an `LvSeriesController`. The buffer, `LvXYRingBuffer`, is one more `LvXYData` form, so every series reads it. It lives in core with its controller, because `LvXYData` is sealed and only the controller may write to it. Two members on `LvXYData` let a renderer cache what it reads: `revision`, which goes up with every change and is always 0 for the fixed forms, and `changes`, a `Listenable` that notifies at most once a frame and never during build or layout (null for the fixed forms). Caches key on the data object and its revision. The buffer keeps a min and max per block of about √capacity slots, so its bounds cost about 2√capacity steps, not a read of every point.
 - **LTTB** is opt-in, next to min-max: `LvLttb.select` returns the kept indices as an `Int32List`, and never copies points.
@@ -134,13 +137,13 @@ What stays open: a leaf render object that keeps its boundary was not measured. 
 
 ### 5. Theme tokens
 
-- **`LvTheme`** is an `InheritedWidget` holding an `LvThemeData`. That holds `LvGridThemeData`, `LvChartThemeData` and `LvGaugeThemeData`.
-- **Every theme class** is immutable, with `copyWith`, `lerp`, `==` and `hashCode`. Components fall back to `LvThemeData.fallback()` when no `LvTheme` is above them.
-- **Tokens are semantic**, such as `surface`, `onSurface`, `outline`, `accent`, `series[n]`, `textStyle`, `spacing` and `radius`. The adapters fill them from the app's design system.
+- **`LvTheme`** is an `InheritedTheme` holding an `LvThemeData`. That holds `LvChartThemeData` and `LvGaugeThemeData` today, and `LvGridThemeData` with the grid.
+- **Every theme class** is immutable, with `copyWith`, `lerp`, `==` and `hashCode`. Components fall back to `LvThemeData.fallback` when no `LvTheme` is above them.
+- **Tokens name what they colour**, per component: a chart's `palette`, `axisLineColor`, `gridLineColor`, `labelStyle` and tooltip and legend styles; a gauge's axis line, ticks, labels, range colours, pointers, bars and focus ring. The draft proposed one shared set (`surface`, `onSurface`, `accent` …); the merged tokens are per component, and each names the part it colours. The adapters derive them from the app's design system.
 
 ### 6. Behaviours
 
-- Interaction is configured by small immutable objects, such as `LvZoomBehavior`, `LvPanBehavior`, `LvTrackballBehavior`, `LvTooltipBehavior` and `LvSelectionBehavior`.
+- Interaction is configured by small immutable objects, such as `LvZoomBehavior`, `LvPanBehavior`, `LvTrackballBehavior`, `LvTooltipBehavior` and `LvFollowBehavior`, and later the grid's selection.
 - These objects turn gestures and keys into intents. State lives in controllers, such as `LvChartController` (visible range, selection) and `LvGridController` (scroll position, selection, sort), so apps can drive and listen to it without a state-management package.
 
 ### 7. Formatting
@@ -164,7 +167,9 @@ What stays open: a leaf render object that keeps its boundary was not measured. 
 ## Open questions
 
 1. **Mapped series at 1M points:** answered on the Mac. Reading a `List<T>` in place through mappers costs the same as reading typed columns: 3.0 ms against 2.9 ms of UI-thread time per frame with all 1M points visible ([chart baseline](../apps/bench/results/summary.md)). So no cached copy is needed. Still to confirm on the reference phones, where a per-pixel summary shared by both forms may be needed.
-2. **Unsorted x in mapped series:** should we detect it and fall back to a scan, or require sorted data?
+2. **Unsorted x in mapped series:** answered. Data says it is unsorted with `sortedByX: false`, and only scatter series accept it (section 2). Debug builds check sorted data when the data object is made. A live scatter plot in any order still needs a ring buffer that takes unsorted points, which would come through its own RFC.
+Questions 3 to 5 belong to the grid. They are settled, with measurements on the reference phones, before `lumaviz_grid` 0.1.0; accepting this RFC doesn't decide them.
+
 3. **Sorting string keys off the UI isolate:** sending them copies the strings. Options are to sort on the UI isolate below a size threshold, or to send precomputed collation keys.
 4. **Measured row heights:** is a `Float32List` (4 MB at 1M rows) precise enough?
 5. **Grid cells:** does a leaf render object with a repaint boundary beat a plain widget cell on the reference phones? See section 4.

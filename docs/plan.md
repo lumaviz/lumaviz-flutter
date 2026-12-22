@@ -127,7 +127,7 @@ Gauges ship with Charts because they reuse the same scale and axis code in `luma
 **Architecture (weeks 2–3)**
 
 - ADR-0001 widgets layer only and ADR-0002 BSD-3. ADR-0003 (grid foundation) is done.
-- **[RFC-0001 Architecture](../rfcs/0001-architecture.md)** (draft): layers, the data-source API, theme tokens, behaviours, the `Lv` class prefix (decided), no object per row, cell or point (decided), and the default grid cell: a widget per cell with its own repaint boundary. A second spike found that painting cells in the grid was no faster, and that boundaries make scrolling about three times cheaper ([results](../spikes/grid_spike/results/cells-summary.md)). Open for feedback in Discussions.
+- **[RFC-0001 Architecture](../rfcs/0001-architecture.md)** (accepted Dec 23): layers, the data-source API, theme tokens, behaviours, the `Lv` class prefix (decided), no object per row, cell or point (decided), and the default grid cell: a widget per cell with its own repaint boundary. A second spike found that painting cells in the grid was no faster, and that boundaries make scrolling about three times cheaper ([results](../spikes/grid_spike/results/cells-summary.md)). Feedback is still welcome in Discussions; changes now go through a new RFC.
 
 **First code (weeks 3–4)**
 
