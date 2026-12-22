@@ -106,14 +106,8 @@ final class LvChartThemeData {
     double t,
   ) {
     if (identical(a, b)) return a;
-    final List<Color> palette = a.palette.length == b.palette.length
-        ? <Color>[
-            for (int i = 0; i < a.palette.length; i++)
-              Color.lerp(a.palette[i], b.palette[i], t)!,
-          ]
-        : (t < 0.5 ? a.palette : b.palette);
     return LvChartThemeData(
-      palette: palette,
+      palette: _lerpColors(a.palette, b.palette, t),
       axisLineColor: Color.lerp(a.axisLineColor, b.axisLineColor, t)!,
       gridLineColor: Color.lerp(a.gridLineColor, b.gridLineColor, t)!,
       labelStyle: TextStyle.lerp(a.labelStyle, b.labelStyle, t)!,
@@ -163,12 +157,187 @@ final class LvChartThemeData {
   );
 }
 
-/// All of Lumaviz's visual tokens. Grid and gauge tokens join [chart] as
-/// those packages arrive.
+/// Visual tokens for gauges.
+///
+/// The defaults suit a light background. A gauge's own settings, such as a
+/// range's colour or an axis's line width, win over these.
+@immutable
+final class LvGaugeThemeData {
+  /// Creates gauge tokens.
+  const LvGaugeThemeData({
+    this.axisLineColor = const Color(0xFFE5E7EB),
+    this.axisLineWidth = 6,
+    this.tickColor = const Color(0xFF6B7280),
+    this.minorTickColor = const Color(0xFF9CA3AF),
+    this.tickLength = 8,
+    this.minorTickLength = 4,
+    this.tickWidth = 1.5,
+    this.minorTickWidth = 1,
+    this.labelStyle = const TextStyle(fontSize: 11, color: Color(0xFF4B5563)),
+    this.labelGap = 4,
+    this.rangeColors = trafficLight,
+    this.pointerColor = const Color(0xFF1F2937),
+    this.barColor = const Color(0xFF0072B2),
+    this.focusColor = const Color(0xFF0072B2),
+  });
+
+  /// Green, orange and red from the Okabe–Ito palette, which stay apart for
+  /// colour-blind readers: the usual good, warning and danger ranges.
+  static const List<Color> trafficLight = <Color>[
+    Color(0xFF009E73),
+    Color(0xFFE69F00),
+    Color(0xFFD55E00),
+  ];
+
+  /// The colour of an axis line, the track that ranges and bars sit on.
+  final Color axisLineColor;
+
+  /// The width of an axis line.
+  final double axisLineWidth;
+
+  /// The colour of major ticks.
+  final Color tickColor;
+
+  /// The colour of minor ticks.
+  final Color minorTickColor;
+
+  /// The length of major ticks.
+  final double tickLength;
+
+  /// The length of minor ticks.
+  final double minorTickLength;
+
+  /// The stroke width of major ticks.
+  final double tickWidth;
+
+  /// The stroke width of minor ticks.
+  final double minorTickWidth;
+
+  /// The style of tick labels.
+  final TextStyle labelStyle;
+
+  /// The space between a tick and its label.
+  final double labelGap;
+
+  /// Colours for ranges without their own, used in order and repeated.
+  final List<Color> rangeColors;
+
+  /// The colour of needles and markers.
+  final Color pointerColor;
+
+  /// The colour of bars.
+  final Color barColor;
+
+  /// The colour of the ring around a pointer that has keyboard focus.
+  final Color focusColor;
+
+  /// The colour of range [index] on its axis, repeating [rangeColors].
+  Color rangeColor(int index) => rangeColors[index % rangeColors.length];
+
+  /// A copy with the given fields replaced.
+  LvGaugeThemeData copyWith({
+    Color? axisLineColor,
+    double? axisLineWidth,
+    Color? tickColor,
+    Color? minorTickColor,
+    double? tickLength,
+    double? minorTickLength,
+    double? tickWidth,
+    double? minorTickWidth,
+    TextStyle? labelStyle,
+    double? labelGap,
+    List<Color>? rangeColors,
+    Color? pointerColor,
+    Color? barColor,
+    Color? focusColor,
+  }) => LvGaugeThemeData(
+    axisLineColor: axisLineColor ?? this.axisLineColor,
+    axisLineWidth: axisLineWidth ?? this.axisLineWidth,
+    tickColor: tickColor ?? this.tickColor,
+    minorTickColor: minorTickColor ?? this.minorTickColor,
+    tickLength: tickLength ?? this.tickLength,
+    minorTickLength: minorTickLength ?? this.minorTickLength,
+    tickWidth: tickWidth ?? this.tickWidth,
+    minorTickWidth: minorTickWidth ?? this.minorTickWidth,
+    labelStyle: labelStyle ?? this.labelStyle,
+    labelGap: labelGap ?? this.labelGap,
+    rangeColors: rangeColors ?? this.rangeColors,
+    pointerColor: pointerColor ?? this.pointerColor,
+    barColor: barColor ?? this.barColor,
+    focusColor: focusColor ?? this.focusColor,
+  );
+
+  /// Interpolates between [a] and [b], for animated theme changes.
+  static LvGaugeThemeData lerp(
+    LvGaugeThemeData a,
+    LvGaugeThemeData b,
+    double t,
+  ) {
+    if (identical(a, b)) return a;
+    return LvGaugeThemeData(
+      axisLineColor: Color.lerp(a.axisLineColor, b.axisLineColor, t)!,
+      axisLineWidth: lerpDouble(a.axisLineWidth, b.axisLineWidth, t)!,
+      tickColor: Color.lerp(a.tickColor, b.tickColor, t)!,
+      minorTickColor: Color.lerp(a.minorTickColor, b.minorTickColor, t)!,
+      tickLength: lerpDouble(a.tickLength, b.tickLength, t)!,
+      minorTickLength: lerpDouble(a.minorTickLength, b.minorTickLength, t)!,
+      tickWidth: lerpDouble(a.tickWidth, b.tickWidth, t)!,
+      minorTickWidth: lerpDouble(a.minorTickWidth, b.minorTickWidth, t)!,
+      labelStyle: TextStyle.lerp(a.labelStyle, b.labelStyle, t)!,
+      labelGap: lerpDouble(a.labelGap, b.labelGap, t)!,
+      rangeColors: _lerpColors(a.rangeColors, b.rangeColors, t),
+      pointerColor: Color.lerp(a.pointerColor, b.pointerColor, t)!,
+      barColor: Color.lerp(a.barColor, b.barColor, t)!,
+      focusColor: Color.lerp(a.focusColor, b.focusColor, t)!,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is LvGaugeThemeData &&
+      other.axisLineColor == axisLineColor &&
+      other.axisLineWidth == axisLineWidth &&
+      other.tickColor == tickColor &&
+      other.minorTickColor == minorTickColor &&
+      other.tickLength == tickLength &&
+      other.minorTickLength == minorTickLength &&
+      other.tickWidth == tickWidth &&
+      other.minorTickWidth == minorTickWidth &&
+      other.labelStyle == labelStyle &&
+      other.labelGap == labelGap &&
+      _listEquals(other.rangeColors, rangeColors) &&
+      other.pointerColor == pointerColor &&
+      other.barColor == barColor &&
+      other.focusColor == focusColor;
+
+  @override
+  int get hashCode => Object.hash(
+    axisLineColor,
+    axisLineWidth,
+    tickColor,
+    minorTickColor,
+    tickLength,
+    minorTickLength,
+    tickWidth,
+    minorTickWidth,
+    labelStyle,
+    labelGap,
+    Object.hashAll(rangeColors),
+    pointerColor,
+    barColor,
+    focusColor,
+  );
+}
+
+/// All of Lumaviz's visual tokens. Grid tokens join [chart] and [gauge]
+/// when that package arrives.
 @immutable
 final class LvThemeData {
   /// Creates theme data.
-  const LvThemeData({this.chart = const LvChartThemeData()});
+  const LvThemeData({
+    this.chart = const LvChartThemeData(),
+    this.gauge = const LvGaugeThemeData(),
+  });
 
   /// The tokens used when no [LvTheme] is above a component.
   static const LvThemeData fallback = LvThemeData();
@@ -176,20 +345,26 @@ final class LvThemeData {
   /// Chart tokens.
   final LvChartThemeData chart;
 
+  /// Gauge tokens.
+  final LvGaugeThemeData gauge;
+
   /// A copy with the given fields replaced.
-  LvThemeData copyWith({LvChartThemeData? chart}) =>
-      LvThemeData(chart: chart ?? this.chart);
+  LvThemeData copyWith({LvChartThemeData? chart, LvGaugeThemeData? gauge}) =>
+      LvThemeData(chart: chart ?? this.chart, gauge: gauge ?? this.gauge);
 
   /// Interpolates between [a] and [b].
   static LvThemeData lerp(LvThemeData a, LvThemeData b, double t) =>
-      LvThemeData(chart: LvChartThemeData.lerp(a.chart, b.chart, t));
+      LvThemeData(
+        chart: LvChartThemeData.lerp(a.chart, b.chart, t),
+        gauge: LvGaugeThemeData.lerp(a.gauge, b.gauge, t),
+      );
 
   @override
   bool operator ==(Object other) =>
-      other is LvThemeData && other.chart == chart;
+      other is LvThemeData && other.chart == chart && other.gauge == gauge;
 
   @override
-  int get hashCode => chart.hashCode;
+  int get hashCode => Object.hash(chart, gauge);
 }
 
 /// Provides [LvThemeData] to the Lumaviz components below it.
@@ -221,3 +396,10 @@ bool _listEquals<T>(List<T> a, List<T> b) {
   }
   return true;
 }
+
+/// Lerps colour lists of the same length colour by colour, and switches
+/// lists of different lengths halfway.
+List<Color> _lerpColors(List<Color> a, List<Color> b, double t) =>
+    a.length == b.length
+    ? <Color>[for (int i = 0; i < a.length; i++) Color.lerp(a[i], b[i], t)!]
+    : (t < 0.5 ? a : b);

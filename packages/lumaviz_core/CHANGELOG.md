@@ -7,3 +7,4 @@
 - Live series: `LvSeriesController` keeps the newest points of a stream in an `LvXYRingBuffer`, a fixed-capacity ring buffer over two `Float64List`s, with `append`, `appendAll` and `clear`. Listeners hear about changes once per frame, never during build or layout. The buffer keeps its bounds up to date in about `2 * sqrt(capacity)` steps and counts the points it has `dropped`.
 - `LvXYData.revision` and `LvXYData.changes`, for readers that cache facts about data that changes. Both are fixed (0 and null) for columns, mapped and indexed data.
 - `LvLttb`: Largest-Triangle-Three-Buckets downsampling, returning the kept indices as an `Int32List` (`select`, or `selectInto` a reused list). Typed columns and ring buffers are read straight from their lists.
+- Gauge theme tokens: `LvGaugeThemeData`, under `LvThemeData.gauge`, for axis lines, ticks, labels, range colours, pointers, bars and the focus ring.
