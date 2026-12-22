@@ -1,0 +1,193 @@
+import 'dart:ui';
+
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+
+import 'decimate.dart';
+import 'series.dart';
+
+const Color kLineColor = Color(0xFF3B5BDB);
+
+/// What is compared. The prototypes are not Lumaviz code: they stand in for
+/// `lumaviz_charts` until it exists, and set the numbers it must reach.
+enum Candidate {
+  naive('naive', 'Naive CustomPainter (one Path through every point)'),
+  flChart('fl_chart', 'fl_chart 1.3.2 LineChart'),
+  columns('columns', 'Prototype: min-max over typed columns'),
+  mapped('mapped', 'Prototype: min-max over List<T> through mappers');
+
+  const Candidate(this.id, this.label);
+
+  final String id;
+  final String label;
+
+  static Candidate parse(String id) => Candidate.values.firstWhere(
+    (Candidate c) => c.id == id,
+    orElse: () => throw ArgumentError.value(id, 'CANDIDATE'),
+  );
+}
+
+/// The data each candidate reads, prepared before the chart is shown. Only
+/// fl_chart and the mapped prototype need more than the series' own columns:
+/// fl_chart needs an `FlSpot` per point, and the mapped prototype reads the
+/// app's own `Sample` objects.
+class PreparedData {
+  PreparedData._(this.series, {this.spots, this.samples});
+
+  factory PreparedData.of(Candidate candidate, BenchSeries series) =>
+      switch (candidate) {
+        Candidate.naive || Candidate.columns => PreparedData._(series),
+        Candidate.flChart => PreparedData._(
+          series,
+          spots: List<FlSpot>.generate(
+            series.length,
+            (int i) => FlSpot(series.xs[i], series.ys[i]),
+            growable: false,
+          ),
+        ),
+        Candidate.mapped => PreparedData._(series, samples: toSamples(series)),
+      };
+
+  final BenchSeries series;
+  final List<FlSpot>? spots;
+  final List<Sample>? samples;
+}
+
+/// Builds the chart for [candidate], following [range].
+Widget buildChart(
+  Candidate candidate,
+  PreparedData data,
+  ValueListenable<XRange> range,
+) {
+  final BenchSeries s = data.series;
+  return switch (candidate) {
+    Candidate.naive => CustomPaint(
+      painter: NaivePainter(s, range),
+      size: Size.infinite,
+    ),
+    Candidate.columns => CustomPaint(
+      painter: MinMaxPainter(
+        range,
+        (XRange r, Size size, Float32List out) =>
+            decimateColumns(s.xs, s.ys, r, s.minY, s.maxY, size, out),
+      ),
+      size: Size.infinite,
+    ),
+    Candidate.mapped => CustomPaint(
+      painter: MinMaxPainter(
+        range,
+        (XRange r, Size size, Float32List out) => decimateMapped<Sample>(
+          data.samples!,
+          _time,
+          _value,
+          r,
+          s.minY,
+          s.maxY,
+          size,
+          out,
+        ),
+      ),
+      size: Size.infinite,
+    ),
+    Candidate.flChart => ValueListenableBuilder<XRange>(
+      valueListenable: range,
+      builder: (BuildContext context, XRange r, Widget? _) => LineChart(
+        LineChartData(
+          minX: r.start,
+          maxX: r.end,
+          minY: s.minY,
+          maxY: s.maxY,
+          clipData: const FlClipData.all(),
+          lineTouchData: const LineTouchData(enabled: false),
+          titlesData: const FlTitlesData(show: false),
+          gridData: const FlGridData(show: false),
+          borderData: FlBorderData(show: false),
+          lineBarsData: <LineChartBarData>[
+            LineChartBarData(
+              spots: data.spots!,
+              barWidth: 1,
+              color: kLineColor,
+              dotData: const FlDotData(show: false),
+            ),
+          ],
+        ),
+        duration: Duration.zero,
+      ),
+    ),
+  };
+}
+
+double _time(Sample s) => s.time;
+double _value(Sample s) => s.value;
+
+Paint _linePaint() => Paint()
+  ..color = kLineColor
+  ..style = PaintingStyle.stroke
+  ..strokeWidth = 1;
+
+/// What an app might write first: one `Path` through every point, every
+/// frame, clipped to the chart.
+class NaivePainter extends CustomPainter {
+  NaivePainter(this.series, this.range) : super(repaint: range);
+
+  final BenchSeries series;
+  final ValueListenable<XRange> range;
+  final Paint _paint = _linePaint();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final XRange r = range.value;
+    final Float64List xs = series.xs;
+    final Float64List ys = series.ys;
+    final double sx = size.width / r.span;
+    final double sy = size.height / (series.maxY - series.minY);
+    final Path path = Path()
+      ..moveTo(
+        (xs[0] - r.start) * sx,
+        size.height - (ys[0] - series.minY) * sy,
+      );
+    for (int i = 1; i < xs.length; i++) {
+      path.lineTo(
+        (xs[i] - r.start) * sx,
+        size.height - (ys[i] - series.minY) * sy,
+      );
+    }
+    canvas
+      ..clipRect(Offset.zero & size)
+      ..drawPath(path, _paint);
+  }
+
+  @override
+  bool shouldRepaint(NaivePainter oldDelegate) =>
+      oldDelegate.series != series || oldDelegate.range != range;
+}
+
+/// Decimates the visible range to at most four points per pixel column and
+/// draws them as one polyline.
+class MinMaxPainter extends CustomPainter {
+  MinMaxPainter(this.range, this.decimate) : super(repaint: range);
+
+  final ValueListenable<XRange> range;
+  final int Function(XRange range, Size size, Float32List out) decimate;
+  final Paint _paint = _linePaint();
+  Float32List _buffer = Float32List(0);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final int capacity = decimatedCapacity(size);
+    if (_buffer.length < capacity) _buffer = Float32List(capacity);
+    final int points = decimate(range.value, size, _buffer);
+    canvas
+      ..clipRect(Offset.zero & size)
+      ..drawRawPoints(
+        PointMode.polygon,
+        Float32List.sublistView(_buffer, 0, points * 2),
+        _paint,
+      );
+  }
+
+  @override
+  bool shouldRepaint(MinMaxPainter oldDelegate) =>
+      oldDelegate.range != range || oldDelegate.decimate != decimate;
+}

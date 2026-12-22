@@ -11,6 +11,7 @@ workspace:
   - packages/lumaviz_gauges
   - packages/lumaviz_material
   - packages/lumaviz_cupertino
+  - apps/bench
 
 dev_dependencies:
   flutter_lints: ^6.0.0
@@ -31,6 +32,8 @@ melos:
       exec: flutter test --platform chrome
       packageFilters:
         dirExists: test
+        # The bench measures native frame timing and uses dart:io.
+        ignore: lumaviz_bench
     check:widgets-only:
       description: Fail if a component package imports Material or Cupertino.
       run: sh tool/check_widgets_only.sh
