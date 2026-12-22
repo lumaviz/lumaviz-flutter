@@ -7,6 +7,9 @@
 /// [LvTrackballBehavior] and [LvTooltipBehavior], and an [LvLegend]. Series read their points
 /// in place through `lumaviz_core`'s x/y data, and draw a million points
 /// about as fast as a thousand.
+///
+/// [LvSparkline] is a small chart with no axes, for table cells, KPI tiles
+/// and inline text.
 library;
 
 import 'src/axis.dart';
@@ -14,10 +17,13 @@ import 'src/cartesian_chart.dart';
 import 'src/interaction.dart';
 import 'src/legend.dart';
 import 'src/series.dart';
+import 'src/sparkline.dart';
 
 export 'src/axis.dart';
 export 'src/cartesian_chart.dart';
 export 'src/interaction.dart';
 export 'src/legend.dart';
 export 'src/render_cartesian_chart.dart';
+export 'src/render_sparkline.dart';
 export 'src/series.dart';
+export 'src/sparkline.dart';
