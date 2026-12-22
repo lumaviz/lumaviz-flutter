@@ -158,3 +158,19 @@ final class ScatterProjector {
     return Float32List.sublistView(_out, 0, w);
   }
 }
+
+/// The smallest x (or y, when [x] is false) above zero in [data], or null
+/// when there is none. Sorted x is found by binary search; otherwise this
+/// reads every value.
+double? smallestPositive(LvXYData data, {required bool x}) {
+  if (x && data.sortedByX) {
+    final int i = data.lowerBoundX(double.minPositive);
+    return i < data.length ? data.xAt(i) : null;
+  }
+  double best = double.infinity;
+  for (int i = 0; i < data.length; i++) {
+    final double v = x ? data.xAt(i) : data.yAt(i);
+    if (v > 0 && v < best) best = v;
+  }
+  return best.isFinite ? best : null;
+}

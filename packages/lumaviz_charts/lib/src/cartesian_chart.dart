@@ -37,11 +37,11 @@ class LvCartesianChart extends StatelessWidget {
   /// The series, in paint order: later series draw on top.
   final List<LvCartesianSeries> series;
 
-  /// The horizontal axis.
-  final LvNumericAxis xAxis;
+  /// The horizontal axis: numeric, log, date-time or category.
+  final LvAxis xAxis;
 
-  /// The vertical axis.
-  final LvNumericAxis yAxis;
+  /// The vertical axis: numeric or log.
+  final LvValueAxis yAxis;
 
   /// What a screen reader announces for the chart. When null, it announces
   /// the kind of chart and the series names.
@@ -102,8 +102,8 @@ class _CartesianChartRenderer extends LeafRenderObjectWidget {
   });
 
   final List<LvCartesianSeries> series;
-  final LvNumericAxis xAxis;
-  final LvNumericAxis yAxis;
+  final LvAxis xAxis;
+  final LvValueAxis yAxis;
   final LvChartThemeData theme;
   final TextScaler textScaler;
   final TextDirection textDirection;
