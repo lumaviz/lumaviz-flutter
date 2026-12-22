@@ -1,0 +1,162 @@
+# RFC-0001: Architecture
+
+Status: Draft · Author: @uveshm003 · Date: Dec 22, 2026
+
+## Summary
+
+This RFC sets the shape every Lumaviz package follows. It covers six things:
+
+- a public naming rule: every public type starts with `Lv`;
+- a data model that never makes an object per row, cell or point;
+- what the DataGrid builds for a default cell;
+- theme tokens;
+- behaviours;
+- formatting.
+
+The layers themselves are already fixed in [`docs/plan.md`](../docs/plan.md#architecture) and ADR-0001. This RFC fills in what goes on each layer.
+
+## Motivation
+
+Two problems drive this RFC.
+
+**Memory that grows with the data.** Many grid and chart APIs ask the app to wrap each record in a row object that holds one cell object per column. Charts do the same with a point object per value. Each record then costs several heap objects before anything is drawn. 10,000 entries can mean 30,000 or more live objects, and the app also keeps its own list. At 1M rows that model is not usable on a phone. Lumaviz should read the app's data where it already lives, and keep only what is on screen.
+
+**Names that clash.** Lumaviz widgets sit next to Flutter's and other packages' widgets. Plain names would collide with both: `DataTable` already exists in Material, and `LineChart` in fl\_chart. One short prefix avoids that everywhere.
+
+## Design
+
+### 1. Naming
+
+- Every public type in a Lumaviz package starts with `Lv`. That covers classes, enums, typedefs, extension types and mixins. Examples: `LvDataGrid`, `LvGridColumn`, `LvCartesianChart`, `LvLineSeries`, `LvRadialGauge`, `LvTheme`, `LvZoomBehavior`.
+- Members, parameters and named constructors carry no prefix: `LvLineSeries.columns(...)`, not `LvLineSeries.lvColumns(...)`.
+- Package names stay `lumaviz_*`. Inside the code, "Lumaviz" appears only in docs.
+
+### 2. Data model: no object per row, cell or point
+
+The rule is that Lumaviz never allocates or keeps memory per record. It reads the app's data in place, through index-based access, and builds objects only for what is visible.
+
+Memory that Lumaviz keeps, per component:
+
+| Component | Keeps | 1M rows or points |
+| --- | --- | --- |
+| Grid, fixed rows | View order as an `Int32List` (only once sorted or filtered), plus visible cells | 4 MB + O(viewport) |
+| Grid, content-sized rows | The above, plus measured heights as a `Float64List` | +8 MB |
+| Chart, columns | Nothing: it reads the app's typed lists | O(pixel width) |
+| Chart, mapped list | Nothing by default: see the open questions | O(pixel width) |
+
+#### Grid
+
+```dart
+LvDataGrid<Order>(
+  rows: orders, // the app's List<Order>: read in place, never copied
+  columns: [
+    LvGridColumn<Order, String>(
+      id: 'id',
+      label: 'Order',
+      value: (Order o) => o.id,
+    ),
+    LvGridColumn<Order, double>(
+      id: 'total',
+      label: 'Total',
+      value: (Order o) => o.total,
+    ),
+  ],
+)
+```
+
+The grid calls `value` only for cells inside the viewport and cache area. Data that has no row objects at all (server pages, columns of typed lists, a database cursor) uses the index form. Here the app answers by row and column index:
+
+```dart
+LvDataGrid.indexed(
+  rowCount: 1000000,
+  columns: [...],
+  cellValue: (int row, int column) => ...,
+)
+```
+
+- **Changes** go through an `LvGridController`: `rowsInserted(index, count)`, `rowsRemoved(index, count)`, `rowChanged(index)` and `reset()`. The grid never diffs whole lists.
+- **Sort, filter and group** return a view order as an `Int32List`, computed off the UI isolate. The app's list is never copied or reordered. For numeric keys, only the key column is sent to the isolate, as transferable typed data. String keys are an open question.
+- **Measured row heights** follow the data row, not the screen position, so a sort keeps them (ADR-0003).
+
+#### Charts
+
+Every series takes one of two forms:
+
+```dart
+// Fast path, for large or streaming data: the app's typed lists, zero copy.
+LvLineSeries.columns(x: xs, y: ys) // Float64List each
+
+// Convenient path, for app models: read in place through mappers.
+LvLineSeries<Sale>(
+  data: sales,
+  x: (Sale s) => s.time.millisecondsSinceEpoch.toDouble(),
+  y: (Sale s) => s.amount,
+)
+```
+
+- **Mapped series** keep no copy by default. The renderer calls the mappers only for points in the visible x-range. It finds that range by binary search, which assumes x is sorted (unsorted data is an open question).
+- **Downsampling** keeps one min-max summary per pixel column, so its memory follows the chart's width, not the data size.
+- **Streaming** uses a ring buffer over typed lists, owned by an `LvSeriesController`.
+
+### 3. Layers, restated with what goes where
+
+| Layer | Holds | Imports |
+| --- | --- | --- |
+| `lumaviz_core` | Scales and ticks, the data-access interfaces above, view-order arrays, theme tokens, behaviours, the formatter interface | `widgets.dart`, `meta`, `collection` |
+| `lumaviz_charts`, `lumaviz_grid`, `lumaviz_gauges` | Render objects and thin widgets. They never import each other. | core |
+| `lumaviz_material`, `lumaviz_cupertino` | They only map `ColorScheme` or Cupertino colours and typography onto `LvThemeData`. | core, `material_ui` or `cupertino_ui` |
+
+### 4. Grid cells
+
+**Proposal:** a default cell is a small widget, and each cell has its own repaint boundary. Any column can still replace it through `cellBuilder`. The grid does **not** paint cell text itself.
+
+A second spike on candidate B measured four ways to build a data cell ([results](../spikes/grid_spike/results/cells-summary.md)). UI-thread time, p95, in ms, on the Mac:
+
+| | Widget cell + boundary | Widget cell, no boundary | Leaf render object, no boundary | Grid paints the text |
+| --- | --- | --- | --- | --- |
+| Far jump | 10.3 | 21.3 | 18.2 | 18.2 |
+| Sort result | 6.6 | 19.2 | 17.2 | 16.0 |
+| Fling | 1.0 | 3.2 | 3.3 | 3.1 |
+
+- **Boundaries pay for themselves.** With a boundary, a scroll frame only moves cached layers. Without one, every visible cell is painted again each frame, which makes scrolling about three times slower.
+- **Taking widgets out did not pay.** Painting the text in the grid builds no data-cell widgets, yet it was no faster. Text layout dominates the cost of a cell, and every option does the same layout. Painting in the grid would also mean building semantics, text scaling and hit testing by hand, and the builder slot would need a second code path.
+- **Caveat:** only the first option ran on an idle machine. Treat the jump and sort gaps as indicative. The fling gap follows from how layers work.
+
+What stays open: a leaf render object that keeps its boundary was not measured. It is the remaining way to make a default cell cheaper, and it is measured on the reference phones with the rest of the grid before `lumaviz_grid` 0.1.0.
+
+### 5. Theme tokens
+
+- **`LvTheme`** is an `InheritedWidget` holding an `LvThemeData`. That holds `LvGridThemeData`, `LvChartThemeData` and `LvGaugeThemeData`.
+- **Every theme class** is immutable, with `copyWith`, `lerp`, `==` and `hashCode`. Components fall back to `LvThemeData.fallback()` when no `LvTheme` is above them.
+- **Tokens are semantic**, such as `surface`, `onSurface`, `outline`, `accent`, `series[n]`, `textStyle`, `spacing` and `radius`. The adapters fill them from the app's design system.
+
+### 6. Behaviours
+
+- Interaction is configured by small immutable objects, such as `LvZoomBehavior`, `LvPanBehavior`, `LvTrackballBehavior`, `LvTooltipBehavior` and `LvSelectionBehavior`.
+- These objects turn gestures and keys into intents. State lives in controllers, such as `LvChartController` (visible range, selection) and `LvGridController` (scroll position, selection, sort), so apps can drive and listen to it without a state-management package.
+
+### 7. Formatting
+
+- Values reach the screen through `LvFormatter<T>`, an interface with `String format(T value)`.
+- The defaults have no dependencies. `intl` support can come as a separate, optional package, so the core never depends on it.
+
+## Performance
+
+- **Retained memory becomes a gate.** At 1M rows × 20 columns, after scrolling, the Dart heap the grid keeps may be at most 40 MB over the app's own data, whatever the column count. Heap usage is read through the VM service, with process RSS reported alongside. The first spike only recorded RSS, which also counts engine and text caches. On that measure, candidate B with `Text` cells added 34 MB at the first frame with fixed rows, and 76 MB after scrolling with content-sized rows.
+- **Charts:** the memory a mapped or columns series adds must not grow with the point count. Both are measured in `apps/bench`, next to the frame-time gates in the plan.
+- **Mapper cost:** at 1M points, a wide zoom calls the mappers up to 1M times per frame. The week-3 chart bench measures this against the 8 ms budget before mapped series are final.
+
+## Alternatives
+
+- **A row object holding cell objects, and a point object per value.** This is the common model and is easy to explain. It was rejected, because memory and GC time grow with the data, which is the problem in the motivation.
+- **Columns only.** This is the fastest and simplest internally. It was rejected as the only form, because small charts over app models would need boilerplate. It stays as the fast path.
+- **Copying mapped data into columns once.** This makes every frame fast, but doubles memory. It may come back as an opt-in (`cache: true`) if the mapper cost misses the budget.
+- **No prefix, or a `Luma` prefix.** Plain names clash with Material and other packages. `Luma` is longer for no gain. The `Lv` prefix was chosen on Dec 22, 2026.
+
+## Open questions
+
+1. **Mapped series at 1M points:** do they fit the frame budget without a cache? This is measured in week 3.
+2. **Unsorted x in mapped series:** should we detect it and fall back to a scan, or require sorted data?
+3. **Sorting string keys off the UI isolate:** sending them copies the strings. Options are to sort on the UI isolate below a size threshold, or to send precomputed collation keys.
+4. **Measured row heights:** is a `Float32List` (4 MB at 1M rows) precise enough?
+5. **Grid cells:** does a leaf render object with a repaint boundary beat a plain widget cell on the reference phones? See section 4.

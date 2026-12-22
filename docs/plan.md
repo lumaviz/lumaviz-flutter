@@ -127,7 +127,7 @@ Gauges ship with Charts because they reuse the same scale and axis code in `luma
 **Architecture (weeks 2–3)**
 
 - ADR-0001 widgets layer only and ADR-0002 BSD-3. ADR-0003 (grid foundation) is done.
-- **RFC-0001 Architecture:** layers, the data-source API, theme tokens, behaviours, the widget class prefix, and a cheap default grid cell (far jumps cost about 25 ms in the spike, from building about 360 `Text` cells). Open for feedback in Discussions.
+- **[RFC-0001 Architecture](../rfcs/0001-architecture.md)** (draft): layers, the data-source API, theme tokens, behaviours, the `Lv` class prefix (decided), no object per row, cell or point (decided), and the default grid cell: a widget per cell with its own repaint boundary. A second spike found that painting cells in the grid was no faster, and that boundaries make scrolling about three times cheaper ([results](../spikes/grid_spike/results/cells-summary.md)). Open for feedback in Discussions.
 
 **First code (weeks 3–4)**
 
@@ -186,19 +186,19 @@ Target 120 Hz: build, layout and paint share 8.3 ms. Publish p95 numbers per rel
 | Grid | Sort 100k rows | < 100 ms, off the UI isolate |
 | Gauges | Pointer animation | Only the pointer layer repaints |
 
-**Techniques:** charts keep data in columns of typed lists (`Float64List`; 1M points ≈ 16 MB for x+y), binary-search the visible window, downsample per pixel column with LTTB or min-max, cache axes in their own layer, and stream into a ring buffer. The grid returns sort, filter and group results as index arrays computed in `Isolate.run`, so rows are never copied. Gauges use a static face layer and a live pointer layer. Profile on Impeller.
+**Techniques:** Lumaviz never keeps an object per row, cell or point: charts read the app's typed columns without copying (`Float64List`; 1M points ≈ 16 MB for x+y, owned by the app) or its models through mappers, binary-search the visible window, downsample per pixel column with LTTB or min-max, cache axes in their own layer, and stream into a ring buffer. The grid returns sort, filter and group results as index arrays computed in `Isolate.run`, so rows are never copied. Gauges use a static face layer and a live pointer layer. Profile on Impeller.
 
 ## Customisation model
 
 | Layer | Controls | Example API |
 | --- | --- | --- |
-| 1. Theme tokens | Colours, typography, spacing, radii, motion | `LumavizTheme` (InheritedWidget); `GridThemeData.copyWith()` / `lerp()` |
+| 1. Theme tokens | Colours, typography, spacing, radii, motion | `LvTheme` (InheritedWidget); `LvGridThemeData.copyWith()` / `lerp()` |
 | 2. Builders | Any widget-level piece | `cellBuilder`, `headerBuilder`, `tooltipBuilder`, `legendItemBuilder` |
-| 3. Painters / renderers | Pixel-level drawing | `SeriesRenderer`, `PointerPainter` |
-| 4. Behaviours | Interaction | `ZoomBehavior`, `PanBehavior`, `TrackballBehavior` |
-| 5. Controllers + data sources | State and data | `ChartController`, `GridController`, `GridDataSource<T>` |
+| 3. Painters / renderers | Pixel-level drawing | `LvSeriesRenderer`, `LvPointerPainter` |
+| 4. Behaviours | Interaction | `LvZoomBehavior`, `LvPanBehavior`, `LvTrackballBehavior` |
+| 5. Controllers + data sources | State and data | `LvChartController`, `LvGridController`, `LvGridColumn<R, V>` mappers or an index callback (no row or cell objects) |
 
-Prefer a slot to a property. Theme classes are immutable, with `copyWith`, `lerp`, `==` and `hashCode`. The adapters only map `ColorScheme` and typography onto tokens. Final class names are settled in RFC-0001.
+Prefer a slot to a property. Theme classes are immutable, with `copyWith`, `lerp`, `==` and `hashCode`. The adapters only map `ColorScheme` and typography onto tokens. Every public type starts with `Lv` ([RFC-0001](../rfcs/0001-architecture.md)).
 
 ## Versioning
 
