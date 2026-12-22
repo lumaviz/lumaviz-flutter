@@ -29,6 +29,9 @@ class GridB extends TwoDimensionalScrollView {
         delegate: TwoDimensionalChildBuilderDelegate(
           maxXIndex: kColumnCount - 1,
           maxYIndex: kRowCount,
+          addRepaintBoundaries:
+              config.cellMode == CellMode.text ||
+              config.cellMode == CellMode.leafBoundary,
           builder: (BuildContext context, ChildVicinity vicinity) =>
               config.buildCell(vicinity.yIndex, vicinity.xIndex),
         ),
@@ -52,6 +55,8 @@ class GridB extends TwoDimensionalScrollView {
       mainAxis: mainAxis,
       clipBehavior: clipBehavior,
       extents: extents,
+      data: config.data,
+      canvasCells: config.cellMode == CellMode.canvas,
     );
   }
 }
@@ -66,9 +71,13 @@ class _GridBViewport extends TwoDimensionalViewport {
     required super.mainAxis,
     super.clipBehavior,
     required this.extents,
+    required this.data,
+    required this.canvasCells,
   });
 
   final RowExtents extents;
+  final SpikeData data;
+  final bool canvasCells;
 
   @override
   RenderGridB createRenderObject(BuildContext context) {
@@ -82,6 +91,8 @@ class _GridBViewport extends TwoDimensionalViewport {
       childManager: context as TwoDimensionalChildManager,
       clipBehavior: clipBehavior,
       extents: extents,
+      data: data,
+      canvasCells: canvasCells,
     );
   }
 
@@ -95,7 +106,8 @@ class _GridBViewport extends TwoDimensionalViewport {
       ..mainAxis = mainAxis
       ..delegate = delegate
       ..clipBehavior = clipBehavior
-      ..extents = extents;
+      ..extents = extents
+      ..data = data;
   }
 }
 
@@ -113,7 +125,45 @@ class RenderGridB extends RenderTwoDimensionalViewport {
     required super.childManager,
     super.clipBehavior,
     required this._extents,
+    required this._data,
+    required this.canvasCells,
   });
+
+  /// Canvas mode: data cells are never built as widgets; the grid lays out
+  /// and paints their text itself (`CellMode.canvas`).
+  final bool canvasCells;
+
+  SpikeData get data => _data;
+  SpikeData _data;
+  set data(SpikeData value) {
+    if (identical(value, _data)) return;
+    _data = value;
+    markNeedsLayout();
+  }
+
+  /// Canvas mode: text painters for the visible cells, keyed by data row and
+  /// column, so a new row order or a scroll reuses what is still on screen.
+  Map<int, TextPainter> _painters = <int, TextPainter>{};
+  Map<int, TextPainter> _previousPainters = <int, TextPainter>{};
+  final List<(TextPainter, double, double, bool)> _painted =
+      <(TextPainter, double, double, bool)>[];
+
+  TextPainter _painterFor(int dataRow, int column, bool wrap) {
+    final int key = dataRow * kColumnCount + column;
+    TextPainter? painter = _painters[key] ?? _previousPainters.remove(key);
+    painter ??= TextPainter(
+      text: TextSpan(text: cellText(dataRow, column), style: kCellStyle),
+      textDirection: TextDirection.ltr,
+      maxLines: wrap ? null : 1,
+      ellipsis: wrap ? null : '\u2026',
+    )..layout(maxWidth: kColumnWidth - 16);
+    _painters[key] = painter;
+    return painter;
+  }
+
+  /// The text of every cell painted in canvas mode; for tests.
+  Iterable<String> get debugCanvasTexts =>
+      _painted.map((e) => (e.$1.text! as TextSpan).text!);
 
   /// Same as `RenderAbstractViewport.defaultCacheExtent`, which TableView uses.
   static const double _cacheExtent = 250;
@@ -158,52 +208,51 @@ class RenderGridB extends RenderTwoDimensionalViewport {
     double correction = 0;
     _rows.clear();
     _placed.clear();
+    _painted.clear();
+    if (canvasCells) {
+      _previousPainters = _painters;
+      _painters = <int, TextPainter>{};
+    }
 
     while (row < count) {
       if (contentY >= vPixels + correction + bodyHeight + _cacheExtent) break;
       final int yIndex = row + 1;
-      double extent;
-      if (measure) {
-        double tallest = kRowHeight;
-        void layoutCell(int column, double x) {
-          final RenderBox? child = buildOrObtainChildFor(
-            ChildVicinity(xIndex: column, yIndex: yIndex),
+      final int dataRow = _data.order[row];
+      final double fixedExtent = _extents.extentOf(row);
+      final BoxConstraints constraints = measure
+          ? const BoxConstraints.tightFor(width: kColumnWidth)
+          : BoxConstraints.tightFor(width: kColumnWidth, height: fixedExtent);
+      double tallest = kRowHeight;
+      void layoutCell(int column, double x) {
+        if (canvasCells) {
+          final TextPainter painter = _painterFor(dataRow, column, measure);
+          tallest = math.max(
+            tallest,
+            painter.height + 2 * kCellVerticalPadding,
           );
-          if (child == null) return;
-          child.layout(
-            const BoxConstraints.tightFor(width: kColumnWidth),
-            parentUsesSize: true,
-          );
-          tallest = math.max(tallest, child.size.height);
-          _placed.add((child, x, contentY));
+          _painted.add((painter, x, contentY, column == 0));
+          return;
         }
+        final RenderBox? child = buildOrObtainChildFor(
+          ChildVicinity(xIndex: column, yIndex: yIndex),
+        );
+        if (child == null) return;
+        child.layout(constraints, parentUsesSize: measure);
+        if (measure) tallest = math.max(tallest, child.size.height);
+        _placed.add((child, x, contentY));
+      }
 
-        layoutCell(0, 0);
-        for (int column = firstColumn; column <= lastColumn; column++) {
-          layoutCell(column, column * kColumnWidth - hPixels);
-        }
+      layoutCell(0, 0);
+      for (int column = firstColumn; column <= lastColumn; column++) {
+        layoutCell(column, column * kColumnWidth - hPixels);
+      }
+      final double extent;
+      if (measure) {
         extent = tallest;
         final double delta = _extents.setExtent(row, extent);
         if (row < anchor) correction += delta;
       } else {
-        extent = _extents.extentOf(row);
-        final BoxConstraints tight = BoxConstraints.tightFor(
-          width: kColumnWidth,
-          height: extent,
-        );
-        void layoutCell(int column, double x) {
-          final RenderBox? child = buildOrObtainChildFor(
-            ChildVicinity(xIndex: column, yIndex: yIndex),
-          );
-          if (child == null) return;
-          child.layout(tight);
-          _placed.add((child, x, contentY));
-        }
-
-        layoutCell(0, 0);
-        for (int column = firstColumn; column <= lastColumn; column++) {
-          layoutCell(column, column * kColumnWidth - hPixels);
-        }
+        extent = fixedExtent;
       }
       _rows.add((yIndex: yIndex, top: contentY, extent: extent));
       contentY += extent;
@@ -216,6 +265,16 @@ class RenderGridB extends RenderTwoDimensionalViewport {
     final double pixels = verticalOffset.pixels;
     for (final (RenderBox child, double x, double y) in _placed) {
       parentDataOf(child).layoutOffset = Offset(x, kHeaderHeight + y - pixels);
+    }
+    for (int i = 0; i < _painted.length; i++) {
+      final (TextPainter p, double x, double y, bool pinned) = _painted[i];
+      _painted[i] = (p, x, kHeaderHeight + y - pixels, pinned);
+    }
+    if (canvasCells) {
+      for (final TextPainter p in _previousPainters.values) {
+        p.dispose();
+      }
+      _previousPainters = <int, TextPainter>{};
     }
     for (int i = 0; i < _rows.length; i++) {
       final _RowSlot slot = _rows[i];
@@ -298,11 +357,14 @@ class RenderGridB extends RenderTwoDimensionalViewport {
             scrollingWidth,
             bodyHeight,
           ),
-          (PaintingContext context, Offset offset) =>
-              _paintCells(context, offset, header: false, pinned: false),
+          (PaintingContext context, Offset offset) {
+            _paintCells(context, offset, header: false, pinned: false);
+            _paintText(context.canvas, offset, pinned: false);
+          },
           oldLayer: _scrollingClip.layer,
         );
         _paintCells(context, offset, header: false, pinned: true);
+        _paintText(context.canvas, offset, pinned: true);
       },
       oldLayer: _bodyClip.layer,
     );
@@ -341,8 +403,18 @@ class RenderGridB extends RenderTwoDimensionalViewport {
     }
   }
 
+  void _paintText(Canvas canvas, Offset offset, {required bool pinned}) {
+    for (final (TextPainter p, double x, double y, bool isPinned) in _painted) {
+      if (isPinned != pinned) continue;
+      p.paint(canvas, offset + Offset(x + 8, y + kCellVerticalPadding));
+    }
+  }
+
   @override
   void dispose() {
+    for (final TextPainter p in _painters.values) {
+      p.dispose();
+    }
     _bodyClip.layer = null;
     _scrollingClip.layer = null;
     _headerClip.layer = null;

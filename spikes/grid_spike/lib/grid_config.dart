@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'candidate_b/leaf_cell.dart';
 import 'data.dart';
 
 const Color kStripeColor = Color(0xFFF3F5FA);
@@ -49,6 +50,30 @@ class SpikeCell extends StatelessWidget {
   }
 }
 
+/// How candidate B builds a data cell (the second spike, for RFC-0001).
+/// Header cells are always [SpikeCell]s.
+enum CellMode {
+  /// [SpikeCell] (Padding and Text) in its own repaint boundary.
+  text,
+
+  /// [SpikeCell] without a per-cell repaint boundary.
+  textNoBoundary,
+
+  /// [LeafCell]: one render object that paints its own text.
+  leaf,
+
+  /// [LeafCell] in its own repaint boundary.
+  leafBoundary,
+
+  /// No widget at all: the grid lays out and paints the text itself.
+  canvas;
+
+  static CellMode parse(String name) => CellMode.values.firstWhere(
+    (CellMode m) => m.name.toLowerCase() == name.toLowerCase(),
+    orElse: () => CellMode.text,
+  );
+}
+
 /// Everything a candidate grid needs. Row 0 is the header; display row `r`
 /// (from 1) shows data row `data.order[r - 1]`.
 class GridConfig {
@@ -57,17 +82,30 @@ class GridConfig {
     required this.contentSized,
     required this.vertical,
     required this.horizontal,
+    this.cellMode = CellMode.text,
   });
 
   final SpikeData data;
   final bool contentSized;
   final ScrollController vertical;
   final ScrollController horizontal;
+  final CellMode cellMode;
 
   Widget buildCell(int row, int column) {
     if (row == 0) {
       return SpikeCell('Col $column', header: true);
     }
-    return SpikeCell(cellText(data.order[row - 1], column), wrap: contentSized);
+    final String text = cellText(data.order[row - 1], column);
+    return switch (cellMode) {
+      CellMode.leaf || CellMode.leafBoundary => LeafCell(
+        text,
+        style: kCellStyle,
+        wrap: contentSized,
+      ),
+      // Canvas mode never builds data cells; this keeps the delegate total.
+      CellMode.canvas => const SizedBox.shrink(),
+      CellMode.text ||
+      CellMode.textNoBoundary => SpikeCell(text, wrap: contentSized),
+    };
   }
 }

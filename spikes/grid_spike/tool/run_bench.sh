@@ -7,6 +7,7 @@
 # Device ids come from `flutter devices`. The label names the result files
 # (default: the device id). Results: results/<label>-<candidate>.jsonl, with
 # the full run log next to it. Compare with `dart run tool/compare.dart`.
+# Set CELLS=text|textNoBoundary|leaf|leafBoundary|canvas to pick candidate B's cell mode.
 set -eu
 
 device=${1:?"usage: tool/run_bench.sh <device-id> [label] [candidates]"}
@@ -21,7 +22,8 @@ for candidate in $candidates; do
   out="results/$label-$candidate.jsonl"
   echo "== $label: candidate $candidate (log: $log)"
   flutter run --profile -d "$device" -t lib/bench_main.dart \
-    --dart-define=CANDIDATE="$candidate" >"$log" 2>&1 </dev/null || true
+    --dart-define=CANDIDATE="$candidate" --dart-define=CELLS="${CELLS:-text}" \
+    >"$log" 2>&1 </dev/null || true
   grep -o '@@SPIKE@@ .*' "$log" | sed 's/^@@SPIKE@@ //' >"$out" || true
   if grep -q '"type":"done"' "$out"; then
     echo "   done: $(wc -l <"$out" | tr -d ' ') results"
