@@ -31,10 +31,22 @@ Points are read where the app keeps them:
 - `LvXYMapped<T>(list, x: ..., y: ...)`: the app's own objects through mappers.
 - `LvXYIndexed(length: n, x: ..., y: ...)`: values computed by index.
 
-x must not decrease from point to point. Only the visible points are read, and each pixel column keeps its first, lowest, highest and last points, so drawing cost follows the chart's width.
+x must not decrease from point to point, except for scatter series. Only the visible points are read, and each pixel column keeps its first, lowest, highest and last points, so drawing cost follows the chart's width.
+
+## Series
+
+| Series | Draws | Notes |
+| --- | --- | --- |
+| `LvLineSeries` | A line through the points | |
+| `LvStepLineSeries` | Horizontal and vertical steps | `mode`: after, before or middle |
+| `LvAreaSeries` | The area down to a baseline, with an optional line on top | The axis includes the baseline |
+| `LvBarSeries` | A bar from a baseline to each point | `widthFactor` of the smallest x gap; the axis pads half a gap at each end |
+| `LvScatterSeries` | A marker at each point | Points in any order (`sortedByX: false`); at most one marker per pixel |
+
+Series can be mixed in one chart, and take the theme's palette in order unless given a `color`. On a Mac, each type pans and zooms over 1M points in under 6 ms a frame.
 
 An axis fits the data and widens to round ticks unless it is given `min` and `max`. Labels get just enough decimals for the tick step, or use `formatter:` with any `LvFormatter<double>`. Colours, line width and label style come from the nearest `LvTheme`.
 
 ## Status
 
-So far: line series with numeric axes. Area, bar, scatter and step series, date and category axes, zoom and pan, trackball, tooltip and legend are planned for 0.1.0.
+So far: line, step, area, bar and scatter series with numeric axes. Date, category and log axes, zoom and pan, trackball, tooltip and legend are planned for 0.1.0.

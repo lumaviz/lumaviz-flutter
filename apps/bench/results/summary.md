@@ -93,3 +93,18 @@ Frame time p95, ms, and (UI / raster):
 - **Raster is cheaper than the prototype.** The chart draws one `Path` per series, which rasters in about 1.3 ms against 2.9 ms for the prototype's `drawRawPoints` polygon, and joins thick or translucent lines properly. The UI thread pays for that path and for the axes: building the path, laying out ticks and labels.
 - **First paint** includes the first text layout. An earlier build read every point for bounds even with both axis ranges given and took 73 ms; it now reads bounds only for an axis that follows the data, and once per data object.
 
+## Series types (Dec 22, 2026)
+
+The same chart with one series of each type over the 1M bench points (`mac-1m-series-*`): `lumaviz_bar` and `lumaviz_area` take the data's lowest y as their baseline, and `lumaviz_scatter` (2 px markers) reads the data marked `sortedByX: false`, so every frame scans all 1M points.
+
+| p95 frame, ms | line | bar | area | scatter |
+| --- | --- | --- | --- | --- |
+| pan | 2.2 | 1.6 | 2.3 | 4.0 |
+| zoom | 3.5 | 3.3 | 3.3 | 4.8 |
+| full\_redraw | 5.1 | 4.7 | 5.1 | 5.5 |
+| First paint (ms) | 26.1 | 24.6 | 68.0 | 26.7 |
+
+- **All four are inside the 8 ms gate on the Mac.** Unsorted scatter costs the most on the UI thread, since it reads every point each frame. Sorted scatter data reads only the visible range.
+- **Bars first stalled.** The first version drew bars as one filled path of rectangles, and where projection left up to four overlapping rectangles per pixel column, the raster thread stalled: the zoom scenario delivered 83 of 120 frames in 20 s and full redraw delivered none. Bars are now line segments with butt caps in one `drawRawPoints` call, merged to one per pixel column, and every frame arrives.
+- **Area first paint** was 68 ms in its one run, against about 25 ms for the others. That is inside the 150 ms gate but not yet explained; a repeat run and a phone run should tell whether it is a one-off like the first `columns` run.
+

@@ -47,18 +47,28 @@ class LvCartesianChart extends StatelessWidget {
   /// the kind of chart and the series names.
   final String? semanticLabel;
 
-  /// The default [semanticLabel], such as "Line chart: Revenue, Costs".
+  /// The default [semanticLabel], such as "Line chart, 2 series: Revenue,
+  /// Costs". Series of mixed kinds make a "Chart".
   String describe() {
+    final Set<String> kinds = <String>{
+      for (final LvCartesianSeries s in series) _kindOf(s),
+    };
+    final String kind = kinds.length == 1 ? kinds.single : 'Chart';
+    final String count = series.length == 1 ? '' : ', ${series.length} series';
     final List<String> names = <String>[
       for (final LvCartesianSeries s in series)
         if (s.name != null) s.name!,
     ];
-    final String kind = series.length == 1
-        ? 'Line chart'
-        : 'Line chart, '
-              '${series.length} series';
-    return names.isEmpty ? kind : '$kind: ${names.join(', ')}';
+    return names.isEmpty ? '$kind$count' : '$kind$count: ${names.join(', ')}';
   }
+
+  static String _kindOf(LvCartesianSeries series) => switch (series) {
+    LvLineSeries() => 'Line chart',
+    LvStepLineSeries() => 'Step chart',
+    LvAreaSeries() => 'Area chart',
+    LvBarSeries() => 'Bar chart',
+    LvScatterSeries() => 'Scatter chart',
+  };
 
   @override
   Widget build(BuildContext context) {

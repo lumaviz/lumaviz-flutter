@@ -115,10 +115,16 @@ final class LvXYWindow {
 /// * [LvXYMapped]: the app's own `List<T>`, read through mapper functions;
 /// * [LvXYIndexed]: callbacks by index, for data with no list at all.
 ///
-/// x must not decrease from one point to the next. This is checked in debug
-/// builds when the data is created.
+/// By default x must not decrease from one point to the next, which lets
+/// [project] and [lowerBoundX] find the visible points by binary search. This
+/// is checked in debug builds when the data is created. Data in no particular
+/// order, such as a scatter plot's, passes `sortedByX: false`; only series
+/// that draw each point on its own (scatter) accept it.
 sealed class LvXYData {
-  const LvXYData();
+  const LvXYData({this.sortedByX = true});
+
+  /// Whether x never decreases from one point to the next.
+  final bool sortedByX;
 
   /// The number of points.
   int get length;
@@ -141,7 +147,22 @@ sealed class LvXYData {
       if (y < minY) minY = y;
       if (y > maxY) maxY = y;
     }
-    return LvXYBounds(xAt(0), xAt(n - 1), minY, maxY);
+    if (sortedByX) return LvXYBounds(xAt(0), xAt(n - 1), minY, maxY);
+    double minX = double.infinity;
+    double maxX = double.negativeInfinity;
+    for (int i = 0; i < n; i++) {
+      final double x = xAt(i);
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+    }
+    return LvXYBounds(minX, maxX, minY, maxY);
+  }
+
+  /// The index of the first point whose x is at least [value], or [length]
+  /// when there is none. Needs [sortedByX].
+  int lowerBoundX(double value) {
+    assert(sortedByX, 'lowerBoundX needs data sorted by x');
+    return _lowerBound(length, xAt, value);
   }
 
   /// Writes the points visible in [window] to [out] as screen-space (x, y)
@@ -152,7 +173,19 @@ sealed class LvXYData {
   /// When the window holds more than two points per pixel column, each column
   /// is reduced to its first, lowest, highest and last points, which keeps
   /// the line's shape exactly at that width (min-max decimation).
+  ///
+  /// Needs [sortedByX].
   int project(LvXYWindow window, Float32List out);
+
+  bool _debugCheckProject() {
+    if (!sortedByX) {
+      throw StateError(
+        'project needs data sorted by x; this data was created with '
+        'sortedByX: false.',
+      );
+    }
+    return true;
+  }
 
   bool _debugCheckSorted() {
     for (int i = 1; i < length; i++) {
@@ -171,12 +204,12 @@ sealed class LvXYData {
 /// changes to them show on the next paint.
 final class LvXYColumns extends LvXYData {
   /// Creates columns. [x] and [y] must have the same length.
-  LvXYColumns({required this.x, required this.y})
+  LvXYColumns({required this.x, required this.y, super.sortedByX})
     : assert(x.length == y.length, 'x and y must have the same length') {
-    assert(_debugCheckSorted());
+    assert(!sortedByX || _debugCheckSorted());
   }
 
-  /// The x of each point, not decreasing.
+  /// The x of each point.
   final Float64List x;
 
   /// The y of each point.
@@ -193,6 +226,7 @@ final class LvXYColumns extends LvXYData {
 
   @override
   int project(LvXYWindow window, Float32List out) {
+    assert(_debugCheckProject());
     final Float64List xs = x;
     final Float64List ys = y;
     final _Projection p = _Projection(window);
@@ -222,11 +256,11 @@ final class LvXYColumns extends LvXYData {
 /// nor its items are copied.
 final class LvXYMapped<T> extends LvXYData {
   /// Creates mapped data over [data].
-  LvXYMapped(this.data, {required this.x, required this.y}) {
-    assert(_debugCheckSorted());
+  LvXYMapped(this.data, {required this.x, required this.y, super.sortedByX}) {
+    assert(!sortedByX || _debugCheckSorted());
   }
 
-  /// The app's items, in order of x.
+  /// The app's items.
   final List<T> data;
 
   /// Reads an item's x.
@@ -246,6 +280,7 @@ final class LvXYMapped<T> extends LvXYData {
 
   @override
   int project(LvXYWindow window, Float32List out) {
+    assert(_debugCheckProject());
     final List<T> items = data;
     final _Projection p = _Projection(window);
     int i0 = _lowerBound(length, (int i) => x(items[i]), window.xStart);
@@ -277,10 +312,14 @@ final class LvXYMapped<T> extends LvXYData {
 /// such as a computed function or a paged store.
 final class LvXYIndexed extends LvXYData {
   /// Creates indexed data with [length] points.
-  LvXYIndexed({required int length, required this.x, required this.y})
-    : assert(length >= 0, 'length must not be negative'),
-      _length = length {
-    assert(_debugCheckSorted());
+  LvXYIndexed({
+    required int length,
+    required this.x,
+    required this.y,
+    super.sortedByX,
+  }) : assert(length >= 0, 'length must not be negative'),
+       _length = length {
+    assert(!sortedByX || _debugCheckSorted());
   }
 
   final int _length;
@@ -302,6 +341,7 @@ final class LvXYIndexed extends LvXYData {
 
   @override
   int project(LvXYWindow window, Float32List out) {
+    assert(_debugCheckProject());
     final _Projection p = _Projection(window);
     int i0 = _lowerBound(length, x, window.xStart);
     if (i0 > 0) i0--;
