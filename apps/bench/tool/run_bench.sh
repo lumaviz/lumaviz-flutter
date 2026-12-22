@@ -12,7 +12,7 @@ set -eu
 
 device=${1:?"usage: tool/run_bench.sh <device-id> [label] [candidates]"}
 label=${2:-$device}
-candidates=${3:-"columns mapped naive fl_chart"}
+candidates=${3:-"lumaviz columns mapped naive fl_chart"}
 
 cd "$(dirname "$0")/.."
 mkdir -p results

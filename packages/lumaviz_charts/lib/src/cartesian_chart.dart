@@ -1,0 +1,125 @@
+import 'package:flutter/widgets.dart';
+import 'package:lumaviz_core/lumaviz_core.dart';
+
+import 'axis.dart';
+import 'render_cartesian_chart.dart';
+import 'series.dart';
+
+/// A chart with an x-axis and a y-axis, drawing one or more series.
+///
+/// ```dart
+/// LvCartesianChart(
+///   semanticLabel: 'Daily revenue, January',
+///   series: <LvCartesianSeries>[
+///     LvLineSeries(
+///       name: 'Revenue',
+///       data: LvXYMapped<Sale>(sales, x: (Sale s) => s.day, y: (Sale s) => s.total),
+///     ),
+///   ],
+/// )
+/// ```
+///
+/// The chart fills its constraints. Along an unbounded axis (such as height
+/// in a scrolling column) it takes [RenderLvCartesianChart.defaultSize], so
+/// give it a height with a `SizedBox` or `AspectRatio` there.
+///
+/// Colours, line width and label style come from the nearest [LvTheme].
+class LvCartesianChart extends StatelessWidget {
+  /// Creates a cartesian chart.
+  const LvCartesianChart({
+    super.key,
+    required this.series,
+    this.xAxis = const LvNumericAxis(),
+    this.yAxis = const LvNumericAxis(),
+    this.semanticLabel,
+  });
+
+  /// The series, in paint order: later series draw on top.
+  final List<LvCartesianSeries> series;
+
+  /// The horizontal axis.
+  final LvNumericAxis xAxis;
+
+  /// The vertical axis.
+  final LvNumericAxis yAxis;
+
+  /// What a screen reader announces for the chart. When null, it announces
+  /// the kind of chart and the series names.
+  final String? semanticLabel;
+
+  /// The default [semanticLabel], such as "Line chart: Revenue, Costs".
+  String describe() {
+    final List<String> names = <String>[
+      for (final LvCartesianSeries s in series)
+        if (s.name != null) s.name!,
+    ];
+    final String kind = series.length == 1
+        ? 'Line chart'
+        : 'Line chart, '
+              '${series.length} series';
+    return names.isEmpty ? kind : '$kind: ${names.join(', ')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      container: true,
+      image: true,
+      label: semanticLabel ?? describe(),
+      child: RepaintBoundary(
+        child: _CartesianChartRenderer(
+          series: series,
+          xAxis: xAxis,
+          yAxis: yAxis,
+          theme: LvTheme.of(context).chart,
+          textScaler:
+              MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling,
+          textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
+        ),
+      ),
+    );
+  }
+}
+
+class _CartesianChartRenderer extends LeafRenderObjectWidget {
+  const _CartesianChartRenderer({
+    required this.series,
+    required this.xAxis,
+    required this.yAxis,
+    required this.theme,
+    required this.textScaler,
+    required this.textDirection,
+  });
+
+  final List<LvCartesianSeries> series;
+  final LvNumericAxis xAxis;
+  final LvNumericAxis yAxis;
+  final LvChartThemeData theme;
+  final TextScaler textScaler;
+  final TextDirection textDirection;
+
+  @override
+  RenderLvCartesianChart createRenderObject(BuildContext context) =>
+      RenderLvCartesianChart(
+        series: series,
+        xAxis: xAxis,
+        yAxis: yAxis,
+        theme: theme,
+        textScaler: textScaler,
+        textDirection: textDirection,
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    RenderLvCartesianChart renderObject,
+  ) {
+    renderObject
+      ..series = series
+      ..xAxis = xAxis
+      ..yAxis = yAxis
+      ..theme = theme
+      ..textScaler = textScaler
+      ..textDirection = textDirection;
+  }
+}

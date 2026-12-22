@@ -1,3 +1,5 @@
 ## 0.1.0-dev.1
 
-- Package scaffold; no public API yet.
+- `LvCartesianChart`: a chart with numeric x and y axes, tick labels and grid lines, drawn by one render object. It follows `LvTheme` and the platform text size, and describes itself to screen readers.
+- `LvLineSeries`, reading its points in place through `lumaviz_core`'s `LvXYData`, min-max decimated per pixel column.
+- `LvNumericAxis`: fits the data with round ticks, or a fixed range; label formatter and visibility options.

@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 const List<String> _candidates = <String>[
+  'lumaviz',
   'columns',
   'mapped',
   'naive',
