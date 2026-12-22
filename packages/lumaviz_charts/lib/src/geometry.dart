@@ -140,20 +140,49 @@ final class ScatterProjector {
 
     final double left = window.left - margin;
     final double top = window.top - margin;
+    final Uint8List seen = _seen;
+    final Float32List out = _out;
+    final double xStart = window.xStart;
+    final double yEnd = window.yEnd;
     int w = 0;
-    for (int i = i0; i < i1; i++) {
-      final double x = data.xAt(i);
-      if (!(x >= x0 && x <= x1)) continue; // also skips NaN
-      final double y = data.yAt(i);
-      if (!(y >= y0 && y <= y1)) continue;
-      final double px = (x - window.xStart) * sx + margin;
-      final double py = (window.yEnd - y) * sy + margin;
-      final int cell =
-          py.floor().clamp(0, rows - 1) * cols + px.floor().clamp(0, cols - 1);
-      if (_seen[cell] != 0) continue;
-      _seen[cell] = 1;
-      _out[w++] = left + px;
-      _out[w++] = top + py;
+    // The loop is written out twice, with no closure in it: typed columns are
+    // read directly, so it runs at the same speed whatever else the app calls
+    // xAt on.
+    if (data case LvXYColumns(
+      x: final Float64List xs,
+      y: final Float64List ys,
+    )) {
+      for (int i = i0; i < i1; i++) {
+        final double x = xs[i];
+        if (!(x >= x0 && x <= x1)) continue; // also skips NaN
+        final double y = ys[i];
+        if (!(y >= y0 && y <= y1)) continue;
+        final double px = (x - xStart) * sx + margin;
+        final double py = (yEnd - y) * sy + margin;
+        final int cell =
+            py.floor().clamp(0, rows - 1) * cols +
+            px.floor().clamp(0, cols - 1);
+        if (seen[cell] != 0) continue;
+        seen[cell] = 1;
+        out[w++] = left + px;
+        out[w++] = top + py;
+      }
+    } else {
+      for (int i = i0; i < i1; i++) {
+        final double x = data.xAt(i);
+        if (!(x >= x0 && x <= x1)) continue;
+        final double y = data.yAt(i);
+        if (!(y >= y0 && y <= y1)) continue;
+        final double px = (x - xStart) * sx + margin;
+        final double py = (yEnd - y) * sy + margin;
+        final int cell =
+            py.floor().clamp(0, rows - 1) * cols +
+            px.floor().clamp(0, cols - 1);
+        if (seen[cell] != 0) continue;
+        seen[cell] = 1;
+        out[w++] = left + px;
+        out[w++] = top + py;
+      }
     }
     return Float32List.sublistView(_out, 0, w);
   }

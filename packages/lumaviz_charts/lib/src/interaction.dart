@@ -1,4 +1,7 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+
+import 'series.dart';
 
 /// Which axes a gesture acts on.
 enum LvAxes {
@@ -131,4 +134,193 @@ final class LvPanBehavior {
 
   @override
   int get hashCode => axes.hashCode;
+}
+
+/// Builds the box a trackball or tooltip shows for [hit].
+typedef LvTooltipBuilder = Widget Function(
+  BuildContext context,
+  LvChartHit hit,
+);
+
+/// Shows the values of every series at one x: a vertical line through the
+/// nearest point, a marker on each series, and a box listing their values.
+///
+/// It follows the mouse while it hovers over the plot. On a touch screen, a
+/// long press shows it and moving the finger moves it; lifting the finger
+/// hides it. A trackball takes the hover from an [LvTooltipBehavior] on the
+/// same chart; taps still show the tooltip.
+@immutable
+final class LvTrackballBehavior {
+  /// Creates a trackball behaviour.
+  const LvTrackballBehavior({
+    this.builder,
+    this.showLine = true,
+    this.showMarkers = true,
+  });
+
+  /// Builds the box, or null for the default: the x value, then a row per
+  /// series with its colour, name and value.
+  final LvTooltipBuilder? builder;
+
+  /// Whether to draw the vertical line.
+  final bool showLine;
+
+  /// Whether to mark each series' point.
+  final bool showMarkers;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LvTrackballBehavior &&
+      other.builder == builder &&
+      other.showLine == showLine &&
+      other.showMarkers == showMarkers;
+
+  @override
+  int get hashCode => Object.hash(builder, showLine, showMarkers);
+}
+
+/// Shows the value of the data point nearest the pointer, in a box above it.
+///
+/// It follows the mouse while it hovers over the plot, and on a touch
+/// screen a tap shows it. A tap away from any point, or anywhere outside
+/// the chart, hides it. A shown tooltip stays on its point while the chart
+/// zooms and pans.
+@immutable
+final class LvTooltipBehavior {
+  /// Creates a tooltip behaviour.
+  const LvTooltipBehavior({this.builder, this.hitRadius = 24})
+    : assert(hitRadius >= 0, 'hitRadius must not be negative');
+
+  /// Builds the box, or null for the default: the x value, then the series'
+  /// colour, name and value.
+  final LvTooltipBuilder? builder;
+
+  /// How far from a point, in logical pixels, the pointer may be and still
+  /// show it. A bar counts from its edges.
+  final double hitRadius;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LvTooltipBehavior &&
+      other.builder == builder &&
+      other.hitRadius == hitRadius;
+
+  @override
+  int get hashCode => Object.hash(builder, hitRadius);
+}
+
+/// What a trackball or tooltip shows: one point per series for a trackball,
+/// one point for a tooltip.
+@immutable
+final class LvChartHit {
+  /// Creates a hit.
+  const LvChartHit({
+    required this.points,
+    required this.xText,
+    required this.anchor,
+    required this.plotRect,
+    this.lineX,
+  });
+
+  /// The points shown, in series order.
+  final List<LvHitPoint> points;
+
+  /// The x value of the nearest point, formatted for its axis.
+  final String xText;
+
+  /// Where the box points at, in the chart's local coordinates: the point
+  /// for a tooltip, and the pointer's height on the line for a trackball.
+  final Offset anchor;
+
+  /// The plot area, in the chart's local coordinates.
+  final Rect plotRect;
+
+  /// The x position of a trackball's line, or null for a tooltip.
+  final double? lineX;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LvChartHit &&
+      listEquals(other.points, points) &&
+      other.xText == xText &&
+      other.anchor == anchor &&
+      other.plotRect == plotRect &&
+      other.lineX == lineX;
+
+  @override
+  int get hashCode =>
+      Object.hash(Object.hashAll(points), xText, anchor, plotRect, lineX);
+}
+
+/// One series' point in an [LvChartHit].
+@immutable
+final class LvHitPoint {
+  /// Creates a hit point.
+  const LvHitPoint({
+    required this.seriesIndex,
+    required this.series,
+    required this.index,
+    required this.x,
+    required this.y,
+    required this.xText,
+    required this.yText,
+    required this.position,
+    required this.color,
+  });
+
+  /// The series' position in the chart's list.
+  final int seriesIndex;
+
+  /// The series.
+  final LvCartesianSeries series;
+
+  /// The point's index in the series' data.
+  final int index;
+
+  /// The point's x value.
+  final double x;
+
+  /// The point's y value.
+  final double y;
+
+  /// [x], formatted for its axis.
+  final String xText;
+
+  /// [y], formatted for its axis.
+  final String yText;
+
+  /// Where the point is drawn, in the chart's local coordinates.
+  final Offset position;
+
+  /// The series' colour.
+  final Color color;
+
+  /// The series' name, or "Series n" (counting from 1) when it has none.
+  String get label => series.name ?? 'Series ${seriesIndex + 1}';
+
+  @override
+  bool operator ==(Object other) =>
+      other is LvHitPoint &&
+      other.seriesIndex == seriesIndex &&
+      other.series == series &&
+      other.index == index &&
+      other.x == x &&
+      other.y == y &&
+      other.xText == xText &&
+      other.yText == yText &&
+      other.position == position &&
+      other.color == color;
+
+  @override
+  int get hashCode => Object.hash(
+    seriesIndex,
+    series,
+    index,
+    x,
+    y,
+    xText,
+    yText,
+    position,
+    color,
+  );
 }

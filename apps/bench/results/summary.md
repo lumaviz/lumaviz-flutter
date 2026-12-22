@@ -126,3 +126,18 @@ The same chart with one series of each type over the 1M bench points (`mac-1m-se
 
 - **The controller costs nothing extra.** Both paths re-lay out the same render object; the controller only skips the widget rebuild.
 - **First paint** is about 2 ms higher because the x-axis follows the data, so the first layout reads every point once for the axis's full range, which zooming out returns to. Later frames reuse those bounds.
+
+## Trackball and tooltip (Dec 23, 2026)
+
+A new `hover` scenario sends one mouse hover event per frame through `GestureBinding`, sweeping across the middle of the window, so each frame includes hit testing, the lookup, and the layer above the chart (`mac-1m-hover-*`). `lumaviz_zoom` now has a trackball over its 1M sorted points, and `lumaviz_scatter` a tooltip over its 1M unsorted points. `lumaviz` has neither, as a baseline.
+
+| p95, ms | lumaviz (none) | lumaviz\_zoom (trackball) | lumaviz\_scatter (tooltip) |
+| --- | --- | --- | --- |
+| hover, UI / raster | 0.4 / 1.9 | 1.3 / 1.6 | 3.1 / 0.9 |
+| pan | 2.4 | 2.4 | 4.2 |
+| zoom | 3.5 | 3.2 | 4.8 |
+| full\_redraw | 4.8 | 4.9 | 5.9 |
+
+- **The series is not repainted on hover.** The trackball's raster time matches the baseline's; its UI cost is the binary search in each series, plus rebuilding the box.
+- **Unsorted data is scanned** on every move, about 3 ms at 1M points. Sorted data reads only the points near the pointer.
+- **Code elsewhere in the app changed the scatter loop's speed.** With a tooltip anywhere in the program, the AOT compiler built the scatter projector's per-point `xAt` and `yAt` calls less tightly: full redraw went from 5.3 to 6.3 ms, even for a chart without a tooltip (checked by moving the tooltip to another candidate). The projector and the tooltip's scan now read `LvXYColumns`' typed lists directly, bringing full redraw back to 5.9 ms. A first attempt that put the loop body in a closure boxed its counter and took full redraw to 10.7 ms; the loops are written out instead.

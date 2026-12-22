@@ -16,6 +16,13 @@ final class LvChartThemeData {
     this.labelStyle = const TextStyle(fontSize: 11, color: Color(0xFF4B5563)),
     this.lineWidth = 2,
     this.labelGap = 6,
+    this.tooltipColor = const Color(0xF2111827),
+    this.tooltipTextStyle = const TextStyle(
+      fontSize: 12,
+      height: 1.4,
+      color: Color(0xFFF9FAFB),
+    ),
+    this.trackballLineColor = const Color(0x994B5563),
   });
 
   /// The Okabe–Ito colour-blind-safe palette without its yellow, which is too
@@ -48,6 +55,15 @@ final class LvChartThemeData {
   /// The space between a tick label and its axis.
   final double labelGap;
 
+  /// The background of tooltips and the trackball's box.
+  final Color tooltipColor;
+
+  /// The style of text in tooltips and the trackball's box.
+  final TextStyle tooltipTextStyle;
+
+  /// The colour of the trackball's vertical line.
+  final Color trackballLineColor;
+
   /// The colour of series [index], repeating the palette.
   Color seriesColor(int index) => palette[index % palette.length];
 
@@ -59,6 +75,9 @@ final class LvChartThemeData {
     TextStyle? labelStyle,
     double? lineWidth,
     double? labelGap,
+    Color? tooltipColor,
+    TextStyle? tooltipTextStyle,
+    Color? trackballLineColor,
   }) => LvChartThemeData(
     palette: palette ?? this.palette,
     axisLineColor: axisLineColor ?? this.axisLineColor,
@@ -66,6 +85,9 @@ final class LvChartThemeData {
     labelStyle: labelStyle ?? this.labelStyle,
     lineWidth: lineWidth ?? this.lineWidth,
     labelGap: labelGap ?? this.labelGap,
+    tooltipColor: tooltipColor ?? this.tooltipColor,
+    tooltipTextStyle: tooltipTextStyle ?? this.tooltipTextStyle,
+    trackballLineColor: trackballLineColor ?? this.trackballLineColor,
   );
 
   /// Interpolates between [a] and [b], for animated theme changes.
@@ -88,6 +110,17 @@ final class LvChartThemeData {
       labelStyle: TextStyle.lerp(a.labelStyle, b.labelStyle, t)!,
       lineWidth: lerpDouble(a.lineWidth, b.lineWidth, t)!,
       labelGap: lerpDouble(a.labelGap, b.labelGap, t)!,
+      tooltipColor: Color.lerp(a.tooltipColor, b.tooltipColor, t)!,
+      tooltipTextStyle: TextStyle.lerp(
+        a.tooltipTextStyle,
+        b.tooltipTextStyle,
+        t,
+      )!,
+      trackballLineColor: Color.lerp(
+        a.trackballLineColor,
+        b.trackballLineColor,
+        t,
+      )!,
     );
   }
 
@@ -99,7 +132,10 @@ final class LvChartThemeData {
       other.gridLineColor == gridLineColor &&
       other.labelStyle == labelStyle &&
       other.lineWidth == lineWidth &&
-      other.labelGap == labelGap;
+      other.labelGap == labelGap &&
+      other.tooltipColor == tooltipColor &&
+      other.tooltipTextStyle == tooltipTextStyle &&
+      other.trackballLineColor == trackballLineColor;
 
   @override
   int get hashCode => Object.hash(
@@ -109,6 +145,9 @@ final class LvChartThemeData {
     labelStyle,
     lineWidth,
     labelGap,
+    tooltipColor,
+    tooltipTextStyle,
+    trackballLineColor,
   );
 }
 

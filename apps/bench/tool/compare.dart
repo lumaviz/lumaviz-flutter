@@ -64,7 +64,7 @@ void main(List<String> args) {
 
   print('Frame time p95, ms (the larger of UI and raster thread):\n');
   print('| Scenario | $header |\n| --- | $rule |');
-  for (final String s in <String>['pan', 'zoom', 'full_redraw']) {
+  for (final String s in <String>['pan', 'zoom', 'full_redraw', 'hover']) {
     final String cells = names
         .map((String c) {
           final Map<String, dynamic>? r = runs[c]![s];
@@ -83,7 +83,7 @@ void main(List<String> args) {
 
   print('\nUI thread / raster thread p95, ms:\n');
   print('| Scenario | $header |\n| --- | $rule |');
-  for (final String s in <String>['pan', 'zoom', 'full_redraw']) {
+  for (final String s in <String>['pan', 'zoom', 'full_redraw', 'hover']) {
     final String cells = names
         .map(
           (String c) =>

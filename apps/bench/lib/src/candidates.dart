@@ -23,11 +23,13 @@ enum Candidate {
   ),
   lumavizScatter(
     'lumaviz_scatter',
-    'lumaviz_charts LvScatterSeries, data marked unsorted (full scan)',
+    'lumaviz_charts LvScatterSeries, data marked unsorted (full scan), '
+        'with a tooltip',
   ),
   lumavizZoom(
     'lumaviz_zoom',
-    'lumaviz_charts LvLineSeries moved by an LvChartController, no rebuilds',
+    'lumaviz_charts LvLineSeries moved by an LvChartController, no rebuilds, '
+        'with a trackball',
   ),
   naive('naive', 'Naive CustomPainter (one Path through every point)'),
   flChart('fl_chart', 'fl_chart 1.3.2 LineChart'),
@@ -101,6 +103,9 @@ Widget buildChart(
     Candidate.lumavizScatter => ValueListenableBuilder<XRange>(
       valueListenable: range,
       builder: (BuildContext context, XRange r, Widget? _) => LvCartesianChart(
+        tooltipBehavior: candidate == Candidate.lumavizScatter
+            ? const LvTooltipBehavior()
+            : null,
         xAxis: candidate == Candidate.lumavizTime
             ? LvDateTimeAxis(
                 min: DateTime.fromMillisecondsSinceEpoch(r.start.round()),
@@ -229,6 +234,7 @@ class _ControllerChartState extends State<ControllerChart> {
       controller: _controller,
       zoomBehavior: const LvZoomBehavior(),
       panBehavior: const LvPanBehavior(),
+      trackballBehavior: const LvTrackballBehavior(),
       yAxis: LvNumericAxis(min: s.minY, max: s.maxY),
       series: <LvCartesianSeries>[
         LvLineSeries(data: widget.data.xy!, color: kLineColor, width: 1),

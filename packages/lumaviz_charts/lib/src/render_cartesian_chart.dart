@@ -2,15 +2,23 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show PointMode;
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show ValueNotifier, listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
+import 'package:flutter/services.dart'
+    show
+        MouseCursor,
+        MouseTrackerAnnotation,
+        PointerEnterEventListener,
+        PointerExitEventListener;
 import 'package:lumaviz_core/lumaviz_core.dart';
 
 import 'axis.dart';
 import 'axis_layout.dart';
 import 'geometry.dart';
 import 'interaction.dart';
+import 'lookup.dart';
 import 'series.dart';
 
 /// Lays out and paints an [LvCartesianChart]: axes, tick labels, grid lines
@@ -22,8 +30,11 @@ import 'series.dart';
 ///
 /// The visible ranges come from a [LvChartController]. With a zoom or pan
 /// behaviour, this handles the gestures itself and writes the new ranges
-/// back to the controller.
-class RenderLvCartesianChart extends RenderBox {
+/// back to the controller. With a trackball or tooltip, it finds the points
+/// under the pointer and writes them to [hit], for a layer above to draw:
+/// moving the pointer never repaints the series.
+class RenderLvCartesianChart extends RenderBox
+    implements MouseTrackerAnnotation {
   /// Creates the render object.
   RenderLvCartesianChart({
     required this._series,
@@ -37,6 +48,9 @@ class RenderLvCartesianChart extends RenderBox {
     this._panBehavior,
     this._semanticLabel = '',
     this._gestureSettings,
+    this._trackballBehavior,
+    this._tooltipBehavior,
+    this._hit,
   }) {
     _updateRecognizers();
   }
@@ -150,6 +164,38 @@ class RenderLvCartesianChart extends RenderBox {
     _gestureSettings = value;
     _drag?.gestureSettings = value;
     _scale?.gestureSettings = value;
+    _tap?.gestureSettings = value;
+    _longPress?.gestureSettings = value;
+  }
+
+  /// How a trackball shows, or null for none.
+  LvTrackballBehavior? get trackballBehavior => _trackballBehavior;
+  LvTrackballBehavior? _trackballBehavior;
+  set trackballBehavior(LvTrackballBehavior? value) {
+    if (value == _trackballBehavior) return;
+    _trackballBehavior = value;
+    _updateRecognizers();
+    _scheduleHitRefresh();
+  }
+
+  /// How a tooltip shows, or null for none.
+  LvTooltipBehavior? get tooltipBehavior => _tooltipBehavior;
+  LvTooltipBehavior? _tooltipBehavior;
+  set tooltipBehavior(LvTooltipBehavior? value) {
+    if (value == _tooltipBehavior) return;
+    _tooltipBehavior = value;
+    _updateRecognizers();
+    _scheduleHitRefresh();
+  }
+
+  /// Receives what the trackball or tooltip shows, or null when neither
+  /// shows. Setting it to null from outside hides them.
+  ValueNotifier<LvChartHit?>? get hit => _hit;
+  ValueNotifier<LvChartHit?>? _hit;
+  set hit(ValueNotifier<LvChartHit?>? value) {
+    if (identical(value, _hit)) return;
+    _hit = value;
+    _scheduleHitRefresh();
   }
 
   @override
@@ -272,6 +318,7 @@ class RenderLvCartesianChart extends RenderBox {
 
     _xShown = _thin(_xLabels, horizontal: true);
     _yShown = _thin(_yLabels, horizontal: false);
+    _scheduleHitRefresh();
   }
 
   /// The span of the data along each axis, including bar and area baselines
@@ -602,11 +649,7 @@ class RenderLvCartesianChart extends RenderBox {
             canvas.drawPath(linePath(points, n), _stroke(color, lineWidth));
           }
         case LvBarSeries():
-          final double perUnit = window.width / (window.xEnd - window.xStart);
-          final double halfWidth = math.max(
-            0.5,
-            (_gapOf(data) ?? 1) * perUnit * s.widthFactor / 2,
-          );
+          final double halfWidth = _barHalfWidth(s, data);
           if (_segments.length < 4 * n) _segments = Float32List(4 * n);
           final int bars = barSegments(
             points,
@@ -644,6 +687,14 @@ class RenderLvCartesianChart extends RenderBox {
     }
   }
 
+  // Half a bar's width in pixels: [widthFactor] of the smallest gap between
+  // x values, at least half a pixel. [view] is the data as the window reads
+  // it.
+  double _barHalfWidth(LvBarSeries s, LvXYData view) {
+    final double perUnit = _plot.width / (_x.to - _x.from);
+    return math.max(0.5, (_gapOf(view) ?? 1) * perUnit * s.widthFactor / 2);
+  }
+
   // A baseline far outside the plot is drawn just past its edge: the clip
   // hides the rest, and huge coordinates stay out of the path.
   double _baseY(double baseline) =>
@@ -661,14 +712,49 @@ class RenderLvCartesianChart extends RenderBox {
   // recognizer, which pans by the movement of the fingers' focal point.
   DragGestureRecognizer? _drag;
   ScaleGestureRecognizer? _scale;
+  TapGestureRecognizer? _tap;
+  LongPressGestureRecognizer? _longPress;
   double _lastScale = 1;
   Offset _lastFocal = Offset.zero;
 
   void _updateRecognizers() {
     _drag?.dispose();
     _scale?.dispose();
+    _tap?.dispose();
+    _longPress?.dispose();
     _drag = null;
     _scale = null;
+    _tap = null;
+    _longPress = null;
+    // Touch shows tooltips with a tap and the trackball with a long press;
+    // a mouse shows them by hovering.
+    const Set<PointerDeviceKind> touch = <PointerDeviceKind>{
+      PointerDeviceKind.touch,
+      PointerDeviceKind.stylus,
+      PointerDeviceKind.invertedStylus,
+    };
+    if (_tooltipBehavior != null) {
+      _tap = TapGestureRecognizer(debugOwner: this, supportedDevices: touch)
+        ..onTapUp = (TapUpDetails d) {
+          _showTooltip(d.localPosition);
+        }
+        ..gestureSettings = _gestureSettings;
+    }
+    if (_trackballBehavior != null) {
+      _longPress =
+          LongPressGestureRecognizer(debugOwner: this, supportedDevices: touch)
+            ..onLongPressStart = (LongPressStartDetails d) {
+              _showTrackball(d.localPosition);
+            }
+            ..onLongPressMoveUpdate = (LongPressMoveUpdateDetails d) {
+              _showTrackball(d.localPosition);
+            }
+            ..onLongPressEnd = (LongPressEndDetails d) {
+              _hideTrackball();
+            }
+            ..onLongPressCancel = _hideTrackball
+            ..gestureSettings = _gestureSettings;
+    }
     final LvPanBehavior? pan = _panBehavior;
     // A drag along one axis only, so a drag along the other still reaches a
     // scrolling parent. The scale recognizer pans both axes itself.
@@ -706,13 +792,24 @@ class RenderLvCartesianChart extends RenderBox {
 
   @override
   bool hitTestSelf(Offset position) =>
-      _zoomBehavior != null || _panBehavior != null;
+      _zoomBehavior != null ||
+      _panBehavior != null ||
+      _trackballBehavior != null ||
+      _tooltipBehavior != null;
 
   @override
   void handleEvent(PointerEvent event, covariant BoxHitTestEntry entry) {
     if (event is PointerDownEvent) {
       _drag?.addPointer(event);
       _scale?.addPointer(event);
+      _tap?.addPointer(event);
+      _longPress?.addPointer(event);
+    } else if (event is PointerHoverEvent) {
+      if (_trackballBehavior != null) {
+        _showTrackball(event.localPosition);
+      } else if (_tooltipBehavior != null) {
+        _showTooltip(event.localPosition);
+      }
     } else if (event is PointerPanZoomStartEvent) {
       _scale?.addPointerPanZoom(event);
     } else if (event is PointerScrollEvent) {
@@ -818,6 +915,212 @@ class RenderLvCartesianChart extends RenderBox {
     return (full.fromAxis(from), full.fromAxis(from + span));
   }
 
+  // Trackball and tooltip. The shown hit comes from a pointer position for a
+  // trackball, and from a data point for a tooltip, so that after a layout
+  // (zoom, pan, new data) a trackball looks again under the pointer and a
+  // tooltip follows its point.
+  Offset? _trackballAt;
+  (int, int)? _tooltipOn;
+  bool _refreshScheduled = false;
+
+  @override
+  PointerEnterEventListener? get onEnter => null;
+
+  @override
+  PointerExitEventListener? get onExit => _onExit;
+
+  void _onExit(PointerExitEvent event) => _hideHit();
+
+  @override
+  MouseCursor get cursor => MouseCursor.defer;
+
+  @override
+  bool get validForMouseTracker => attached;
+
+  void _showTrackball(Offset position) {
+    final LvChartHit? hit = _trackballHit(position);
+    _tooltipOn = null;
+    _trackballAt = hit == null ? null : position;
+    _hit?.value = hit;
+  }
+
+  void _showTooltip(Offset position) {
+    final (int, int)? on = _nearestTo(position);
+    final LvChartHit? hit = on == null ? null : _tooltipHit(on);
+    _trackballAt = null;
+    _tooltipOn = hit == null ? null : on;
+    _hit?.value = hit;
+  }
+
+  void _hideTrackball() {
+    if (_trackballAt != null) _hideHit();
+  }
+
+  void _hideHit() {
+    _trackballAt = null;
+    _tooltipOn = null;
+    _hit?.value = null;
+  }
+
+  // Layout and widget updates can't notify listeners; this looks again once
+  // the frame is done.
+  void _scheduleHitRefresh() {
+    if (_refreshScheduled || (_trackballAt == null && _tooltipOn == null)) {
+      return;
+    }
+    _refreshScheduled = true;
+    SchedulerBinding.instance.addPostFrameCallback((Duration _) {
+      _refreshScheduled = false;
+      if (attached) _refreshHit();
+    });
+  }
+
+  void _refreshHit() {
+    final Offset? at = _trackballAt;
+    final (int, int)? on = _tooltipOn;
+    if (_hit?.value == null) {
+      // Hidden from outside.
+      _trackballAt = null;
+      _tooltipOn = null;
+    } else if (at != null) {
+      _trackballBehavior == null ? _hideHit() : _showTrackball(at);
+    } else if (on != null) {
+      final bool valid =
+          _tooltipBehavior != null &&
+          on.$1 < _series.length &&
+          on.$2 < _series[on.$1].data.length;
+      final LvChartHit? hit = valid ? _tooltipHit(on) : null;
+      hit == null ? _hideHit() : _hit?.value = hit;
+    }
+  }
+
+  // The data x value at pixel [px].
+  double _valueAtX(double px) => _x.fromAxis(
+    _x.from + (px - _plot.left) / _plot.width * (_x.to - _x.from),
+  );
+
+  (double, double) get _visibleX =>
+      _x.start <= _x.end ? (_x.start, _x.end) : (_x.end, _x.start);
+
+  /// Each series' point nearest [position] along x, with the line through
+  /// the nearest of them, or null when the position is outside the plot or
+  /// no point is visible.
+  LvChartHit? _trackballHit(Offset position) {
+    if (_plot.width <= 0 || _plot.height <= 0 || !_plot.contains(position)) {
+      return null;
+    }
+    final double target = _valueAtX(position.dx);
+    final (double lo, double hi) = _visibleX;
+    final List<LvHitPoint> points = <LvHitPoint>[];
+    LvHitPoint? nearest;
+    for (int i = 0; i < _series.length; i++) {
+      final int j = nearestByX(
+        _series[i].data,
+        target,
+        lo,
+        hi,
+        distance: (double x) => (mapX(x) - position.dx).abs(),
+      );
+      final LvHitPoint? point = j < 0 ? null : _point(i, j);
+      if (point == null) continue;
+      points.add(point);
+      if (nearest == null ||
+          (point.position.dx - position.dx).abs() <
+              (nearest.position.dx - position.dx).abs()) {
+        nearest = point;
+      }
+    }
+    if (nearest == null) return null;
+    return LvChartHit(
+      points: points,
+      xText: nearest.xText,
+      anchor: Offset(nearest.position.dx, position.dy),
+      plotRect: _plot,
+      lineX: nearest.position.dx,
+    );
+  }
+
+  /// The series and index of the point nearest [position] within the
+  /// tooltip's hit radius, or null. A bar counts from its edges, and of two
+  /// equally near points the one drawn on top wins.
+  (int, int)? _nearestTo(Offset position) {
+    final double radius = _tooltipBehavior!.hitRadius;
+    if (_plot.width <= 0 ||
+        _plot.height <= 0 ||
+        !_plot.inflate(radius).contains(position)) {
+      return null;
+    }
+    final (double lo, double hi) = _visibleX;
+    (int, int)? best;
+    double bestDistance = radius;
+    for (int i = 0; i < _series.length; i++) {
+      final LvCartesianSeries s = _series[i];
+      final LvXYData data = s.data;
+      final double half = s is LvBarSeries ? _barHalfWidth(s, _view(data)) : 0;
+      final double base = s is LvBarSeries ? _baseY(s.baseline) : 0;
+      final double a = _valueAtX(position.dx - radius - half);
+      final double b = _valueAtX(position.dx + radius + half);
+      final (int j, double d) = nearestPoint(
+        data,
+        math.max(lo, math.min(a, b)),
+        math.min(hi, math.max(a, b)),
+        distance: (int k) {
+          final double px = mapX(data.xAt(k));
+          final double py = mapY(data.yAt(k));
+          if (!px.isFinite || !py.isFinite) return double.infinity;
+          if (s is! LvBarSeries) {
+            return (Offset(px, py) - position).distance;
+          }
+          final double dx = math.max(0, (position.dx - px).abs() - half);
+          final double top = math.min(py, base);
+          final double bottom = math.max(py, base);
+          final double dy = position.dy < top
+              ? top - position.dy
+              : (position.dy > bottom ? position.dy - bottom : 0);
+          return Offset(dx, dy).distance;
+        },
+      );
+      if (j >= 0 && d <= bestDistance) {
+        best = (i, j);
+        bestDistance = d;
+      }
+    }
+    return best;
+  }
+
+  LvChartHit? _tooltipHit((int, int) on) {
+    final LvHitPoint? point = _point(on.$1, on.$2);
+    if (point == null || !_plot.inflate(0.5).contains(point.position)) {
+      return null;
+    }
+    return LvChartHit(
+      points: <LvHitPoint>[point],
+      xText: point.xText,
+      anchor: point.position,
+      plotRect: _plot,
+    );
+  }
+
+  /// Series [i]'s point [j], or null when it has no place on the plot.
+  LvHitPoint? _point(int i, int j) {
+    final LvCartesianSeries s = _series[i];
+    final double x = s.data.xAt(j);
+    final double y = s.data.yAt(j);
+    final Offset position = Offset(mapX(x), mapY(y));
+    if (!position.dx.isFinite || !position.dy.isFinite) return null;
+    return LvHitPoint(
+      seriesIndex: i,
+      series: s,
+      index: j,
+      x: x,
+      y: y,
+      xText: _x.describe(x),
+      yText: _y.describe(y),
+      position: position,
+      color: s.color ?? _theme.seriesColor(i),
+    );
+  }
+
   @override
   void describeSemanticsConfiguration(SemanticsConfiguration config) {
     super.describeSemanticsConfiguration(config);
@@ -871,6 +1174,8 @@ class RenderLvCartesianChart extends RenderBox {
   void dispose() {
     _drag?.dispose();
     _scale?.dispose();
+    _tap?.dispose();
+    _longPress?.dispose();
     _disposeLabels();
     super.dispose();
   }
