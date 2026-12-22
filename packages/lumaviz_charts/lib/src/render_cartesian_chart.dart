@@ -345,7 +345,8 @@ class RenderLvCartesianChart extends RenderBox
         map.containsKey(key) ? map[key] as V : (map[key] = compute());
 
     double? minX, maxX, minY, maxY, posX, posY;
-    for (final LvCartesianSeries s in _series) {
+    for (int i = 0; i < _series.length; i++) {
+      final LvCartesianSeries s = _series[i];
       final LvXYData data = s.data;
       carry(bounds, _bounds, data);
       carry(gaps, _gaps, data);
@@ -354,7 +355,8 @@ class RenderLvCartesianChart extends RenderBox
       carry(views, _views, data);
       final _LogView? view = views[data];
       if (view != null) carry(gaps, _gaps, view.data);
-      if (!needX && !needY) continue;
+      // A hidden series keeps its caches but leaves the axes' ranges.
+      if (_controller.isSeriesHidden(i) || (!needX && !needY)) continue;
 
       final LvXYBounds? b = cached(bounds, data, data.bounds);
       if (b == null) continue;
@@ -601,6 +603,7 @@ class RenderLvCartesianChart extends RenderBox
       _scatter.add(ScatterProjector());
     }
     for (int i = 0; i < _series.length; i++) {
+      if (_controller.isSeriesHidden(i)) continue;
       final LvCartesianSeries s = _series[i];
       final LvXYData data = _view(s.data);
       final Color color = s.color ?? _theme.seriesColor(i);
@@ -988,6 +991,7 @@ class RenderLvCartesianChart extends RenderBox
       final bool valid =
           _tooltipBehavior != null &&
           on.$1 < _series.length &&
+          !_controller.isSeriesHidden(on.$1) &&
           on.$2 < _series[on.$1].data.length;
       final LvChartHit? hit = valid ? _tooltipHit(on) : null;
       hit == null ? _hideHit() : _hit?.value = hit;
@@ -1014,6 +1018,7 @@ class RenderLvCartesianChart extends RenderBox
     final List<LvHitPoint> points = <LvHitPoint>[];
     LvHitPoint? nearest;
     for (int i = 0; i < _series.length; i++) {
+      if (_controller.isSeriesHidden(i)) continue;
       final int j = nearestByX(
         _series[i].data,
         target,
@@ -1054,6 +1059,7 @@ class RenderLvCartesianChart extends RenderBox
     (int, int)? best;
     double bestDistance = radius;
     for (int i = 0; i < _series.length; i++) {
+      if (_controller.isSeriesHidden(i)) continue;
       final LvCartesianSeries s = _series[i];
       final LvXYData data = s.data;
       final double half = s is LvBarSeries ? _barHalfWidth(s, _view(data)) : 0;

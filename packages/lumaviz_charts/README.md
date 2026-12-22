@@ -124,6 +124,21 @@ With both, hovering shows the trackball and tapping the tooltip. Values are form
 
 The line, markers and box are drawn on a layer above the chart, so moving the pointer never repaints the series. Finding the points is a binary search on sorted data. Data marked `sortedByX: false` is scanned in full on every move: about 3 ms at 1M points on a Mac.
 
+## Legend
+
+```dart
+LvCartesianChart(
+  legend: const LvLegend(), // below the chart; top, left and right also work
+  series: series,
+)
+```
+
+The legend shows each series' name (or "Series n") beside a swatch drawn like the series: a line, a filled area, a bar or a marker. Tapping an item, or pressing Enter or Space on a focused one, hides its series and shows it again. A hidden series is not drawn, leaves the axes' ranges so they refit to the rest, and has no trackball or tooltip. Screen readers read each item as a toggle button. Turn toggling off with `toggleSeries: false`.
+
+Which series are hidden is kept in the chart's `LvChartController`, so an app can do the same: `controller.toggleSeries(1)`, `controller.setSeriesHidden(1, hidden: true)`, `controller.showAllSeries()`, or `LvChartController(hiddenSeries: [1])` to start with one hidden.
+
+`itemBuilder:` replaces each item. It gets an `LvLegendItem` (series, colour, label, whether it is hidden); the legend still adds tapping, focus and screen reader support around it, and `LvLegendTile(item: item)` is the default. The text follows `LvChartThemeData.legendTextStyle`.
+
 ## Status
 
-So far: line, step, area, bar and scatter series with numeric, log, time and category axes, zoom and pan, and the trackball and tooltip. The legend is planned for 0.1.0.
+So far: line, step, area, bar and scatter series with numeric, log, time and category axes, zoom and pan, the trackball and tooltip, and the legend. Streaming data and sparklines come next, before 0.1.0.

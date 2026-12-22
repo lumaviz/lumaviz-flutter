@@ -18,6 +18,7 @@ void main() {
       color: Color(0xFF111827),
     ),
     trackballLineColor: const Color(0x99FFFFFF),
+    legendTextStyle: const TextStyle(fontSize: 14, color: Color(0xFFE5E7EB)),
   );
 
   test('repeats the palette for many series', () {
@@ -45,6 +46,7 @@ void main() {
     expect(mid.labelGap, 7);
     expect(mid.labelStyle.fontSize, 12);
     expect(mid.tooltipTextStyle.fontSize, 13);
+    expect(mid.legendTextStyle.fontSize, 13);
     expect(
       mid.tooltipColor,
       Color.lerp(light.tooltipColor, dark.tooltipColor, 0.5),
