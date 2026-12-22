@@ -139,6 +139,36 @@ Which series are hidden is kept in the chart's `LvChartController`, so an app ca
 
 `itemBuilder:` replaces each item. It gets an `LvLegendItem` (series, colour, label, whether it is hidden); the legend still adds tapping, focus and screen reader support around it, and `LvLegendTile(item: item)` is the default. The text follows `LvChartThemeData.legendTextStyle`.
 
+## Sparklines
+
+```dart
+SizedBox(
+  width: 120,
+  height: 28,
+  child: LvSparkline.values(
+    prices, // a List<double> or Float64List; x is the index
+    markers: const LvSparklineMarkers(last: true, high: true, low: true),
+  ),
+)
+```
+
+`LvSparkline` is a small chart with no axes, labels or grid, for table cells, KPI tiles and inline text. `LvSparkline(data: ...)` takes any `LvXYData`. `LvSparkline.values(list)` takes y values and uses the index as x, and reads the list in place.
+
+| Option | Does |
+| --- | --- |
+| `kind` | `LvSparklineKind.line` (the default), `area` or `bar` |
+| `color`, `lineWidth` | Replace the theme's first palette colour and its line width |
+| `fillColor` | An area's fill; by default the colour at 25% opacity |
+| `baseline` | Where an area fills to and bars grow from: 0 by default, or null for the bottom edge |
+| `yRange` | A fixed range, so the rows of a table share one scale |
+| `markers` | Dots on the first, last, high and low points; on bars, the marked bar takes the marker's colour |
+| `referenceLine` | A horizontal line at a value, `LvSparklineReferenceLine(100)`, or at the average, `LvSparklineReferenceLine.average()` |
+| `semanticLabel` | What screen readers say. By default a summary such as "Sparkline, 30 points, low 12, high 48, last 41"; an empty string hides it |
+
+The y range fits the data, the baseline and the reference line unless `yRange` is given. A sparkline fills its constraints, and takes 100 by 24 along an unbounded axis, such as the height in a `ListView`. Inside text, give it a width with a `SizedBox`, or it takes the paragraph's.
+
+It reads every point once per data object, for the range and the markers. After that it draws like the line series: each pixel column keeps its first, lowest, highest and last points, so drawing cost follows the sparkline's width, not the point count. It makes no widget or object per point and adds no repaint boundary, so hundreds fit in a scrolling list. To show changed values, pass a new data object or list.
+
 ## Status
 
-So far: line, step, area, bar and scatter series with numeric, log, time and category axes, zoom and pan, the trackball and tooltip, and the legend. Streaming data and sparklines come next, before 0.1.0.
+So far: line, step, area, bar and scatter series with numeric, log, time and category axes, zoom and pan, the trackball and tooltip, the legend, and sparklines. Streaming data comes next, before 0.1.0.
