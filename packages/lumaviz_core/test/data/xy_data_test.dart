@@ -71,7 +71,10 @@ void main() {
         const LvXYBounds(0, 1, -1, 1).union(const LvXYBounds(-2, 0.5, 0, 3)),
         const LvXYBounds(-2, 1, -1, 3),
       );
-      expect(const LvXYBounds(0, 1, 2, 3).toString(), contains('0.0..1.0'));
+      expect(
+        const LvXYBounds(0, 1, 2, 3).toString(),
+        contains('${0.0}..${1.0}'),
+      );
       expect(
         const LvXYBounds(0, 1, 2, 3).hashCode,
         const LvXYBounds(0, 1, 2, 3).hashCode,

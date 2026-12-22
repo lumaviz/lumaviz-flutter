@@ -139,7 +139,7 @@ void main() {
     expect(scale, isNot(scale.copyWith(base: 2)));
     expect(scale.copyWith(range: (1, 2)).range, (1.0, 2.0));
     expect(scale.copyWith(domain: (2, 3)).domain, (2.0, 3.0));
-    expect(scale.toString(), contains('base: 10.0'));
+    expect(scale.toString(), contains('base: ${10.0}'));
     expect(scale.copyWith(clamp: true).toString(), contains('clamp'));
     expect(const LvLogScale().domain, (1.0, 10.0));
   });

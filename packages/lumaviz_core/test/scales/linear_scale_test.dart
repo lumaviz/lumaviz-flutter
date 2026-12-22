@@ -47,7 +47,7 @@ void main() {
     expect(scale, isNot(scale.copyWith(clamp: true)));
     expect(scale.copyWith(range: (0, 1)).range, (0.0, 1.0));
     expect(scale.copyWith(domain: (2, 3)).domain, (2.0, 3.0));
-    expect(scale.toString(), contains('(0.0, 100.0)'));
+    expect(scale.toString(), contains('${(0.0, 100.0)}'));
     expect(scale.copyWith(clamp: true).toString(), contains('clamp'));
     expect(const LvLinearScale().domain, (0.0, 1.0));
   });
