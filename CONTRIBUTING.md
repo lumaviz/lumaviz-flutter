@@ -68,6 +68,6 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) with the packag
 ## Pull requests
 
 - Keep them focused: one change per pull request.
-- CI must pass: format, analysis, the widgets-only check, tests and the sign-off check.
+- CI must pass: format, analysis, the widgets-only and public-name checks, tests and the sign-off check.
 - `CODEOWNERS` requests a review automatically.
 - Maintainers merge. Squash merging keeps your sign-off in the commit message.
