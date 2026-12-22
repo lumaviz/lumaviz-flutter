@@ -131,7 +131,7 @@ Gauges ship with Charts because they reuse the same scale and axis code in `luma
 
 **First code (weeks 3–4)**
 
-- Chart bench baseline in `apps/bench`: a 1M-point line chart against a naive `CustomPainter` and fl\_chart, with Syncfusion run privately. Record the numbers to beat.
+- Chart bench baseline in `apps/bench`: a 1M-point line chart against a naive `CustomPainter` and fl\_chart, with Syncfusion run privately. Record the numbers to beat. **Mac baseline done Dec 22** ([results](../apps/bench/results/summary.md)). The planned technique reaches about 3 ms p95 at 1M points, against 32 ms for the naive painter and 96 ms for fl\_chart. Reading a `List<T>` through mappers costs the same as typed columns. Syncfusion is not run yet; its licence must be checked first.
 - `lumaviz_core` scales: linear, datetime, log, category and "nice" tick generation, fully unit-tested. Charts and Gauges both depend on them.
 - Open 10 `good first issue` tickets.
 

@@ -144,18 +144,18 @@ What stays open: a leaf render object that keeps its boundary was not measured. 
 
 - **Retained memory becomes a gate.** At 1M rows × 20 columns, after scrolling, the Dart heap the grid keeps may be at most 40 MB over the app's own data, whatever the column count. Heap usage is read through the VM service, with process RSS reported alongside. The first spike only recorded RSS, which also counts engine and text caches. On that measure, candidate B with `Text` cells added 34 MB at the first frame with fixed rows, and 76 MB after scrolling with content-sized rows.
 - **Charts:** the memory a mapped or columns series adds must not grow with the point count. Both are measured in `apps/bench`, next to the frame-time gates in the plan.
-- **Mapper cost:** at 1M points, a wide zoom calls the mappers up to 1M times per frame. The week-3 chart bench measures this against the 8 ms budget before mapped series are final.
+- **Mapper cost:** at 1M points, a wide zoom calls the mappers up to 1M times per frame. On the Mac this cost the same as reading typed columns, about 3 ms of UI-thread time ([chart baseline](../apps/bench/results/summary.md)). Phones are still to be measured.
 
 ## Alternatives
 
 - **A row object holding cell objects, and a point object per value.** This is the common model and is easy to explain. It was rejected, because memory and GC time grow with the data, which is the problem in the motivation.
 - **Columns only.** This is the fastest and simplest internally. It was rejected as the only form, because small charts over app models would need boilerplate. It stays as the fast path.
-- **Copying mapped data into columns once.** This makes every frame fast, but doubles memory. It may come back as an opt-in (`cache: true`) if the mapper cost misses the budget.
+- **Copying mapped data into columns once.** This doubles memory, and the chart baseline shows it buys nothing on the Mac. It comes back only if phones show a real gap.
 - **No prefix, or a `Luma` prefix.** Plain names clash with Material and other packages. `Luma` is longer for no gain. The `Lv` prefix was chosen on Dec 22, 2026.
 
 ## Open questions
 
-1. **Mapped series at 1M points:** do they fit the frame budget without a cache? This is measured in week 3.
+1. **Mapped series at 1M points:** answered on the Mac. Reading a `List<T>` in place through mappers costs the same as reading typed columns: 3.0 ms against 2.9 ms of UI-thread time per frame with all 1M points visible ([chart baseline](../apps/bench/results/summary.md)). So no cached copy is needed. Still to confirm on the reference phones, where a per-pixel summary shared by both forms may be needed.
 2. **Unsorted x in mapped series:** should we detect it and fall back to a scan, or require sorted data?
 3. **Sorting string keys off the UI isolate:** sending them copies the strings. Options are to sort on the UI isolate below a size threshold, or to send precomputed collation keys.
 4. **Measured row heights:** is a `Float32List` (4 MB at 1M rows) precise enough?
