@@ -28,3 +28,21 @@ ticks.interval; // LvTimeInterval(month, 1): pick a label format from it
 ```
 
 `LvTicks` exposes the tick algorithm on its own, for example `LvTicks.niceDomain(0.13, 0.97)` gives `(0.1, 1.0)`.
+
+## X/y data
+
+Chart series read points where the app already keeps them, and nothing is copied or wrapped per point:
+
+```dart
+LvXYColumns(x: times, y: values); // two Float64Lists: fastest
+LvXYMapped<Sale>(sales, x: (Sale s) => s.day, y: (Sale s) => s.total);
+LvXYIndexed(length: 1000, x: (int i) => i.toDouble(), y: (int i) => math.sin(i / 50));
+```
+
+`project` maps the visible points onto the screen and reduces each pixel column to its first, lowest, highest and last points, so a million points cost about as much to draw as the chart is wide. x must not decrease from point to point.
+
+## Formatting and theme
+
+`LvFormatter<T>` turns values into label text. `LvNumberFormatter.forStep(0.5)` shows one decimal. Locale-aware formatting plugs in by implementing `LvFormatter` with a package such as `intl`.
+
+`LvTheme` provides `LvThemeData` to the components below it; `LvChartThemeData` holds the chart tokens (palette, axis and grid colours, label style, line width). Every theme class has `copyWith`, `lerp` and value equality.
