@@ -15,6 +15,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -131,6 +132,11 @@ Future<void> main() async {
       XRange(full.start + (i.isEven ? 0 : 0.5), full.end),
   ]);
 
+  // A mouse sweeping across the middle of the window, one hover event per
+  // frame: the trackball or tooltip's lookup, and the layer above the
+  // chart. Candidates without them only hit-test.
+  await _hover(recorder, view);
+
   _emit(<String, Object?>{
     'type': 'memory',
     'scenario': 'memory',
@@ -139,6 +145,56 @@ Future<void> main() async {
   });
   _emit(<String, Object?>{'type': 'done'});
   if (_autoExit) exit(0);
+}
+
+/// Sends a hover event per frame, moving across the window, and records the
+/// frames. The view is left at the full range.
+Future<void> _hover(FrameRecorder recorder, FlutterView view) async {
+  final Size size = view.physicalSize / view.devicePixelRatio;
+  const int device = 7;
+  GestureBinding.instance.handlePointerEvent(
+    PointerAddedEvent(
+      kind: PointerDeviceKind.mouse,
+      device: device,
+      position: Offset(size.width * 0.05, size.height / 2),
+    ),
+  );
+  int done = 0;
+  final Stopwatch wall = Stopwatch()..start();
+  final List<FrameTiming> frames = await recorder.record(() {
+    final Completer<void> finished = Completer<void>();
+    void tick(Duration _) {
+      if (done == _steps || wall.elapsed.inSeconds >= _capSeconds) {
+        finished.complete();
+        return;
+      }
+      final double t = done++ / (_steps - 1);
+      GestureBinding.instance.handlePointerEvent(
+        PointerHoverEvent(
+          kind: PointerDeviceKind.mouse,
+          device: device,
+          position: Offset(size.width * (0.05 + 0.9 * t), size.height / 2),
+        ),
+      );
+      SchedulerBinding.instance.scheduleFrameCallback(tick);
+    }
+
+    SchedulerBinding.instance
+      ..scheduleFrameCallback(tick)
+      ..scheduleFrame();
+    return finished.future;
+  });
+  wall.stop();
+  GestureBinding.instance.handlePointerEvent(
+    const PointerRemovedEvent(kind: PointerDeviceKind.mouse, device: device),
+  );
+  _emit(
+    summarize('hover', frames, <String, Object?>{
+      'steps': done,
+      'capped': done < _steps,
+      'wallMs': durationMs(wall.elapsed),
+    }),
+  );
 }
 
 /// Sets [range] to each of [steps], one per frame, and records the frames.

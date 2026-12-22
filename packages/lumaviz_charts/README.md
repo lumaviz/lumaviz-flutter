@@ -103,6 +103,27 @@ Both act on the x-axis unless given `axes: LvAxes.y` or `LvAxes.both`. Zooming s
 
 The controller holds the visible ranges, in data values (milliseconds on a time axis, indices on a category axis). Set `controller.xRange = (100, 200)` to show part of the data, `controller.reset()` to show it all, listen to it to follow the user, or give two charts the same controller to keep them in step. A chart without a controller keeps its own. Moving the view through the controller rebuilds nothing, and costs the same as a pan.
 
+## Trackball and tooltip
+
+```dart
+LvCartesianChart(
+  trackballBehavior: const LvTrackballBehavior(),
+  tooltipBehavior: const LvTooltipBehavior(),
+  series: series,
+)
+```
+
+| Behaviour | Shows | Mouse | Touch |
+| --- | --- | --- | --- |
+| `LvTrackballBehavior` | A vertical line through the nearest x, a marker on each series, and every series' value there | Hover | Long press, then move; lifting hides it |
+| `LvTooltipBehavior` | The point nearest the pointer, within `hitRadius` (24 px; bars count from their edges) | Hover | Tap; a tap away or outside the chart hides it |
+
+With both, hovering shows the trackball and tapping the tooltip. Values are formatted for their axis, more precisely than its labels: "45.7" where the labels say "40" and "50", and the full date and time on a time axis. A shown tooltip stays on its point as the chart zooms and pans, and screen readers announce it.
+
+`builder:` replaces the box. It gets an `LvChartHit` with the points (`LvHitPoint`: series, index, values, formatted text, position, colour) and where to point. Return `LvChartTooltip(hit: hit)` to reuse the default inside your own widgets. Colours and text come from `LvChartThemeData`'s `tooltipColor`, `tooltipTextStyle` and `trackballLineColor`.
+
+The line, markers and box are drawn on a layer above the chart, so moving the pointer never repaints the series. Finding the points is a binary search on sorted data. Data marked `sortedByX: false` is scanned in full on every move: about 3 ms at 1M points on a Mac.
+
 ## Status
 
-So far: line, step, area, bar and scatter series with numeric, log, time and category axes, and zoom and pan. Trackball, tooltip and legend are planned for 0.1.0.
+So far: line, step, area, bar and scatter series with numeric, log, time and category axes, zoom and pan, and the trackball and tooltip. The legend is planned for 0.1.0.

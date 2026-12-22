@@ -2,10 +2,11 @@
 ///
 /// So far: [LvCartesianChart] with line, step, area, bar and scatter series
 /// such as [LvLineSeries], numeric, log, time and category axes such as
-/// [LvNumericAxis], and zooming and panning with [LvZoomBehavior],
-/// [LvPanBehavior] and [LvChartController]. Series read their points in
-/// place through `lumaviz_core`'s x/y data, and draw a million points about
-/// as fast as a thousand.
+/// [LvNumericAxis], zooming and panning with [LvZoomBehavior],
+/// [LvPanBehavior] and [LvChartController], and reading values with
+/// [LvTrackballBehavior] and [LvTooltipBehavior]. Series read their points
+/// in place through `lumaviz_core`'s x/y data, and draw a million points
+/// about as fast as a thousand.
 library;
 
 import 'src/axis.dart';

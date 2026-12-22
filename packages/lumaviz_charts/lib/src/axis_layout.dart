@@ -37,7 +37,9 @@ final class AxisLayout {
     required this.ticks,
     required this.labels,
     this.format = _plain,
+    String Function(double value)? describe,
   }) : assert(labels.length == ticks.length, 'one label slot per tick'),
+       describe = describe ?? format,
        from = log ? log10(start) : start,
        to = log ? log10(end) : end;
 
@@ -67,6 +69,10 @@ final class AxisLayout {
 
   /// Formats any value along the axis as its labels do.
   final String Function(double value) format;
+
+  /// Formats one value precisely enough to tell it from its neighbours,
+  /// for tooltips: finer than [format] unless the axis has a formatter.
+  final String Function(double value) describe;
 
   static String _plain(double value) => '$value';
 
@@ -146,6 +152,13 @@ AxisLayout _numeric(
     ticks: ticks,
     labels: _labelsFor(axis, ticks, formatter.format),
     format: formatter.format,
+    describe:
+        axis.formatter?.format ??
+        _trimmed(
+          LvNumberFormatter.forStep(
+            LvTicks.step(start, end, count: math.max(1, axis.tickCount)) / 100,
+          ),
+        ),
   );
 }
 
@@ -200,6 +213,44 @@ String _logLabel(double value) {
   return value.toStringAsExponential(1);
 }
 
+/// [formatter] without trailing zeros after the decimal point: two decimals
+/// finer than the ticks shows 45.7 as "45.7" and 20 as "20".
+String Function(double value) _trimmed(LvNumberFormatter formatter) =>
+    (double value) {
+      final String text = formatter.format(value);
+      if (!text.contains('.')) return text;
+      return text.replaceFirst(RegExp(r'\.?0+$'), '');
+    };
+
+/// A time with its date, to the precision it carries, for tooltips.
+const LvFormatter<DateTime> _fullTime = _FullTimeFormatter();
+
+final class _FullTimeFormatter implements LvFormatter<DateTime> {
+  const _FullTimeFormatter();
+
+  static const LvDateTimeFormatter _millis = LvDateTimeFormatter(
+    'MMM d, yyyy HH:mm:ss.SSS',
+  );
+  static const LvDateTimeFormatter _seconds = LvDateTimeFormatter(
+    'MMM d, yyyy HH:mm:ss',
+  );
+  static const LvDateTimeFormatter _minutes = LvDateTimeFormatter(
+    'MMM d, yyyy HH:mm',
+  );
+  static const LvDateTimeFormatter _days = LvDateTimeFormatter('MMM d, yyyy');
+
+  @override
+  String format(DateTime value) =>
+      (value.millisecond != 0
+              ? _millis
+              : value.second != 0
+              ? _seconds
+              : value.minute != 0 || value.hour != 0
+              ? _minutes
+              : _days)
+          .format(value);
+}
+
 AxisLayout _dateTime(
   LvDateTimeAxis axis,
   AxisData data,
@@ -241,6 +292,7 @@ AxisLayout _dateTime(
     ticks: <double>[for (final DateTime t in times) ms(t)],
     labels: _labelsFor(axis, times, formatter.format),
     format: (double value) => formatter.format(at(value)),
+    describe: (double value) => (axis.formatter ?? _fullTime).format(at(value)),
   );
 }
 
@@ -268,6 +320,10 @@ AxisLayout _category(
     end: end,
     ticks: <double>[for (final int i in indices) i.toDouble()],
     labels: _labelsFor(axis, indices, name),
+    describe: (double value) {
+      final int i = value.round();
+      return i >= 0 && i < count ? name(i) : '$i';
+    },
     format: (double value) {
       final int i = value.round();
       return i >= 0 && i < count ? name(i) : '$i';

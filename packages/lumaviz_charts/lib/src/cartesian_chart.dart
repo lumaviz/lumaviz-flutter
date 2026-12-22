@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart' show DeviceGestureSettings;
 import 'package:flutter/widgets.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
@@ -36,6 +39,8 @@ class LvCartesianChart extends StatefulWidget {
     this.controller,
     this.zoomBehavior,
     this.panBehavior,
+    this.trackballBehavior,
+    this.tooltipBehavior,
     this.semanticLabel,
   });
 
@@ -58,6 +63,14 @@ class LvCartesianChart extends StatefulWidget {
   /// How the user can pan a zoomed chart, or null (the default) for no
   /// panning.
   final LvPanBehavior? panBehavior;
+
+  /// Shows every series' value at the pointer's x, or null (the default)
+  /// for no trackball.
+  final LvTrackballBehavior? trackballBehavior;
+
+  /// Shows the value of the point under the pointer, or null (the default)
+  /// for no tooltip.
+  final LvTooltipBehavior? tooltipBehavior;
 
   /// What a screen reader announces for the chart. When null, it announces
   /// the kind of chart and the series names.
@@ -92,6 +105,7 @@ class LvCartesianChart extends StatefulWidget {
 
 class _LvCartesianChartState extends State<LvCartesianChart> {
   LvChartController? _own;
+  final ValueNotifier<LvChartHit?> _hit = ValueNotifier<LvChartHit?>(null);
 
   LvChartController get _controller =>
       widget.controller ?? (_own ??= LvChartController());
@@ -108,11 +122,38 @@ class _LvCartesianChartState extends State<LvCartesianChart> {
   @override
   void dispose() {
     _own?.dispose();
+    _hit.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
+  Widget build(BuildContext context) {
+    final LvTrackballBehavior? trackball = widget.trackballBehavior;
+    final LvTooltipBehavior? tooltip = widget.tooltipBehavior;
+    // The same shape whatever the behaviours, so that changing them keeps
+    // the chart's render object and what it shows.
+    return TapRegion(
+      enabled: tooltip != null,
+      onTapOutside: (PointerDownEvent event) => _hit.value = null,
+      child: Stack(
+        children: <Widget>[
+          _chart(context),
+          if (trackball != null || tooltip != null)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: _HitLayer(
+                  hit: _hit,
+                  trackball: trackball,
+                  tooltip: tooltip,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chart(BuildContext context) => RepaintBoundary(
     child: _CartesianChartRenderer(
       series: widget.series,
       xAxis: widget.xAxis,
@@ -125,8 +166,208 @@ class _LvCartesianChartState extends State<LvCartesianChart> {
       panBehavior: widget.panBehavior,
       semanticLabel: widget.semanticLabel ?? widget.describe(),
       gestureSettings: MediaQuery.maybeGestureSettingsOf(context),
+      trackballBehavior: widget.trackballBehavior,
+      tooltipBehavior: widget.tooltipBehavior,
+      hit: _hit,
     ),
   );
+}
+
+/// The box a trackball or tooltip shows by default: [hit]'s x value, then a
+/// row per point with its series' colour, name and value, styled by the
+/// nearest [LvTheme].
+///
+/// A [LvTooltipBuilder] can return one, for instance inside its own
+/// decoration.
+class LvChartTooltip extends StatelessWidget {
+  /// Creates the default box for [hit].
+  const LvChartTooltip({super.key, required this.hit});
+
+  /// What to show.
+  final LvChartHit hit;
+
+  @override
+  Widget build(BuildContext context) {
+    final LvChartThemeData theme = LvTheme.of(context).chart;
+    final Widget box = DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.tooltipColor,
+        borderRadius: const BorderRadius.all(Radius.circular(4)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: DefaultTextStyle(
+          style: theme.tooltipTextStyle,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                hit.xText,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              for (final LvHitPoint p in hit.points)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: p.color,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const SizedBox.square(dimension: 8),
+                    ),
+                    const SizedBox(width: 6),
+                    Text('${p.label}: ${p.yText}'),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    // A tooltip appears once per tap or point, so screen readers announce
+    // it; a trackball changes with every pointer move, so they don't.
+    return Semantics(
+      container: true,
+      liveRegion: hit.lineX == null,
+      child: box,
+    );
+  }
+}
+
+/// Draws the shown hit above the chart: the trackball's line, a marker on
+/// each point, and the box.
+class _HitLayer extends StatelessWidget {
+  const _HitLayer({
+    required this.hit,
+    required this.trackball,
+    required this.tooltip,
+  });
+
+  final ValueListenable<LvChartHit?> hit;
+  final LvTrackballBehavior? trackball;
+  final LvTooltipBehavior? tooltip;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<LvChartHit?>(
+    valueListenable: hit,
+    builder: (BuildContext context, LvChartHit? hit, Widget? _) {
+      if (hit == null) return const SizedBox.shrink();
+      final bool isTrackball = hit.lineX != null;
+      final LvTooltipBuilder? builder = isTrackball
+          ? trackball?.builder
+          : tooltip?.builder;
+      return Directionality(
+        textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
+        child: Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _HitPainter(
+                  hit,
+                  line: isTrackball && (trackball?.showLine ?? false),
+                  markers: !isTrackball || (trackball?.showMarkers ?? false),
+                  lineColor: LvTheme.of(context).chart.trackballLineColor,
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: CustomSingleChildLayout(
+                delegate: _BoxLayout(hit.anchor, beside: isTrackball),
+                child: builder?.call(context, hit) ?? LvChartTooltip(hit: hit),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class _HitPainter extends CustomPainter {
+  _HitPainter(
+    this.hit, {
+    required this.line,
+    required this.markers,
+    required this.lineColor,
+  });
+
+  final LvChartHit hit;
+  final bool line;
+  final bool markers;
+  final Color lineColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Rect plot = hit.plotRect;
+    final double? x = hit.lineX;
+    if (line && x != null) {
+      canvas.drawLine(
+        Offset(x, plot.top),
+        Offset(x, plot.bottom),
+        Paint()
+          ..color = lineColor
+          ..strokeWidth = 1,
+      );
+    }
+    if (!markers) return;
+    final Paint ring = Paint()..color = const Color(0xFFFFFFFF);
+    for (final LvHitPoint p in hit.points) {
+      if (!plot.inflate(0.5).contains(p.position)) continue;
+      canvas
+        ..drawCircle(p.position, 5, ring)
+        ..drawCircle(p.position, 3.5, Paint()..color = p.color);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HitPainter oldDelegate) =>
+      oldDelegate.hit != hit ||
+      oldDelegate.line != line ||
+      oldDelegate.markers != markers ||
+      oldDelegate.lineColor != lineColor;
+}
+
+/// Places the box next to [anchor]: beside a trackball's line, on the right
+/// unless there is no room, or above a tooltip's point unless there is no
+/// room, always inside the chart.
+class _BoxLayout extends SingleChildLayoutDelegate {
+  _BoxLayout(this.anchor, {required this.beside});
+
+  static const double gap = 12;
+
+  final Offset anchor;
+  final bool beside;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    double x;
+    double y;
+    if (beside) {
+      x = anchor.dx + gap;
+      if (x + childSize.width > size.width) {
+        x = anchor.dx - gap - childSize.width;
+      }
+      y = anchor.dy - childSize.height / 2;
+    } else {
+      x = anchor.dx - childSize.width / 2;
+      y = anchor.dy - gap - childSize.height;
+      if (y < 0) y = anchor.dy + gap;
+    }
+    return Offset(
+      x.clamp(0, math.max(0, size.width - childSize.width)),
+      y.clamp(0, math.max(0, size.height - childSize.height)),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_BoxLayout oldDelegate) =>
+      oldDelegate.anchor != anchor || oldDelegate.beside != beside;
 }
 
 class _CartesianChartRenderer extends LeafRenderObjectWidget {
@@ -142,6 +383,9 @@ class _CartesianChartRenderer extends LeafRenderObjectWidget {
     required this.panBehavior,
     required this.semanticLabel,
     required this.gestureSettings,
+    required this.trackballBehavior,
+    required this.tooltipBehavior,
+    required this.hit,
   });
 
   final List<LvCartesianSeries> series;
@@ -155,6 +399,9 @@ class _CartesianChartRenderer extends LeafRenderObjectWidget {
   final LvPanBehavior? panBehavior;
   final String semanticLabel;
   final DeviceGestureSettings? gestureSettings;
+  final LvTrackballBehavior? trackballBehavior;
+  final LvTooltipBehavior? tooltipBehavior;
+  final ValueNotifier<LvChartHit?> hit;
 
   @override
   RenderLvCartesianChart createRenderObject(BuildContext context) =>
@@ -170,6 +417,9 @@ class _CartesianChartRenderer extends LeafRenderObjectWidget {
         panBehavior: panBehavior,
         semanticLabel: semanticLabel,
         gestureSettings: gestureSettings,
+        trackballBehavior: trackballBehavior,
+        tooltipBehavior: tooltipBehavior,
+        hit: hit,
       );
 
   @override
@@ -188,6 +438,9 @@ class _CartesianChartRenderer extends LeafRenderObjectWidget {
       ..zoomBehavior = zoomBehavior
       ..panBehavior = panBehavior
       ..semanticLabel = semanticLabel
-      ..gestureSettings = gestureSettings;
+      ..gestureSettings = gestureSettings
+      ..trackballBehavior = trackballBehavior
+      ..tooltipBehavior = tooltipBehavior
+      ..hit = hit;
   }
 }

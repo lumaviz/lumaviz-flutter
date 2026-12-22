@@ -11,6 +11,13 @@ void main() {
     labelStyle: const TextStyle(fontSize: 13, color: Color(0xFFDDDDDD)),
     lineWidth: 3,
     labelGap: 8,
+    tooltipColor: const Color(0xF2F9FAFB),
+    tooltipTextStyle: const TextStyle(
+      fontSize: 14,
+      height: 1.4,
+      color: Color(0xFF111827),
+    ),
+    trackballLineColor: const Color(0x99FFFFFF),
   );
 
   test('repeats the palette for many series', () {
@@ -25,6 +32,8 @@ void main() {
     expect(light.copyWith(), light);
     expect(light.copyWith(lineWidth: 4).lineWidth, 4);
     expect(light.copyWith(lineWidth: 4).labelGap, light.labelGap);
+    expect(light.copyWith(lineWidth: 4).tooltipColor, light.tooltipColor);
+    expect(light, isNot(dark));
   });
 
   test('lerp interpolates every token', () {
@@ -35,6 +44,15 @@ void main() {
     expect(mid.lineWidth, 2.5);
     expect(mid.labelGap, 7);
     expect(mid.labelStyle.fontSize, 12);
+    expect(mid.tooltipTextStyle.fontSize, 13);
+    expect(
+      mid.tooltipColor,
+      Color.lerp(light.tooltipColor, dark.tooltipColor, 0.5),
+    );
+    expect(
+      mid.trackballLineColor,
+      Color.lerp(light.trackballLineColor, dark.trackballLineColor, 0.5),
+    );
     expect(mid.palette, hasLength(2));
     expect(LvChartThemeData.lerp(two, dark, 0), two);
     expect(LvChartThemeData.lerp(two, dark, 1), dark);
