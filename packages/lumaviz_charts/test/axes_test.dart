@@ -201,6 +201,68 @@ void main() {
     });
   });
 
+  group('windows', () {
+    const AxisData data = AxisData(min: 0, max: 100, positiveMin: 1);
+
+    test('a numeric window is shown exactly, with ticks inside it', () {
+      final AxisLayout layout = resolveAxis(
+        const LvNumericAxis(),
+        data,
+        window: (12.5, 17.5),
+      );
+      expect((layout.start, layout.end), (12.5, 17.5));
+      expect(layout.ticks, everyElement(inInclusiveRange(12.5, 17.5)));
+      expect(layout.labels, contains('15'));
+      expect(layout.format(13.25), '13', reason: 'to the tick step');
+    });
+
+    test('a log window keeps its ends and maps back from axis space', () {
+      final AxisLayout layout = resolveAxis(
+        const LvLogAxis(),
+        data,
+        window: (2, 50),
+      );
+      expect((layout.start, layout.end), (2.0, 50.0));
+      expect(layout.fromAxis(layout.toAxis(20)), closeTo(20, 1e-9));
+      expect(layout.ticks, everyElement(inInclusiveRange(2, 50)));
+      expect(layout.format(1e7), '1e7');
+      expect(() => layout.format(0), returnsNormally);
+    });
+
+    test('a time window is not rounded outwards', () {
+      final double from = DateTime.utc(
+        2026,
+        3,
+        1,
+      ).millisecondsSinceEpoch.toDouble();
+      final double to = DateTime.utc(
+        2026,
+        3,
+        2,
+      ).millisecondsSinceEpoch.toDouble();
+      final AxisLayout layout = resolveAxis(
+        const LvDateTimeAxis(nice: true, utc: true),
+        data,
+        window: (from, to),
+      );
+      expect((layout.start, layout.end), (from, to));
+      expect(layout.format(from), 'Mar');
+      expect(layout.format(from + 9 * 3600000), '09:00');
+    });
+
+    test('a category window shows the categories it covers', () {
+      final AxisLayout layout = resolveAxis(
+        const LvCategoryAxis(labels: <String>['a', 'b', 'c', 'd']),
+        AxisData.none,
+        window: (0.6, 2.4),
+      );
+      expect(layout.ticks, <double>[1, 2]);
+      expect(layout.labels, <String>['b', 'c']);
+      expect(layout.format(2.9), 'd');
+      expect(layout.format(7), '7', reason: 'past the last category');
+    });
+  });
+
   test('hidden labels leave every tick unlabelled', () {
     final AxisLayout axis = resolveAxis(
       const LvNumericAxis(showLabels: false),

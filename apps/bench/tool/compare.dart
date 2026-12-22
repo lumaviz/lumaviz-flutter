@@ -12,6 +12,7 @@ const List<String> _candidates = <String>[
   'lumaviz_area',
   'lumaviz_time',
   'lumaviz_scatter',
+  'lumaviz_zoom',
   'columns',
   'mapped',
   'naive',
