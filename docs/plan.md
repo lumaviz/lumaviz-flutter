@@ -109,6 +109,8 @@ Gauges ship with Charts because they reuse the same scale and axis code in `luma
 
 ## Weeks 2–4 (Dec 29 – Jan 21): org, repo and architecture
 
+**Progress, Dec 22:** the org and repo setup below is done, a week early: `lumaviz/lumaviz-flutter` and `lumaviz/.github` are public, with the scaffold, CI, the `main` ruleset, private vulnerability reporting, Dependabot and secret scanning. ADR-0001 and ADR-0002 are written. Still to do in the org settings: require two-factor authentication. Next: RFC-0001 and the chart bench baseline.
+
 **Org `lumaviz` (week 2)**
 
 - Require two-factor authentication for members; base permission: read.
