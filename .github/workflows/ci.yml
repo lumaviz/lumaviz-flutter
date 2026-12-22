@@ -1,0 +1,137 @@
+name: CI
+
+# Free and fast for now (plan: "CI"): one Linux job on every pull request,
+# the full matrix on main, and a nightly run on the Flutter beta channel.
+# Revisit once outside contributions start.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    name: checks
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: dart pub get
+      - name: Format
+        run: dart format --output=none --set-exit-if-changed .
+      - name: Analyze
+        run: flutter analyze
+      - name: Widgets layer only (ADR-0001)
+        run: sh tool/check_widgets_only.sh
+      - name: Test
+        run: |
+          if ls -d packages/*/test >/dev/null 2>&1; then
+            dart run melos run test
+          else
+            echo "No package tests yet."
+          fi
+
+  dco:
+    name: dco
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Every commit is signed off (git commit -s)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          missing=0
+          for sha in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            if ! git log -1 --format=%B "$sha" | grep -q '^Signed-off-by: '; then
+              echo "::error::Commit $sha has no Signed-off-by line. Sign off with 'git commit -s' (see CONTRIBUTING.md)."
+              missing=1
+            fi
+          done
+          exit $missing
+
+  matrix:
+    name: ${{ matrix.os }} · Flutter ${{ matrix.flutter }}
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        flutter: ["3.47.x", "stable"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ matrix.flutter == 'stable' && '' || matrix.flutter }}
+          cache: true
+      - run: dart pub get
+      - run: flutter analyze
+      - name: Test
+        run: |
+          if ls -d packages/*/test >/dev/null 2>&1; then
+            dart run melos run test
+          else
+            echo "No package tests yet."
+          fi
+      - name: Test on the web (Chrome)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          if ls -d packages/*/test >/dev/null 2>&1; then
+            dart run melos run test:web
+          else
+            echo "No package tests yet."
+          fi
+
+  beta:
+    name: nightly beta
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: beta
+      - run: dart pub get
+      - run: flutter analyze
+      - name: Test
+        run: |
+          if ls -d packages/*/test >/dev/null 2>&1; then
+            dart run melos run test
+          else
+            echo "No package tests yet."
+          fi
+      - name: Open an issue when beta breaks us
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" --label ci \
+            --title "Nightly Flutter beta run failed ($(date -u +%F))" \
+            --body "The nightly run on the Flutter beta channel failed: $RUN_URL. Beta breakages reach stable about a month later."
