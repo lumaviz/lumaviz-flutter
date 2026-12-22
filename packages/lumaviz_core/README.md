@@ -3,3 +3,28 @@
 Shared engine for Lumaviz: scales, data sources, theme tokens and behaviours used by the chart, grid and gauge packages.
 
 Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter). **Not released yet**: see the [plan](https://github.com/lumaviz/lumaviz-flutter/blob/main/docs/plan.md).
+
+## Scales
+
+Scales map data onto positions (usually pixels along an axis) and back, and choose round tick values. They are pure Dart, so they work without a widget tree and in isolates.
+
+| Scale | For | Ticks |
+| --- | --- | --- |
+| `LvLinearScale` | Most value axes | 1, 2 or 5 × 10ⁿ apart, as exact decimals |
+| `LvLogScale` | Data over several orders of magnitude | Powers of the base, plus their multiples over short spans |
+| `LvTimeScale` | Dates and times | Calendar boundaries, from milliseconds to centuries, in local time or UTC |
+| `LvCategoryScale<T>` | Bars and other discrete axes | One band per category |
+
+```dart
+const LvLinearScale y = LvLinearScale(domain: (0, 120), range: (300, 0));
+y.map(60); // 150.0
+y.ticks(count: 6); // [0, 20, 40, 60, 80, 100, 120]
+
+final LvTimeTicks ticks = LvTimeScale(
+  domain: (DateTime(2026), DateTime(2027)),
+).timeTicks(count: 12);
+ticks.values; // 1 Jan 2026, 1 Feb … 1 Jan 2027, local time
+ticks.interval; // LvTimeInterval(month, 1): pick a label format from it
+```
+
+`LvTicks` exposes the tick algorithm on its own, for example `LvTicks.niceDomain(0.13, 0.97)` gives `(0.1, 1.0)`.
