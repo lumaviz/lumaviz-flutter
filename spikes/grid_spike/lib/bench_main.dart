@@ -16,6 +16,7 @@ import 'package:flutter/widgets.dart';
 
 import 'bench/timing.dart';
 import 'data.dart';
+import 'grid_config.dart';
 import 'harness.dart';
 
 const String _candidateName = String.fromEnvironment(
@@ -23,6 +24,7 @@ const String _candidateName = String.fromEnvironment(
   defaultValue: 'b',
 );
 const bool _autoExit = bool.fromEnvironment('AUTO_EXIT', defaultValue: true);
+const String _cellsName = String.fromEnvironment('CELLS', defaultValue: 'text');
 
 /// Rows the jump scenario scrolls to, in order.
 const List<int> _jumpTargets = <int>[900000, 100000, 500000, 999000, 0];
@@ -51,7 +53,12 @@ Future<void> main() async {
   final GlobalKey<GridHarnessState> key = GlobalKey<GridHarnessState>();
   runApp(
     SpikeApp(
-      child: GridHarness(key: key, candidate: candidate, data: data),
+      child: GridHarness(
+        key: key,
+        candidate: candidate,
+        data: data,
+        cellMode: CellMode.parse(_cellsName),
+      ),
     ),
   );
   await _nextFrame();
@@ -62,6 +69,7 @@ Future<void> main() async {
     'type': 'meta',
     'candidate': candidate.name,
     'label': candidate.label,
+    'cells': CellMode.parse(_cellsName).name,
     'os': Platform.operatingSystem,
     'osVersion': Platform.operatingSystemVersion,
     'cpus': Platform.numberOfProcessors,

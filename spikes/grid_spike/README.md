@@ -39,6 +39,17 @@ Use these labels for the reference devices: `mac`, `android-mid`, `android-low`,
 
 To look at both grids by hand: `flutter run --profile -d <device-id>`.
 
+## Second spike: cell modes (for RFC-0001)
+
+Candidate B can build its data cells five ways, picked with `CELLS` (`text`, the default, `textNoBoundary`, `leaf`, `leafBoundary` or `canvas`; see `CellMode` in `lib/grid_config.dart`):
+
+```sh
+CELLS=leaf tool/run_bench.sh macos mac-cells-leaf b
+dart run tool/compare_cells.dart mac-cells     # one table across the modes
+```
+
+Keep the machine idle during runs, and the window visible. A hidden window stops getting frames, and the run stalls. The results and caveats are in `results/cells-summary.md`.
+
 ## Tests
 
 ```sh

@@ -78,12 +78,16 @@ class GridHarness extends StatefulWidget {
     required this.data,
     this.showOnStart = false,
     this.contentSized = false,
+    this.cellMode = CellMode.text,
   });
 
   final Candidate candidate;
   final SpikeData data;
   final bool showOnStart;
   final bool contentSized;
+
+  /// How candidate B builds data cells.
+  final CellMode cellMode;
 
   @override
   GridHarnessState createState() => GridHarnessState();
@@ -155,6 +159,7 @@ class GridHarnessState extends State<GridHarness> {
       contentSized: _contentSized,
       vertical: vertical,
       horizontal: horizontal,
+      cellMode: widget.cellMode,
     );
     return KeyedSubtree(
       key: ValueKey<int>(_generation),
