@@ -43,7 +43,8 @@ import 'series.dart';
 /// * **+** (or **=**) zooms in and **-** zooms out, around the plot's
 ///   centre, on the axes the zoom behaviour allows.
 /// * The arrow keys pan by a tenth of the plot, on the axes the pan
-///   behaviour allows.
+///   behaviour allows. Panning back to the newest points makes a
+///   [followBehavior] follow again.
 /// * With a trackball or tooltip, **Left** and **Right** step through the
 ///   points instead, shown as a pointer over them would show them. The first
 ///   press picks the point nearest the centre in the first shown series, or
