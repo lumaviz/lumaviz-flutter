@@ -8,14 +8,17 @@ Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-
 flutter pub add lumaviz_charts lumaviz_core
 ```
 
-**[Documentation](https://lumaviz.github.io/lumaviz-flutter/charts/)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)**
+**[Documentation](https://lumaviz.github.io/lumaviz-flutter/charts/)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)** · **[Example](https://pub.dev/packages/lumaviz_charts/example)**
 
-![Zooming into a line chart of one million points](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/clips/zoom-pan.gif)
+[![Zooming into a line chart of one million points](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/clips/zoom-pan.gif)](https://lumaviz.github.io/lumaviz-flutter/charts/zoom-and-pan/)
 
-| | |
-| --- | --- |
-| ![Line, area and step series with a trackball](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/line-area-step.png) | ![Bars on a category axis with a tooltip](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/bar.png) |
-| ![20,000 scatter points in any order](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/scatter.png) | ![Sparklines in KPI rows](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/sparklines.png) |
+| [Line, area and step](https://lumaviz.github.io/lumaviz-flutter/charts/series/) | [Bar](https://lumaviz.github.io/lumaviz-flutter/charts/series/#bar) | [Scatter](https://lumaviz.github.io/lumaviz-flutter/charts/series/#scatter) |
+| :---: | :---: | :---: |
+| [![Line, area and step series with a trackball](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/line-area-step.png)](https://lumaviz.github.io/lumaviz-flutter/charts/series/) | [![Bars on a category axis with a tooltip](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/bar.png)](https://lumaviz.github.io/lumaviz-flutter/charts/series/#bar) | [![20,000 scatter points in any order](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/scatter.png)](https://lumaviz.github.io/lumaviz-flutter/charts/series/#scatter) |
+| [**Real-time**](https://lumaviz.github.io/lumaviz-flutter/charts/real-time/) | [**Sparklines**](https://lumaviz.github.io/lumaviz-flutter/charts/sparklines/) | [**Custom renderers**](https://lumaviz.github.io/lumaviz-flutter/charts/custom-renderers/) |
+| [![Three sensors streaming 1,000 points a second](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/live.png)](https://lumaviz.github.io/lumaviz-flutter/charts/real-time/) | [![Line, area and bar sparklines in KPI rows](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/sparklines.png)](https://lumaviz.github.io/lumaviz-flutter/charts/sparklines/) | [![A gradient line and lollipops drawn by custom renderers](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/custom-renderers.png)](https://lumaviz.github.io/lumaviz-flutter/charts/custom-renderers/) |
+| [**Date-time axis**](https://lumaviz.github.io/lumaviz-flutter/charts/axes/#date-time-axis) | [**Log axis**](https://lumaviz.github.io/lumaviz-flutter/charts/axes/#log-axis) | [**Dark theme**](https://lumaviz.github.io/lumaviz-flutter/theming/#dark-mode) |
+| [![A date-time axis over a year of daily readings](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/time-axis.png)](https://lumaviz.github.io/lumaviz-flutter/charts/axes/#date-time-axis) | [![A logarithmic y axis](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/log-axis.png)](https://lumaviz.github.io/lumaviz-flutter/charts/axes/#log-axis) | [![A chart in a dark theme](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/line-area-step-dark.png)](https://lumaviz.github.io/lumaviz-flutter/theming/#dark-mode) |
 
 ## Usage
 

@@ -4,7 +4,7 @@
 
 Free, fast Flutter components for large datasets: **charts, a data grid and gauges** that share one engine, build on `package:flutter/widgets.dart` alone, and are benchmarked at a million rows and points.
 
-> **Status: 0.1.0, the first release.** Charts and Gauges v1 are out, with the shared core and the Material and Cupertino adapters. The data grid comes next. On a Pixel 7 Pro, a 1M-point line chart pans and zooms in 5 to 7 ms a frame, inside the 120 Hz budget; the plan's mid-range and low-end reference phones follow. See the [plan](docs/plan.md).
+> **Status: 0.1.1, on [pub.dev](https://pub.dev/packages/lumaviz_charts).** Charts and Gauges v1 are out, with the shared core and the Material and Cupertino adapters. The data grid comes next. On a Pixel 7 Pro, a 1M-point line chart pans and zooms in 5 to 7 ms a frame, inside the 120 Hz budget; the plan's mid-range and low-end reference phones follow. See the [plan](docs/plan.md).
 
 ```sh
 flutter pub add lumaviz_charts lumaviz_core   # charts
@@ -13,12 +13,11 @@ flutter pub add lumaviz_gauges                # gauges
 
 **[Documentation](https://lumaviz.github.io/lumaviz-flutter/)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)** · [pub.dev](https://pub.dev/packages/lumaviz_charts)
 
-![Zooming into a line chart of one million points](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/clips/zoom-pan.gif)
+[![Zooming into a line chart of one million points](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/clips/zoom-pan.gif)](https://lumaviz.github.io/lumaviz-flutter/charts/zoom-and-pan/)
 
-| | |
-| --- | --- |
-| ![Line, area and step series with a trackball](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/line-area-step.png) | ![Bars on a category axis with a tooltip](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/bar.png) |
-| ![Three sensors streaming 1,000 points a second](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/live.png) | ![A speedometer, a thermostat and a progress ring](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/radial-gauges.png) |
+| [Charts](https://lumaviz.github.io/lumaviz-flutter/charts/) | [Real-time](https://lumaviz.github.io/lumaviz-flutter/charts/real-time/) | [Gauges](https://lumaviz.github.io/lumaviz-flutter/gauges/) |
+| :---: | :---: | :---: |
+| [![Line, area and step series with a trackball](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/line-area-step.png)](https://lumaviz.github.io/lumaviz-flutter/charts/series/) | [![Three sensors streaming 1,000 points a second](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/live.png)](https://lumaviz.github.io/lumaviz-flutter/charts/real-time/) | [![A speedometer, a thermostat and a progress ring](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/radial-gauges.png)](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/) |
 
 The [gallery](apps/gallery) shows every component: `cd apps/gallery && flutter run -d chrome`.
 

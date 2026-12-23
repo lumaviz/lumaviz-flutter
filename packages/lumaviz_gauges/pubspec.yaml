@@ -1,20 +1,21 @@
 name: lumaviz_gauges
-description: "Radial and linear gauges with axes, ranges, pointers and annotations, built on Flutter's widgets layer."
-version: 0.1.0
+description: "Flutter radial and linear gauges: speedometers, dials, progress rings and thermometers, with range bands, animated needles and draggable pointers."
+version: 0.1.1
 repository: https://github.com/lumaviz/lumaviz-flutter/tree/main/packages/lumaviz_gauges
 issue_tracker: https://github.com/lumaviz/lumaviz-flutter/issues
-documentation: https://lumaviz.github.io/lumaviz-flutter/
+homepage: https://lumaviz.github.io/lumaviz-flutter/
+documentation: https://lumaviz.github.io/lumaviz-flutter/gauges/
 screenshots:
   - description: "Radial gauges: a speedometer, a thermostat and a progress ring"
     path: screenshots/radial-gauges.webp
   - description: "Linear gauges: fuel, volume and a vertical thermometer"
     path: screenshots/linear-gauges.webp
 topics:
-  - gauges
   - gauge
+  - gauges
+  - speedometer
+  - progress-indicator
   - data-visualization
-  - widgets
-  - ui
 
 environment:
   sdk: ^3.13.0
@@ -25,7 +26,7 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  lumaviz_core: ^0.1.0
+  lumaviz_core: ^0.1.1
 
 dev_dependencies:
   flutter_test:

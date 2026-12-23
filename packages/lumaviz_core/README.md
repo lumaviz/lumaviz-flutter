@@ -8,6 +8,8 @@ Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-
 flutter pub add lumaviz_core
 ```
 
+**[Documentation](https://lumaviz.github.io/lumaviz-flutter/)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)** · **[Example](https://pub.dev/packages/lumaviz_core/example)**
+
 ## Scales
 
 Scales map data onto positions (usually pixels along an axis) and back, and choose round tick values. They are pure Dart, so they work without a widget tree and in isolates.

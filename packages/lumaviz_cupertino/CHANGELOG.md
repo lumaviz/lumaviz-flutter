@@ -1,6 +1,6 @@
-## Unreleased
+## 0.1.1
 
-- Docs: a link to the documentation site.
+- Links to the documentation site and its live gallery, and a description that says what the package is for.
 
 ## 0.1.0
 
