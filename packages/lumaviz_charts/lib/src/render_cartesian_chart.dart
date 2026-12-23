@@ -38,7 +38,10 @@ part 'series_renderer.dart';
 /// per series, so a series costs about as much to draw as the plot is wide.
 /// Data that reports its changes, such as an [LvSeriesController]'s, is
 /// listened to: it lays the chart out again once per frame while points
-/// arrive.
+/// arrive. For an [LvXYRingBuffer], what would read every point (the
+/// bounds, the smallest x gap that sets bar widths, the smallest positive
+/// y for a log axis) is kept up to date from the points that arrived
+/// instead.
 ///
 /// The visible ranges come from a [LvChartController]. With a zoom or pan
 /// behaviour, this handles the gestures itself and writes the new ranges
@@ -291,13 +294,23 @@ class RenderLvCartesianChart extends RenderBox
   // Facts about each series' data that read every point (bounds, smallest
   // x gap, smallest positive x and y) and the log view a log axis reads
   // through, kept while the data object and its revision stay the same.
+  // For live data, the smallest gaps and positive y are kept up to date
+  // from revision to revision instead (see RunningSmallest).
   Map<LvXYData, _Facts> _facts = Map<LvXYData, _Facts>.identity();
 
   _Facts _factsOf(LvXYData data) {
     final _Facts? facts = _facts[data];
     if (facts != null && facts.revision == data.revision) return facts;
-    return _facts[data] = _Facts(data.revision);
+    return _facts[data] = _Facts(data.revision, facts?.running ?? _Running());
   }
+
+  /// The smallest x gap of [data]: read for its revision, or for live data
+  /// kept up to date from the points that arrived.
+  static double? _gapOf(LvXYData data, _Facts facts) => (facts.gap ??= (
+    data is LvXYRingBuffer
+        ? (facts.running.gap ??= RunningSmallest(SmallestOf.xGap)).valueIn(data)
+        : smallestGap(data),
+  )).$1;
 
   // The visible axes, and the axes' own ranges that gestures keep inside.
   AxisLayout _x = AxisLayout.empty;
@@ -462,7 +475,7 @@ class RenderLvCartesianChart extends RenderBox
         if (logY) posY = math.min(posY ?? baseline, baseline);
       }
       if (s is LvBarSeries && padBars) {
-        final double gap = (facts.gap ??= (smallestGap(data),)).$1 ?? 1;
+        final double gap = _gapOf(data, facts) ?? 1;
         x0 -= gap / 2;
         x1 += gap / 2;
       }
@@ -477,9 +490,16 @@ class RenderLvCartesianChart extends RenderBox
         if (p != null) posX = math.min(posX ?? p, p);
       }
       if (logY && needY) {
-        final double? p = (facts.positiveY ??= (
-          smallestPositive(data, x: false),
-        )).$1;
+        // When every y is above zero, the smallest is the bounds' least.
+        final double? p = b.minY > 0
+            ? b.minY
+            : (facts.positiveY ??= (
+                data is LvXYRingBuffer
+                    ? (facts.running.positiveY ??= RunningSmallest(
+                        SmallestOf.positiveY,
+                      )).valueIn(data)
+                    : smallestPositive(data, x: false),
+              )).$1;
         if (p != null) posY = math.min(posY ?? p, p);
       }
     }
@@ -520,13 +540,20 @@ class RenderLvCartesianChart extends RenderBox
     LvCategoryAxis(:final List<String> labels) => labels.isEmpty,
   };
 
-  /// The smallest x gap of [data] as the window reads it (see [_view]).
+  /// The smallest x gap of [data] as the window reads it (see [_view]):
+  /// its own on a linear x-axis, and between the log10 of its x values on a
+  /// log one.
   double? _viewGap(LvXYData data) {
-    final LvXYData view = _view(data);
     final _Facts facts = _factsOf(data);
-    if (identical(view, data)) {
-      return (facts.gap ??= (smallestGap(data),)).$1;
+    if (!_x.log) return _gapOf(data, facts);
+    if (data is LvXYRingBuffer) {
+      return (facts.logGap ??= (
+        (facts.running.logGap ??= RunningSmallest(
+          SmallestOf.logXGap,
+        )).valueIn(data),
+      )).$1;
     }
+    final LvXYData view = _view(data);
     final _LogView log = facts.view!;
     return (log.gap ??= (smallestGap(view),)).$1;
   }
@@ -1644,14 +1671,27 @@ final class _Label {
 /// it. A field is null until it is first needed; the value inside may be
 /// null too.
 final class _Facts {
-  _Facts(this.revision);
+  _Facts(this.revision, this.running);
 
   final int revision;
   (LvXYBounds?,)? bounds;
   (double?,)? gap;
+  (double?,)? logGap;
   (double?,)? positiveX;
   (double?,)? positiveY;
   _LogView? view;
+
+  /// What is kept up to date for live data, carried from each revision's
+  /// facts to the next.
+  final _Running running;
+}
+
+/// The smallest values of live data, kept up to date as points arrive and
+/// leave. A field is null until first needed.
+final class _Running {
+  RunningSmallest? gap;
+  RunningSmallest? logGap;
+  RunningSmallest? positiveY;
 }
 
 /// A series' data seen through log10 on one or both axes, with its smallest

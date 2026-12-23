@@ -272,7 +272,7 @@ live.appendAll(times, values); // a batch, such as two Float64Lists
 - Once the buffer is full, each new point drops the oldest. Memory stays at 16 bytes per point of capacity, and no object is made per point.
 - x must not decrease from point to point. Debug builds check each append.
 - The chart redraws once per frame, however many points arrive in it. The controller tells its listeners at the start of the next frame, never during build or layout.
-- The axes refit to the points held. The y range is kept up to date as points arrive, without reading every point.
+- The axes refit to the points held. The y range is kept up to date as points arrive, without reading every point. So are the smallest gap between x values, which sets bar widths, and the smallest positive y, where a log y-axis starts: each frame reads only the new points, plus every point again on the rare frame when the smallest value leaves the buffer. Evenly spaced bars never need that.
 - `live.data` is an `LvXYRingBuffer`: an `LvXYData` like the others, so every series type, the trackball and the tooltip read it. A shown tooltip stays on its point until that point is dropped.
 - `live.clear()` removes every point. Dispose of the controller when done.
 
