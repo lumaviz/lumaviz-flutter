@@ -20,18 +20,44 @@ gh run rerun <run-id> --failed --repo lumaviz/lumaviz-flutter
 
 ## 3. Tag
 
+Tag the release commit twice over: one tag for the release as a whole, which the GitHub release uses, and one tag per package whose version changed, which publishes it.
+
 ```sh
-git tag -a v0.1.1 -m "Lumaviz 0.1.1" <release-commit>
-git push origin v0.1.1
+git tag -a v0.1.2 -m "Lumaviz 0.1.2" <release-commit>
+for p in lumaviz_core lumaviz_charts lumaviz_gauges lumaviz_material lumaviz_cupertino; do
+  git tag -a "$p-v0.1.2" -m "$p 0.1.2" <release-commit>
+done
+git push origin v0.1.2 lumaviz_core-v0.1.2 lumaviz_charts-v0.1.2 \
+  lumaviz_gauges-v0.1.2 lumaviz_material-v0.1.2 lumaviz_cupertino-v0.1.2
 ```
 
-One tag covers every package released from that commit.
+Leave out the tag of a package whose version didn't change. `lumaviz_grid` stays `publish_to: none`, with no tag, until its own 0.1.0.
 
 ## 4. Publish
 
-Publish from a clean checkout of the tag, `lumaviz_core` first, since the others depend on the version just released:
+Pushing a package tag runs the [Publish workflow](../.github/workflows/publish.yml), which publishes that package from the tagged commit:
+
+- It checks that the tag's version is the one in the package's `pubspec.yaml`, and stops if that version is already on pub.dev.
+- It waits, up to 20 minutes, until the Lumaviz packages it depends on are on pub.dev at the versions in that commit. Tags pushed together therefore publish `lumaviz_core` first and the others after it.
+- It runs `dart pub publish --dry-run`, then publishes. pub.dev checks the job's GitHub OIDC token, so no secret is stored anywhere.
+
+pub.dev accepts these publishes only from a tag push in `lumaviz/lumaviz-flutter`, in the `pub.dev` environment, with a tag that matches the package's pattern. Each package's Admin page on pub.dev sets this up under **Automated publishing**:
+
+| Setting | Value |
+| --- | --- |
+| Enable publishing from GitHub Actions | On |
+| Repository | `lumaviz/lumaviz-flutter` |
+| Tag pattern | `<package>-v{{version}}`, such as `lumaviz_core-v{{version}}` |
+| Require GitHub Actions environment | On, `pub.dev` |
+
+The `pub.dev` environment in the repository's settings can require a maintainer to approve each publish, and can limit deployments to tags matching `lumaviz_*-v*`.
+
+### By hand
+
+If the workflow can't run, publish from a clean checkout of the release tag, `lumaviz_core` first, since the others depend on the version just released:
 
 ```sh
+git checkout v0.1.2
 cd packages/lumaviz_core && dart pub publish
 cd ../lumaviz_charts && dart pub publish
 cd ../lumaviz_gauges && dart pub publish
@@ -39,9 +65,10 @@ cd ../lumaviz_material && dart pub publish
 cd ../lumaviz_cupertino && dart pub publish
 ```
 
-Skip a package whose version didn't change. `lumaviz_grid` stays `publish_to: none` until its own 0.1.0.
+Skip a package whose version didn't change. A first upload of a new package must be by hand: automated publishing is set up on a package that exists. pub.dev also creates at most four new packages in two minutes, and twelve a day, per account.
 
 ## 5. After
 
-- Create a GitHub release from the tag, with each package's CHANGELOG section.
+- Check that each Publish run passed, under Actions.
+- Create a GitHub release from the release tag (`v0.1.2`), with each package's CHANGELOG section.
 - Check each package's score on pub.dev once it has been analysed.
