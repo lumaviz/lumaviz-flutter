@@ -50,7 +50,18 @@ controller.addListener(() => print(controller.xRange)); // follow the user
 
 Give two charts the same controller to keep them in step. Moving the view through the controller rebuilds nothing and costs the same as a pan.
 
-The y-axis keeps its range while x zooms. To fit y to the visible points, set `controller.yRange` from your data when `xRange` changes; the clip above does that.
+By default the y-axis keeps the whole data's range while x zooms. To fit y to the points in view, give the y-axis `fitVisible: true`:
+
+```dart
+LvCartesianChart(
+  yAxis: const LvNumericAxis(fitVisible: true), // or LvLogAxis(fitVisible: true)
+  zoomBehavior: const LvZoomBehavior(),
+  panBehavior: const LvPanBehavior(),
+  series: series,
+)
+```
+
+The fit takes the shown series' points between the x-axis ends, and the point just past each end, so lines leaving the plot stay inside it; bar and area baselines count. It also fits a chart that follows live data to its newest points. A y range on the controller, from zooming or panning y, wins over it, and `min` and `max` still fix their ends. Sorted data is searched rather than read whole (large `LvXYColumns` through their block summary), so it stays cheap at a million points; data in any order (`sortedByX: false`) keeps its whole range.
 
 ## Keyboard
 

@@ -37,10 +37,25 @@ sealed class LvAxis {
 /// [LvNumericAxis] or [LvLogAxis].
 sealed class LvValueAxis extends LvAxis {
   const LvValueAxis({
+    this.fitVisible = false,
     super.showLabels,
     super.showGridLines,
     super.showAxisLine,
   });
+
+  /// Whether this axis, as a chart's y-axis, fits the points in view rather
+  /// than all of the data. Zooming or panning x, or following live data,
+  /// then rescales y to the shown series' points between the x-axis ends,
+  /// and the point just past each end, so a line leaving the plot stays
+  /// inside it. Bar and area baselines count, as they do for the whole
+  /// data. On the x-axis it does nothing.
+  ///
+  /// A y range on the chart's controller, from zooming or panning y, wins
+  /// over it, and `min` and `max` still fix their ends. Sorted data is
+  /// searched rather than read whole: large [LvXYColumns] go through a
+  /// block summary, so a million points cost about a hundred reads a frame.
+  /// Data in any order (`sortedByX: false`) keeps its whole y range.
+  final bool fitVisible;
 }
 
 /// A linear numeric axis.
@@ -60,6 +75,7 @@ final class LvNumericAxis extends LvValueAxis {
     this.nice = true,
     this.tickCount = 5,
     this.formatter,
+    super.fitVisible,
     super.showLabels,
     super.showGridLines,
     super.showAxisLine,
@@ -111,11 +127,19 @@ final class LvNumericAxis extends LvValueAxis {
       other.max == max &&
       other.nice == nice &&
       other.tickCount == tickCount &&
-      other.formatter == formatter;
+      other.formatter == formatter &&
+      other.fitVisible == fitVisible;
 
   @override
-  int get hashCode =>
-      Object.hash(_optionsHash, min, max, nice, tickCount, formatter);
+  int get hashCode => Object.hash(
+    _optionsHash,
+    min,
+    max,
+    nice,
+    tickCount,
+    formatter,
+    fitVisible,
+  );
 }
 
 /// A base-10 logarithmic axis, giving each power of ten the same space: for
@@ -139,6 +163,7 @@ final class LvLogAxis extends LvValueAxis {
     this.nice = true,
     this.tickCount = 5,
     this.formatter,
+    super.fitVisible,
     super.showLabels,
     super.showGridLines,
     super.showAxisLine,
@@ -171,11 +196,19 @@ final class LvLogAxis extends LvValueAxis {
       other.max == max &&
       other.nice == nice &&
       other.tickCount == tickCount &&
-      other.formatter == formatter;
+      other.formatter == formatter &&
+      other.fitVisible == fitVisible;
 
   @override
-  int get hashCode =>
-      Object.hash(_optionsHash, min, max, nice, tickCount, formatter);
+  int get hashCode => Object.hash(
+    _optionsHash,
+    min,
+    max,
+    nice,
+    tickCount,
+    formatter,
+    fitVisible,
+  );
 }
 
 /// A time axis, for an x-axis whose values are milliseconds since the epoch,

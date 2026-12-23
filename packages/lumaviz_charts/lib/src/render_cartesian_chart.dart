@@ -403,7 +403,13 @@ class RenderLvCartesianChart extends RenderBox
     );
     final (double, double)? yWindow = _validWindow(_yAxis, _controller.yRange);
     _x = xWindow == null ? _xFull : resolveAxis(_xAxis, xData, window: xWindow);
-    _y = yWindow == null ? _yFull : resolveAxis(_yAxis, yData, window: yWindow);
+    // A y-axis that fits the visible points does so once x shows part of
+    // the data; a range on the controller wins.
+    _y = yWindow != null
+        ? resolveAxis(_yAxis, yData, window: yWindow)
+        : xWindow != null && _yAxis.fitVisible && _needsData(_yAxis)
+        ? resolveAxis(_yAxis, _visibleY(yData))
+        : _yFull;
     markNeedsSemanticsUpdate();
 
     final Map<String, TextPainter> spare = _spareLabels();
@@ -507,6 +513,73 @@ class RenderLvCartesianChart extends RenderBox
     return (
       AxisData(min: minX, max: maxX, positiveMin: posX),
       AxisData(min: minY, max: maxY, positiveMin: posY),
+    );
+  }
+
+  /// The y span of the shown series' points between the x-axis ends, and
+  /// the point just past each end, with bar and area baselines, for a
+  /// y-axis that fits the visible points. Sorted data is searched; large
+  /// [LvXYColumns] are read through their block summary. Returns [full]
+  /// when any shown series holds data in any order, or no point is in view.
+  AxisData _visibleY(AxisData full) {
+    final bool logY = _yAxis is LvLogAxis;
+    final double lo = math.min(_x.start, _x.end);
+    final double hi = math.max(_x.start, _x.end);
+    double? minY, maxY, posY;
+    for (int i = 0; i < _series.length; i++) {
+      if (_controller.isSeriesHidden(i)) continue;
+      final LvCartesianSeries s = _series[i];
+      final LvXYData data = s.data;
+      final int n = data.length;
+      if (n == 0) continue;
+      if (!data.sortedByX) return full;
+      final int start = math.max(0, data.lowerBoundX(lo) - 1);
+      final int end = math.min(n, data.lowerBoundX(hi) + 1);
+      if (start >= end) continue;
+      double low = double.infinity;
+      double high = double.negativeInfinity;
+      if (data is LvXYColumns && end - start >= 2 * MinMaxSummary.block2) {
+        final _Facts facts = _factsOf(data);
+        (low, high) = (facts.summary ??= MinMaxSummary(
+          data.x,
+          data.y,
+        )).yRange(data.y, start, end);
+      } else {
+        for (int j = start; j < end; j++) {
+          final double y = data.yAt(j);
+          if (y < low) low = y;
+          if (y > high) high = y;
+        }
+      }
+      if (!(low <= high)) continue;
+      double? positive = low > 0 ? low : null;
+      if (logY && positive == null && high > 0) {
+        // Some values in view are at or below zero, which a log axis skips:
+        // find the smallest positive one.
+        for (int j = start; j < end; j++) {
+          final double y = data.yAt(j);
+          if (y > 0 && (positive == null || y < positive)) positive = y;
+        }
+      }
+      final double? baseline = switch (s) {
+        LvAreaSeries(:final double baseline) => baseline,
+        LvBarSeries(:final double baseline) => baseline,
+        _ => null,
+      };
+      if (baseline != null && (!logY || baseline > 0)) {
+        low = math.min(low, baseline);
+        high = math.max(high, baseline);
+        if (logY) positive = math.min(positive ?? baseline, baseline);
+      }
+      minY = math.min(minY ?? low, low);
+      maxY = math.max(maxY ?? high, high);
+      if (positive != null) posY = math.min(posY ?? positive, positive);
+    }
+    if (minY == null || maxY == null) return full;
+    return AxisData(
+      min: minY,
+      max: maxY,
+      positiveMin: posY ?? full.positiveMin,
     );
   }
 

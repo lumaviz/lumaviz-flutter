@@ -1,3 +1,7 @@
+## Unreleased
+
+- `fitVisible` on `LvNumericAxis` and `LvLogAxis`: as the y-axis, the range fits the shown series' points in view, rather than all of the data, as x zooms, pans or follows live data. A y range on the controller wins, and `min` and `max` still fix their ends. Sorted data is searched, and large `LvXYColumns` read through their block summary, so a million points cost about a hundred reads a frame; data in any order keeps its whole range.
+
 ## 0.1.1
 
 - Docs: screenshots on pub.dev, and images and clips in the README that link to their pages in the documentation.

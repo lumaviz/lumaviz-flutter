@@ -317,6 +317,52 @@ final class MinMaxSummary {
   final Int32List _highAt2;
   final Float64List _low2;
   final Float64List _high2;
+
+  /// The lowest and highest of [ys] from [start] up to [end], which must be
+  /// the y values summarised. Whole groups and blocks are read from the
+  /// summary, and [ys] only at the ends, so a range of n points costs about
+  /// n / 1024 + 64 reads. NaN values are skipped; with none left, the lowest
+  /// is infinity and the highest negative infinity.
+  (double, double) yRange(Float64List ys, int start, int end) {
+    assert(ys.length == length, 'ys must be the values summarised');
+    assert(0 <= start && start <= end && end <= length, 'range out of bounds');
+    double low = double.infinity;
+    double high = double.negativeInfinity;
+    void scan(int from, int to) {
+      for (int i = from; i < to; i++) {
+        final double y = ys[i];
+        if (y < low) low = y;
+        if (y > high) high = y;
+      }
+    }
+
+    int i = start;
+    // Up to the next block, then blocks up to the next group, whole groups,
+    // whole blocks and the points left.
+    final int toBlock = math.min(end, ((i + block1 - 1) >> _shift1) << _shift1);
+    scan(i, toBlock);
+    i = toBlock;
+    while (i + block1 <= end && (i & (block2 - 1)) != 0) {
+      final int b = i >> _shift1;
+      if (_low1[b] < low) low = _low1[b];
+      if (_high1[b] > high) high = _high1[b];
+      i += block1;
+    }
+    while (i + block2 <= end) {
+      final int g = i >> _shift2;
+      if (_low2[g] < low) low = _low2[g];
+      if (_high2[g] > high) high = _high2[g];
+      i += block2;
+    }
+    while (i + block1 <= end) {
+      final int b = i >> _shift1;
+      if (_low1[b] < low) low = _low1[b];
+      if (_high1[b] > high) high = _high1[b];
+      i += block1;
+    }
+    scan(i, end);
+    return (low, high);
+  }
 }
 
 /// Writes the points of sorted [data] visible in [window] to [out] as

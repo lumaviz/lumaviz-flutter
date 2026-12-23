@@ -89,6 +89,7 @@ class ChartModel extends PlaygroundModel {
   late double _markerSize;
   late bool _logY;
   late bool _yFromZero;
+  late bool _fitY;
   late int _xTicks;
   late int _yTicks;
   late bool _xGrid;
@@ -122,6 +123,7 @@ class ChartModel extends PlaygroundModel {
     _markerSize = 6;
     _logY = false;
     _yFromZero = false;
+    _fitY = false;
     _xTicks = 5;
     _yTicks = 5;
     _xGrid = true;
@@ -297,6 +299,7 @@ class ChartModel extends PlaygroundModel {
       ),
       yAxis: _logY
           ? LvLogAxis(
+              fitVisible: _fitY,
               tickCount: _yTicks,
               showGridLines: _yGrid,
               showLabels: _yLabels,
@@ -304,6 +307,7 @@ class ChartModel extends PlaygroundModel {
             )
           : LvNumericAxis(
               min: _yFromZero ? 0 : null,
+              fitVisible: _fitY,
               tickCount: _yTicks,
               showGridLines: _yGrid,
               showLabels: _yLabels,
@@ -466,6 +470,11 @@ class ChartModel extends PlaygroundModel {
           options: const <bool, String>{false: 'Linear', true: 'Log'},
           onChanged: (bool v) => update(() => _logY = v),
         ),
+        ToggleKnob(
+          label: 'Fit to the points in view',
+          value: _fitY,
+          onChanged: (bool v) => update(() => _fitY = v),
+        ),
         if (!_logY)
           ToggleKnob(
             label: 'Start at zero',
@@ -574,6 +583,7 @@ class ChartModel extends PlaygroundModel {
   Code? _axisCode(
     String type, {
     bool fromZero = false,
+    bool fit = false,
     required int ticks,
     required bool grid,
     required bool labels,
@@ -582,6 +592,7 @@ class ChartModel extends PlaygroundModel {
     final Map<String, Code?> named = <String, Code?>{
       'min': fromZero ? const Lit('0') : null,
       'tickCount': ticks == 5 ? null : Lit('$ticks'),
+      'fitVisible': fit ? const Lit('true') : null,
       'showLabels': labels ? null : const Lit('false'),
       'showGridLines': grid ? null : const Lit('false'),
       'showAxisLine': line ? null : const Lit('false'),
@@ -649,6 +660,7 @@ class ChartModel extends PlaygroundModel {
         'yAxis': _axisCode(
           _logY ? 'LvLogAxis' : 'LvNumericAxis',
           fromZero: !_logY && _yFromZero,
+          fit: _fitY,
           ticks: _yTicks,
           grid: _yGrid,
           labels: _yLabels,
