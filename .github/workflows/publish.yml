@@ -1,0 +1,125 @@
+name: Publish
+
+# Publishes one package to pub.dev when its tag is pushed:
+# `lumaviz_core-v0.1.2` publishes packages/lumaviz_core at 0.1.2.
+#
+# pub.dev only accepts a publish from a tag push whose tag matches the
+# package's tag pattern (pub.dev → the package → Admin → Automated
+# publishing: `lumaviz_core-v{{version}}`), from this repository and the
+# `pub.dev` environment. No secret is stored: the job proves who it is
+# with a GitHub OIDC token. See docs/releasing.md.
+
+on:
+  push:
+    tags:
+      - "lumaviz_core-v[0-9]+.[0-9]+.[0-9]+*"
+      - "lumaviz_charts-v[0-9]+.[0-9]+.[0-9]+*"
+      - "lumaviz_gauges-v[0-9]+.[0-9]+.[0-9]+*"
+      - "lumaviz_material-v[0-9]+.[0-9]+.[0-9]+*"
+      - "lumaviz_cupertino-v[0-9]+.[0-9]+.[0-9]+*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.ref_name }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pub.dev
+    permissions:
+      contents: read
+      id-token: write # the OIDC token pub.dev checks
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Package and version from the tag
+        id: tag
+        run: |
+          tag="$GITHUB_REF_NAME"
+          package="${tag%-v*}"
+          version="${tag##*-v}"
+          dir="packages/$package"
+          if [ ! -f "$dir/pubspec.yaml" ]; then
+            echo "::error::$tag names no package in packages/"
+            exit 1
+          fi
+          actual=$(sed -n 's/^version: *//p' "$dir/pubspec.yaml")
+          if [ "$actual" != "$version" ]; then
+            echo "::error::The tag is $tag, but $dir/pubspec.yaml is at $actual"
+            exit 1
+          fi
+          {
+            echo "package=$package"
+            echo "version=$version"
+            echo "dir=$dir"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Skip a version already on pub.dev
+        id: published
+        env:
+          PACKAGE: ${{ steps.tag.outputs.package }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          if curl -fsS "https://pub.dev/api/packages/$PACKAGE" 2>/dev/null |
+            jq -e --arg v "$VERSION" '.versions[] | select(.version == $v)' >/dev/null; then
+            echo "::notice::$PACKAGE $VERSION is already on pub.dev; nothing to publish"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Tags pushed together start their runs together, but a package can
+      # only be published once the Lumaviz packages it depends on are on
+      # pub.dev at the versions in this commit: core first.
+      - name: Wait for the Lumaviz packages it depends on
+        if: steps.published.outputs.skip != 'true'
+        env:
+          DIR: ${{ steps.tag.outputs.dir }}
+        run: |
+          deps=$(sed -n '/^dependencies:/,/^[a-z_]*:/p' "$DIR/pubspec.yaml" |
+            sed -n 's/^  \(lumaviz_[a-z_]*\):.*/\1/p')
+          for dep in $deps; do
+            want=$(sed -n 's/^version: *//p' "packages/$dep/pubspec.yaml")
+            for i in $(seq 1 40); do
+              if curl -fsS "https://pub.dev/api/packages/$dep" 2>/dev/null |
+                jq -e --arg v "$want" '.versions[] | select(.version == $v)' >/dev/null; then
+                echo "$dep $want is on pub.dev"
+                continue 2
+              fi
+              echo "Waiting for $dep $want on pub.dev ($i/40)"
+              sleep 30
+            done
+            echo "::error::$dep $want isn't on pub.dev after 20 minutes; push its tag first"
+            exit 1
+          done
+
+      - uses: subosito/flutter-action@v2
+        if: steps.published.outputs.skip != 'true'
+        with:
+          channel: stable
+          cache: true
+
+      - name: Dry run
+        if: steps.published.outputs.skip != 'true'
+        working-directory: ${{ steps.tag.outputs.dir }}
+        run: |
+          flutter pub get
+          dart pub publish --dry-run
+
+      # What dart-lang/setup-dart does for pub.dev, with Flutter's own dart:
+      # an OIDC token for the pub.dev audience, handed to pub.
+      - name: Publish
+        if: steps.published.outputs.skip != 'true'
+        working-directory: ${{ steps.tag.outputs.dir }}
+        run: |
+          PUB_TOKEN=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://pub.dev" | jq -r .value)
+          echo "::add-mask::$PUB_TOKEN"
+          export PUB_TOKEN
+          dart pub token add https://pub.dev --env-var PUB_TOKEN
+          dart pub publish --force
