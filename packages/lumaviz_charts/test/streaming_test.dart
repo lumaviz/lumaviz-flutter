@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumaviz_charts/lumaviz_charts.dart';
+import 'package:lumaviz_charts/src/axis_layout.dart' show log10;
 import 'package:lumaviz_core/lumaviz_core.dart';
 
 Widget _host(Widget chart) => Directionality(
@@ -164,6 +165,77 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
       expect(render.xRange.$2, 100);
+    });
+
+    testWidgets('bar gaps follow points arriving and leaving', (
+      WidgetTester tester,
+    ) async {
+      final LvSeriesController bars = LvSeriesController(capacity: 5);
+      addTearDown(bars.dispose);
+      bars.appendAll(<double>[1, 2, 4, 6, 8], <double>[1, 2, 3, 4, 5]);
+      final _GapProbe probe = _GapProbe();
+      Widget chart({LvAxis xAxis = const LvNumericAxis()}) => _host(
+        LvCartesianChart(
+          xAxis: xAxis,
+          series: <LvCartesianSeries>[
+            LvBarSeries(data: bars.data, renderer: probe),
+          ],
+        ),
+      );
+      await tester.pumpWidget(chart());
+      expect(probe.gap, closeTo(1, 1e-9));
+
+      // The closest pair leaves.
+      bars.append(10, 6);
+      await tester.pump();
+      expect(probe.gap, closeTo(2, 1e-9));
+      // A closer one arrives, and others after it.
+      bars.append(10.5, 7);
+      await tester.pump();
+      expect(probe.gap, closeTo(0.5, 1e-9));
+      bars.appendAll(<double>[12, 14], <double>[8, 9]);
+      await tester.pump();
+      expect(probe.gap, closeTo(0.5, 1e-9));
+
+      // A log x-axis reads the gaps between log10 of x.
+      await tester.pumpWidget(chart(xAxis: const LvLogAxis()));
+      expect(probe.gap, closeTo(log10(10.5 / 10), 1e-9));
+      bars.appendAll(<double>[16, 18, 20], <double>[1, 2, 3]);
+      await tester.pump();
+      expect(probe.gap, closeTo(log10(20 / 18), 1e-9));
+    });
+
+    testWidgets('a log y-axis follows the smallest positive y as it leaves', (
+      WidgetTester tester,
+    ) async {
+      final LvSeriesController live = LvSeriesController(capacity: 3);
+      addTearDown(live.dispose);
+      live.appendAll(<double>[0, 1, 2], <double>[-1, 0.05, 5]);
+      await tester.pumpWidget(
+        _host(
+          LvCartesianChart(
+            yAxis: const LvLogAxis(),
+            series: <LvCartesianSeries>[LvLineSeries(data: live.data)],
+          ),
+        ),
+      );
+      final RenderLvCartesianChart render = _render(tester);
+      // The axis starts at the power of ten below the smallest positive y.
+      expect(render.yRange, (0.01, 10));
+
+      live.append(3, 0);
+      await tester.pump();
+      expect(render.yRange.$1, 0.01, reason: '0.05 is still held');
+      live.append(4, -2);
+      await tester.pump();
+      expect(render.yRange.$1, 1, reason: '0.05 left; 5 is the smallest');
+      live.append(5, 0.5);
+      await tester.pump();
+      expect(render.yRange.$1, 0.1);
+      // Every y above zero: the smallest is the least.
+      live.appendAll(<double>[6, 7, 8], <double>[30, 0.2, 40]);
+      await tester.pump();
+      expect(render.yRange, (0.1, 100));
     });
 
     testWidgets('hidden series leave fitting, painting and hit tests', (
@@ -751,4 +823,20 @@ void main() {
       );
     });
   });
+}
+
+/// Paints bars as usual, and notes the smallest x gap the chart gives its
+/// renderer, in x units: data values on a linear axis, powers of ten on a
+/// log one.
+final class _GapProbe extends LvSeriesRenderer {
+  double? gap;
+
+  @override
+  void paint(Canvas canvas, LvSeriesPaintContext context) {
+    final double unit = context.logX
+        ? context.mapX(10) - context.mapX(1)
+        : context.mapX(1) - context.mapX(0);
+    gap = context.smallestXGap / unit;
+    context.paintDefault(canvas);
+  }
 }

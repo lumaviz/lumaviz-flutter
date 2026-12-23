@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:lumaviz_core/lumaviz_core.dart';
 
+import 'axis_layout.dart' show log10;
 import 'series.dart' show LvStepMode;
 
 // Series geometry from projected screen points: (x, y) pairs in a
@@ -97,6 +98,120 @@ double? smallestGap(LvXYData data) {
     previous = x;
   }
   return gap.isFinite ? gap : null;
+}
+
+/// What a [RunningSmallest] keeps.
+enum SmallestOf {
+  /// The smallest positive gap between neighbouring x values, as
+  /// [smallestGap] finds it.
+  xGap,
+
+  /// The smallest positive gap between the log10 of neighbouring x values
+  /// above zero: [smallestGap] of the data as a log x-axis reads it.
+  logXGap,
+
+  /// The smallest y above zero, as [smallestPositive] finds it.
+  positiveY,
+}
+
+/// The smallest x gap or positive y of a live [LvXYRingBuffer], kept up to
+/// date from one revision to the next.
+///
+/// The buffer only appends points at the end and drops them from the start,
+/// and its counts say how many it did of each. So an update reads only the
+/// points that arrived since the last one, and reads every point again only
+/// when the smallest value has left the front. It keeps where the newest
+/// occurrence of that value is, so evenly spaced points, whose gaps are all
+/// the smallest, never need a full read.
+final class RunningSmallest {
+  /// Creates a tracker of [of], which reads every point the first time.
+  RunningSmallest(this.of);
+
+  /// What it keeps.
+  final SmallestOf of;
+
+  /// How many times it has read every point, for tests.
+  int debugFullReads = 0;
+
+  // The buffer's counts at the last read: the points dropped, and the
+  // points ever appended. -1 before the first read.
+  int _dropped = -1;
+  int _total = -1;
+  double _best = double.infinity;
+  // The appended index (see LvXYRingBuffer.dropped) of the newest point
+  // where _best occurs; for a gap, of the later point of the two.
+  int _at = -1;
+
+  /// The smallest value in [buffer] as it is now, or null when there is
+  /// none. [buffer] must be the same one every time.
+  double? valueIn(LvXYRingBuffer buffer) {
+    final int dropped = buffer.dropped;
+    final int total = dropped + buffer.length;
+    // The first appended index whose value counts: a gap needs the point
+    // before it still held.
+    final int first = of == SmallestOf.positiveY ? dropped : dropped + 1;
+    final bool firstRead = _total < 0 || dropped < _dropped || total < _total;
+    if (!firstRead) {
+      // The points that arrived, which may hold a newer occurrence.
+      final int from = math.max(_total, first);
+      if (from < total) _scan(buffer, from - dropped, dropped);
+    }
+    if (firstRead || (_best < double.infinity && _at < first)) {
+      // The first read, or every occurrence of the smallest value has
+      // left: read every point.
+      _best = double.infinity;
+      _at = -1;
+      debugFullReads++;
+      if (first < total) _scan(buffer, first - dropped, dropped);
+    }
+    _dropped = dropped;
+    _total = total;
+    return _best < double.infinity ? _best : null;
+  }
+
+  /// Takes in the points of [buffer] from index [from] on, where index i
+  /// was appended (dropped + i)-th.
+  void _scan(LvXYRingBuffer buffer, int from, int dropped) {
+    final int n = buffer.length;
+    double best = _best;
+    int at = _at;
+    switch (of) {
+      case SmallestOf.xGap:
+        double previous = buffer.xAt(from - 1);
+        for (int i = from; i < n; i++) {
+          final double x = buffer.xAt(i);
+          final double d = x - previous;
+          if (d > 0 && d <= best) {
+            best = d;
+            at = dropped + i;
+          }
+          previous = x;
+        }
+      case SmallestOf.logXGap:
+        double previous = buffer.xAt(from - 1);
+        for (int i = from; i < n; i++) {
+          final double x = buffer.xAt(i);
+          if (previous > 0) {
+            final double d = log10(x) - log10(previous);
+            if (d > 0 && d <= best) {
+              best = d;
+              at = dropped + i;
+            }
+          }
+          previous = x;
+        }
+      case SmallestOf.positiveY:
+        for (int i = from; i < n; i++) {
+          final double y = buffer.yAt(i);
+          if (y > 0 && y <= best) {
+            best = y;
+            at = dropped + i;
+          }
+        }
+    }
+    _best = best;
+    _at = at;
+  }
 }
 
 /// Projects a line's visible points onto the screen through LTTB, keeping

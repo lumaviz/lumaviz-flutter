@@ -1,8 +1,10 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumaviz_charts/lumaviz_charts.dart';
+import 'package:lumaviz_charts/src/axis_layout.dart' show log10;
 import 'package:lumaviz_charts/src/geometry.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
 
@@ -138,6 +140,136 @@ void main() {
       final LvXYData data = points(<double>[50], <double>[50]);
       expect(projector.project(data, window, 0).length, 2);
       expect(projector.project(data, window, 0).length, 2);
+    });
+  });
+
+  group('RunningSmallest', () {
+    // An LvSeriesController schedules a frame for its notification.
+    TestWidgetsFlutterBinding.ensureInitialized();
+
+    // What a full read finds: the log x gap through the view a log x-axis
+    // reads (the x values above zero, through log10).
+    double? logGap(LvXYData data) {
+      final List<double> logs = <double>[
+        for (int i = 0; i < data.length; i++)
+          if (data.xAt(i) > 0) log10(data.xAt(i)),
+      ];
+      return smallestGap(
+        LvXYIndexed(length: logs.length, x: (int i) => logs[i], y: (_) => 0),
+      );
+    }
+
+    void expectSame(
+      Map<SmallestOf, RunningSmallest> running,
+      LvXYRingBuffer data,
+      String step,
+    ) {
+      expect(
+        running[SmallestOf.xGap]!.valueIn(data),
+        smallestGap(data),
+        reason: 'x gap after $step',
+      );
+      expect(
+        running[SmallestOf.logXGap]!.valueIn(data),
+        logGap(data),
+        reason: 'log x gap after $step',
+      );
+      expect(
+        running[SmallestOf.positiveY]!.valueIn(data),
+        smallestPositive(data, x: false),
+        reason: 'positive y after $step',
+      );
+    }
+
+    test('matches a full read as points arrive, leave and are cleared', () {
+      final math.Random random = math.Random(7);
+      for (int round = 0; round < 40; round++) {
+        final int capacity = 1 + random.nextInt(40);
+        final LvSeriesController live = LvSeriesController(capacity: capacity);
+        addTearDown(live.dispose);
+        final Map<SmallestOf, RunningSmallest> running =
+            <SmallestOf, RunningSmallest>{
+              for (final SmallestOf of in SmallestOf.values)
+                of: RunningSmallest(of),
+            };
+        // Starts below zero, so a log axis skips some; gaps and y values
+        // repeat, so smallest values occur more than once.
+        double x = -3;
+        double nextX() => x += <double>[
+          0,
+          0.5,
+          1,
+          1,
+          2,
+          random.nextDouble() * 3,
+        ][random.nextInt(6)];
+        double nextY() =>
+            <double>[-1, 0, 0.25, 1, 1, 4][random.nextInt(6)] +
+            (random.nextBool() ? 0 : random.nextDouble());
+        expectSame(running, live.data, 'nothing');
+        for (int step = 0; step < 200; step++) {
+          final int op = random.nextInt(20);
+          if (op == 0) {
+            live.clear();
+          } else if (op < 4) {
+            final int k = random.nextInt(capacity * 2 + 1);
+            final List<double> xs = <double>[
+              for (int i = 0; i < k; i++) nextX(),
+            ];
+            live.appendAll(xs, <double>[for (int i = 0; i < k; i++) nextY()]);
+          } else {
+            live.append(nextX(), nextY());
+          }
+          // Some revisions go unread, as when a chart skips a frame.
+          if (random.nextInt(4) > 0) expectSame(running, live.data, 'op $op');
+        }
+      }
+    });
+
+    test('a full read only when the smallest value leaves', () {
+      final LvSeriesController live = LvSeriesController(capacity: 1000);
+      addTearDown(live.dispose);
+      final RunningSmallest positive = RunningSmallest(SmallestOf.positiveY);
+      final math.Random random = math.Random(3);
+      // A noisy signal around zero, ten points a frame for 1000 frames.
+      int i = 0;
+      for (int frame = 0; frame < 1000; frame++) {
+        final List<double> xs = <double>[];
+        final List<double> ys = <double>[];
+        for (int k = 0; k < 10; k++, i++) {
+          xs.add(i.toDouble());
+          ys.add(math.sin(i / 50) + random.nextDouble() - 0.5);
+        }
+        live.appendAll(xs, ys);
+        expect(
+          positive.valueIn(live.data),
+          smallestPositive(live.data, x: false),
+        );
+      }
+      // A full read every 100 frames or so, rather than every frame.
+      expect(positive.debugFullReads, lessThan(50));
+    });
+
+    test('evenly spaced points that keep arriving', () {
+      final LvSeriesController live = LvSeriesController(capacity: 100);
+      addTearDown(live.dispose);
+      final RunningSmallest gap = RunningSmallest(SmallestOf.xGap);
+      for (int i = 0; i < 1000; i++) {
+        live.append(i * 10.0, 1);
+        expect(gap.valueIn(live.data), i == 0 ? null : 10);
+      }
+      // A closer point arrives, and leaves again.
+      live.append(9995, 1);
+      expect(gap.valueIn(live.data), 5);
+      for (int i = 0; i < 99; i++) {
+        live.append(10000.0 + i * 10, 1);
+      }
+      expect(live.data.xAt(0), 9995);
+      expect(gap.valueIn(live.data), 5, reason: 'still held');
+      expect(gap.debugFullReads, 1, reason: 'only the first read');
+      live.append(10990, 1);
+      expect(gap.valueIn(live.data), 10);
+      expect(gap.debugFullReads, 2, reason: 'the smallest gap left');
     });
   });
 
