@@ -188,8 +188,11 @@ final class LvPanBehavior {
 /// Following is how the chart picks its x range while the
 /// [LvChartController]'s `xRange` is null. A zoom or pan stops it, leaving
 /// the view where the gesture put it, even fully zoomed out; the zoom and
-/// pan limits take in all the data held. Setting `xRange` to null, for
-/// instance with `controller.reset()`, follows again.
+/// pan limits take in all the data held. Panning back to the newest points,
+/// until the view's right edge is within a pixel of the follow window's,
+/// follows again, at [span] even if the view was zoomed. So does setting
+/// `xRange` to null, for instance with `controller.reset()`. A zoom that
+/// ends at the newest points keeps its own span and doesn't follow.
 @immutable
 final class LvFollowBehavior {
   /// Creates a follow behaviour showing the last [span] of the data.

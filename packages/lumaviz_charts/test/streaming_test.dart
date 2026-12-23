@@ -424,7 +424,167 @@ void main() {
       node.owner!.performAction(node.id, SemanticsAction.scrollRight);
       await tester.pump();
       _expectRange(controller.xRange, (85, 95));
+      // And scroll forward to them again, which follows again.
+      node.owner!.performAction(node.id, SemanticsAction.scrollLeft);
+      await tester.pump();
+      expect(controller.xRange, isNull);
+      _append(live, 101, 103);
+      await tester.pump();
+      expect(_render(tester).xRange, (92, 102));
       semantics.dispose();
+    });
+
+    // A sideways wheel pans by exactly its delta: a positive dx shows newer
+    // points.
+    Future<void> sideways(WidgetTester tester, double dx) =>
+        _wheel(tester, _plotCenter(tester), Offset(dx, 0));
+
+    testWidgets('a pan back to the newest points follows again', (
+      WidgetTester tester,
+    ) async {
+      final LvSeriesController live = _live(1000, to: 101);
+      final LvChartController controller = LvChartController();
+      addTearDown(live.dispose);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        chart(live, controller: controller, pan: const LvPanBehavior()),
+      );
+      final RenderLvCartesianChart render = _render(tester);
+      await tester.dragFrom(_plotCenter(tester), const Offset(100, 0));
+      await tester.pump();
+      expect(controller.xRange, isNotNull);
+      _append(live, 101, 121);
+      await tester.pump();
+      expect(controller.xRange!.$2, lessThan(100));
+
+      // A drag well past the newest points stops at them, and follows.
+      await tester.dragFrom(_plotCenter(tester), const Offset(-1000, 0));
+      await tester.pump();
+      expect(controller.xRange, isNull);
+      expect(render.xRange, (110, 120));
+      _append(live, 121, 126);
+      await tester.pump();
+      expect(render.xRange, (115, 125));
+    });
+
+    testWidgets('it follows again within a pixel of the newest points', (
+      WidgetTester tester,
+    ) async {
+      final LvSeriesController live = _live(1000, to: 121);
+      final LvChartController controller = LvChartController()
+        ..xRange = (100, 110);
+      addTearDown(live.dispose);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        chart(live, controller: controller, pan: const LvPanBehavior()),
+      );
+      final double width = _render(tester).plotRect.width;
+      final double pixel = 10 / width;
+
+      // Two pixels short: still where the pan put it.
+      await sideways(tester, width - 2);
+      _expectRange(controller.xRange, (120 - 10 - 2 * pixel, 120 - 2 * pixel));
+      _append(live, 121, 122);
+      await tester.pump();
+      expect(controller.xRange!.$2, closeTo(120 - 2 * pixel, 1e-6));
+
+      // The newest point is now 121: half a pixel short of it follows.
+      await sideways(tester, 1 / pixel + 1.5);
+      expect(controller.xRange, isNull);
+      expect(_render(tester).xRange, (111, 121));
+    });
+
+    testWidgets('a slow pan away from the newest points stops following', (
+      WidgetTester tester,
+    ) async {
+      final LvSeriesController live = _live(1000, to: 101);
+      final LvChartController controller = LvChartController();
+      addTearDown(live.dispose);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        chart(live, controller: controller, pan: const LvPanBehavior()),
+      );
+      final double pixel = 10 / _render(tester).plotRect.width;
+      for (int i = 0; i < 4; i++) {
+        await sideways(tester, -0.5);
+      }
+      // Two pixels back, give or take: the plot narrows a little as the
+      // tick labels change.
+      final (double, double) range = controller.xRange!;
+      expect(range.$2, closeTo(100 - 2 * pixel, 0.2 * pixel));
+      expect(range.$2 - range.$1, closeTo(10, 1e-9));
+    });
+
+    testWidgets('a pan towards the newest points while following keeps it', (
+      WidgetTester tester,
+    ) async {
+      final LvSeriesController live = _live(1000, to: 101);
+      final LvChartController controller = LvChartController();
+      addTearDown(live.dispose);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        chart(live, controller: controller, pan: const LvPanBehavior()),
+      );
+      await sideways(tester, 50);
+      expect(controller.xRange, isNull);
+      _append(live, 101, 106);
+      await tester.pump();
+      expect(_render(tester).xRange, (95, 105));
+    });
+
+    testWidgets('a zoom at the newest points keeps its span; a pan follows', (
+      WidgetTester tester,
+    ) async {
+      final LvSeriesController live = _live(1000, to: 101);
+      final LvChartController controller = LvChartController();
+      addTearDown(live.dispose);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        chart(
+          live,
+          controller: controller,
+          zoom: const LvZoomBehavior(),
+          pan: const LvPanBehavior(),
+        ),
+      );
+      final RenderLvCartesianChart render = _render(tester);
+      // Zoom in twofold around the plot's right edge: the view still ends
+      // at the newest point, but doesn't follow.
+      final Offset right = render.localToGlobal(
+        render.plotRect.centerRight - const Offset(0.01, 0),
+      );
+      await _wheel(tester, right, const Offset(0, -200));
+      final (double, double) zoomed = controller.xRange!;
+      expect(zoomed.$2, closeTo(100, 1e-3));
+      expect(zoomed.$2 - zoomed.$1, closeTo(5, 1e-9));
+      _append(live, 101, 103);
+      await tester.pump();
+      expect(render.xRange, zoomed);
+
+      // A pan to the newest points follows again, at the behaviour's span.
+      await sideways(tester, 1000);
+      expect(controller.xRange, isNull);
+      expect(render.xRange, (92, 102));
+    });
+
+    testWidgets('without a follow behaviour, a pan to the end stays put', (
+      WidgetTester tester,
+    ) async {
+      final LvSeriesController live = _live(1000, to: 101);
+      final LvChartController controller = LvChartController()
+        ..xRange = (50, 60);
+      addTearDown(live.dispose);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        chart(
+          live,
+          controller: controller,
+          follow: null,
+          pan: const LvPanBehavior(),
+        ),
+      );
+      await sideways(tester, 10000);
+      _expectRange(controller.xRange, (90, 100));
     });
 
     testWidgets('changes with the widget, and has value equality', (

@@ -381,6 +381,47 @@ void main() {
       expect(controller.xRange, isNull);
     });
 
+    testWidgets('arrows back to the newest points follow again', (
+      WidgetTester tester,
+    ) async {
+      final LvSeriesController live = LvSeriesController(capacity: 1000);
+      addTearDown(live.dispose);
+      for (int i = 0; i < 100; i++) {
+        live.append(i.toDouble(), i.toDouble());
+      }
+      final LvChartController controller = LvChartController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        _host(
+          LvCartesianChart(
+            controller: controller,
+            panBehavior: const LvPanBehavior(axes: LvAxes.x),
+            followBehavior: const LvFollowBehavior(span: 20),
+            series: <LvCartesianSeries>[LvLineSeries(data: live.data)],
+          ),
+        ),
+      );
+      await _tabToChart(tester);
+      // Right while following keeps following.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(controller.xRange, isNull);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      _expectRange(controller.xRange, (75, 95));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      _expectRange(controller.xRange, (77, 97));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(controller.xRange, isNull, reason: 'back at the newest point');
+      live.append(100, 100);
+      await tester.pump();
+      expect(_render(tester).xRange, (80.0, 100.0), reason: 'following');
+    });
+
     testWidgets('keys for behaviours the chart lacks go on up', (
       WidgetTester tester,
     ) async {

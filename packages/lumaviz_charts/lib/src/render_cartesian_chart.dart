@@ -1070,7 +1070,8 @@ class RenderLvCartesianChart extends RenderBox
   /// whatever the text direction: the plot is never mirrored.
   ///
   /// This is how the chart's arrow keys pan, within the axes' own ranges as
-  /// a drag would, stopping [LvFollowBehavior] on x.
+  /// a drag would. It stops [LvFollowBehavior] on x, and follows again when
+  /// it reaches the newest points.
   bool panBy(Offset delta) =>
       _panBehavior != null && _changeIfAny(shift: Offset(-delta.dx, delta.dy));
 
@@ -1102,23 +1103,28 @@ class RenderLvCartesianChart extends RenderBox
     final Offset at = focal ?? _plot.center;
     // Start from the controller's ranges rather than the last layout's:
     // several pointer events can arrive between two frames. While following,
-    // x starts from the follow window, and a gesture on x stops following.
+    // x starts from the follow window, and a gesture on x stops following,
+    // unless it pans the view back to the newest points.
     final (double, double)? xSet = _validWindow(_xAxis, _controller.xRange);
     final (double, double)? xWindow =
         xSet ?? _validWindow(_xAxis, _followRange);
     final (double, double)? yWindow = _validWindow(_yAxis, _controller.yRange);
+    final (double, double)? x = zx == 1 && dx == 0
+        ? xSet
+        : _moved(
+            _xFull,
+            xWindow,
+            scale: zx,
+            focus: ((at.dx - _plot.left) / _plot.width).clamp(0.0, 1.0),
+            shift: -dx / _plot.width,
+            maxZoom: maxZoom,
+            keepFull: _followBehavior != null,
+          );
     return (
-      zx == 1 && dx == 0
-          ? xSet
-          : _moved(
-              _xFull,
-              xWindow,
-              scale: zx,
-              focus: ((at.dx - _plot.left) / _plot.width).clamp(0.0, 1.0),
-              shift: -dx / _plot.width,
-              maxZoom: maxZoom,
-              keepFull: _followBehavior != null,
-            ),
+      // Only a pan towards newer points follows again: a zoom that ends at
+      // the newest points keeps its span, and a slow pan away from them,
+      // under a pixel per event, still stops following.
+      zx == 1 && dx < 0 && _reachesNewest(x) ? null : x,
       zy == 1 && dy == 0
           ? yWindow
           : _moved(
@@ -1130,6 +1136,19 @@ class RenderLvCartesianChart extends RenderBox
               maxZoom: maxZoom,
             ),
     );
+  }
+
+  /// Whether [window] reaches the end of the follow window, the newest
+  /// points, to within a pixel, so that the chart can follow again.
+  bool _reachesNewest((double, double)? window) {
+    final (double, double)? follow = _followBehavior == null
+        ? null
+        : _validWindow(_xAxis, _followRange);
+    if (follow == null || window == null) return false;
+    final AxisLayout full = _xFull;
+    final double end = full.toAxis(window.$2);
+    final double pixel = (end - full.toAxis(window.$1)) / _plot.width;
+    return end >= full.toAxis(follow.$2) - pixel;
   }
 
   /// [window] (all of [full] when null) zoomed by [scale] around [focus]

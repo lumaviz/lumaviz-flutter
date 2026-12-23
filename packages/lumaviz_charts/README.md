@@ -278,7 +278,7 @@ live.appendAll(times, values); // a batch, such as two Float64Lists
 
 `LvFollowBehavior(span: ...)` keeps the newest points in view. The x-axis shows the last `span` of the data, in x values (milliseconds on a time axis). Until the data covers a span, it starts at the left edge and grows to the right. The y-axis fits every point held, not just the visible ones.
 
-Following is how the chart picks its x range while the controller's `xRange` is null. A zoom or pan stops it and leaves the view where the gesture put it; zooming all the way out shows every point held. `controller.reset()` follows again, so a "Live" button can call it.
+Following is how the chart picks its x range while the controller's `xRange` is null. A zoom or pan stops it and leaves the view where the gesture put it; zooming all the way out shows every point held. Panning back to the newest points (the view's right edge within a pixel of them, by drag, wheel, arrow key or screen reader scroll) follows again, at the behaviour's span even if the view was zoomed. A zoom that ends at the newest points keeps its span and doesn't follow. `controller.reset()` follows again too, so a "Live" button can call it.
 
 ## Status
 
