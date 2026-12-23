@@ -189,6 +189,24 @@ With both, hovering shows the trackball and tapping the tooltip. Values are form
 
 The line, markers and box are drawn on a layer above the chart, so moving the pointer never repaints the series. Finding the points is a binary search on sorted data. Data marked `sortedByX: false` is scanned in full on every move: about 3 ms at 1M points on a Mac.
 
+## Keyboard
+
+A chart with a zoom, pan, trackball or tooltip behaviour takes focus with Tab and shows a focus ring (the theme's `axisLineColor`) while it has keyboard focus.
+
+| Key | Does |
+| --- | --- |
+| + or = | Zooms in around the centre, on the axes `LvZoomBehavior` allows |
+| - | Zooms out |
+| Arrow keys | Pan by a tenth of the plot, on the axes `LvPanBehavior` allows |
+| Left, Right (with a trackball or tooltip) | Step through the points, shown as a pointer would show them; screen readers hear each one |
+| Shift + Left, Right | Pan while a trackball or tooltip steps |
+| Escape | Hides the trackball or tooltip |
+| Home or 0 | Shows everything again, like `controller.reset()`, and resumes following |
+
+The first step picks the point nearest the centre in the first shown series, or starts from the point already shown, and steps stop at the plot's edges. Keys the chart can't act on go on to the widgets above it, and a chart with none of these behaviours isn't focusable. Screen readers hear the chart as focusable, and can focus it.
+
+The plot is never mirrored: in right-to-left locales too, x grows to the right, and Right and Up show larger values. Tick labels and the legend follow the text direction.
+
 ## Legend
 
 ```dart
@@ -264,4 +282,4 @@ Following is how the chart picks its x range while the controller's `xRange` is 
 
 ## Status
 
-So far: line, step, area, bar and scatter series with numeric, log, time and category axes, custom drawing with series renderers, zoom and pan, the trackball and tooltip, the legend, live streaming, LTTB downsampling and sparklines: every chart feature planned for 0.1.0. Benchmarks on phones come before the release.
+So far: line, step, area, bar and scatter series with numeric, log, time and category axes, custom drawing with series renderers, zoom and pan, the trackball and tooltip, keyboard control, the legend, live streaming, LTTB downsampling and sparklines: every chart feature planned for 0.1.0. Benchmarks on phones come before the release.
