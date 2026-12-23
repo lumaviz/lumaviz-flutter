@@ -8,13 +8,13 @@ Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-
 flutter pub add lumaviz_gauges
 ```
 
-**[Documentation](https://lumaviz.github.io/lumaviz-flutter/gauges/)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)**
+**[Documentation](https://lumaviz.github.io/lumaviz-flutter/gauges/)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)** · **[Example](https://pub.dev/packages/lumaviz_gauges/example)**
 
-![A speedometer needle and a fuel bar animating to new values](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/clips/gauges.gif)
+[![A speedometer needle and a fuel bar animating to new values](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/clips/gauges.gif)](https://lumaviz.github.io/lumaviz-flutter/gauges/pointers/)
 
-![A speedometer, a thermostat and a progress ring](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/radial-gauges.png)
-
-![A fuel gauge, a volume control and a vertical thermometer](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/linear-gauges.png)
+| [Radial gauge](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/) | [Linear gauge](https://lumaviz.github.io/lumaviz-flutter/gauges/linear-gauge/) |
+| :---: | :---: |
+| [![A speedometer, a thermostat and a progress ring](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/radial-gauges.png)](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/) | [![A fuel gauge, a volume control and a vertical thermometer](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/linear-gauges.png)](https://lumaviz.github.io/lumaviz-flutter/gauges/linear-gauge/) |
 
 ## Usage
 

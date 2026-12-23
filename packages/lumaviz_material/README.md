@@ -8,6 +8,8 @@ Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-
 flutter pub add lumaviz_material
 ```
 
+**[Documentation](https://lumaviz.github.io/lumaviz-flutter/theming/#material-apps)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)** · **[Example](https://pub.dev/packages/lumaviz_material/example)**
+
 ## Usage
 
 Wrap the app's navigator in `LvMaterialTheme`, below the Material theme:

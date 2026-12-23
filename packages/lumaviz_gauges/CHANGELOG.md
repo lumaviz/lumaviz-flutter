@@ -1,6 +1,7 @@
-## Unreleased
+## 0.1.1
 
-- Docs: a link to the documentation site, screenshots on pub.dev, and images and clips in the README.
+- Docs: screenshots on pub.dev, and images and clips in the README that link to their pages in the documentation.
+- Links to the documentation site and its live gallery, and a description that says what the package is for.
 
 ## 0.1.0
 
