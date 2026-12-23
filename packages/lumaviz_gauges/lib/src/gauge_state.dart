@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -6,6 +8,7 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 
 import 'geometry.dart';
 import 'pointer.dart';
+import 'render_layer.dart' show gaugeTapTarget;
 
 // What the radial and linear gauges' states share: pointers animating to
 // new values, dragging, keyboard focus and screen reader actions, and the
@@ -26,36 +29,96 @@ enum GaugeSlot {
   control,
 }
 
-/// Sizes a gauge, stacks its layers over the whole of it, and leaves
-/// placing annotations to the gauge.
+/// Sizes a gauge, stacks its layers over the whole of it, puts each
+/// draggable pointer's control over the pointer, and leaves placing
+/// annotations to the gauge.
 abstract class GaugeLayoutDelegate extends MultiChildLayoutDelegate {
-  /// Creates the delegate for a gauge whose draggable pointers are
-  /// [controls].
-  GaugeLayoutDelegate({required this.controls});
+  /// Creates the delegate for a gauge with [pointers], of which those at
+  /// [controls] are draggable. [lineWidth] is the theme's axis line width.
+  GaugeLayoutDelegate({
+    required this.pointers,
+    required this.controls,
+    required this.lineWidth,
+  }) : tapTarget = gaugeTapTarget;
+
+  /// The gauge's pointers.
+  final List<LvPointer> pointers;
 
   /// The indices of the draggable pointers, which each have a control.
   final List<int> controls;
 
+  /// The theme's axis line width, which pointers on an axis without its own
+  /// take their thickness from.
+  final double lineWidth;
+
+  /// The smallest side of a control: the platform's minimum touch target.
+  final double tapTarget;
+
   @override
   void performLayout(Size size) {
     final BoxConstraints tight = BoxConstraints.tight(size);
-    for (final Object id in <Object>[
+    for (final GaugeSlot id in <GaugeSlot>[
       GaugeSlot.face,
       GaugeSlot.pointers,
-      for (final int i in controls) (GaugeSlot.control, i),
     ]) {
       layoutChild(id, tight);
       positionChild(id, Offset.zero);
     }
+    // Each control is where screen readers find its pointer, and where the
+    // keyboard focus shows: a square around the pointer's handle, at the
+    // value it is moving to, no smaller than a touch target.
+    for (final int i in controls) {
+      final (Offset center, double radius) = handleAt(size, pointers[i]);
+      final double side = math.max(tapTarget, radius * 2);
+      layoutChild((
+        GaugeSlot.control,
+        i,
+      ), BoxConstraints.tight(Size.square(side)));
+      positionChild((
+        GaugeSlot.control,
+        i,
+      ), center - Offset(side / 2, side / 2));
+    }
     placeAnnotations(size);
   }
+
+  /// Where [pointer] is grabbed when it shows its value, in a gauge [size]
+  /// big, and the radius of that spot.
+  (Offset, double) handleAt(Size size, LvPointer pointer);
 
   /// Lays out and positions the annotations, `(GaugeSlot.annotation, i)`.
   void placeAnnotations(Size size);
 
+  // What the handles of the controls depend on: the closures in pointers
+  // change on every rebuild, so whole pointers are not compared.
+  List<Object> get _handles => <Object>[
+    for (final int i in controls)
+      (
+        i,
+        pointers[i].value,
+        pointers[i].axisIndex,
+        switch (pointers[i]) {
+          LvGaugeNeedle(:final double length, :final double width) => (
+            length,
+            width,
+          ),
+          LvGaugeMarker(:final double offset, :final double size) => (
+            offset,
+            size,
+          ),
+          LvGaugeBar(:final double offset, :final double? thickness) => (
+            offset,
+            thickness,
+          ),
+        },
+      ),
+  ];
+
   @override
   bool shouldRelayout(GaugeLayoutDelegate oldDelegate) =>
-      !listEquals(oldDelegate.controls, controls);
+      oldDelegate.lineWidth != lineWidth ||
+      oldDelegate.tapTarget != tapTarget ||
+      !listEquals(oldDelegate._handles, _handles);
 }
 
 /// How a key or a screen reader moves a pointer.
@@ -387,8 +450,8 @@ class _AdjustIntent extends Intent {
 }
 
 /// A draggable pointer's presence for the keyboard and screen readers: a
-/// focusable slider over the whole gauge, which paints nothing and lets
-/// pointer events through.
+/// focusable slider over the pointer, which paints nothing and lets pointer
+/// events through.
 class _PointerControl extends StatefulWidget {
   const _PointerControl({
     required this.focusNode,

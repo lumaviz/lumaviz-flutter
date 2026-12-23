@@ -283,6 +283,36 @@ List<double> outerPads(
   return pads;
 }
 
+/// Where [pointer] is grabbed and ringed when it shows [value] on the axis
+/// of [scale], and the radius of that spot: a needle's tip, a marker's
+/// centre, or a bar's end. [lineWidth] is the theme's axis line width.
+(Offset, double) radialHandle(
+  RadialFrame frame,
+  ArcScale scale,
+  LvPointer pointer,
+  double value,
+  double lineWidth,
+) {
+  final LvArcAxis axis = scale.axis;
+  final double angle = scale.angleOf(value);
+  final double line = axis.lineWidth ?? lineWidth;
+  final double track = axis.radius * frame.radius - line / 2;
+  return switch (pointer) {
+    LvGaugeNeedle(:final double length, :final double width) => (
+      frame.point(angle, length * axis.radius * frame.radius),
+      math.max(width, 6),
+    ),
+    LvGaugeMarker(:final double offset, :final double size) => (
+      frame.point(angle, track - offset),
+      size / 2,
+    ),
+    LvGaugeBar(:final double offset, :final double? thickness) => (
+      frame.point(angle, track - offset),
+      (thickness ?? line) / 2,
+    ),
+  };
+}
+
 /// How far ticks [length] long reach past an arc axis's line, inwards and
 /// outwards, at [position].
 (double, double) arcTickReach(LvGaugeTickPosition position, double length) =>

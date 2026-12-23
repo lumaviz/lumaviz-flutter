@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
@@ -246,25 +244,13 @@ class RenderGaugePointers extends RenderGaugePointerBox {
   /// Where pointer [i] is grabbed and ringed, and the size of that spot: a
   /// needle's tip, a marker's centre, or a bar's end.
   @override
-  (Offset, double) handle(int i) {
-    final LvPointer pointer = pointers[i];
-    final LvArcAxis axis = _axes[pointer.axisIndex];
-    final double angle = _scales[pointer.axisIndex].angleOf(valueOf(i));
-    return switch (pointer) {
-      LvGaugeNeedle(:final double length, :final double width) => (
-        _frame.point(angle, length * axis.radius * _frame.radius),
-        math.max(width, 6),
-      ),
-      LvGaugeMarker(:final double offset, :final double size) => (
-        _frame.point(angle, _track(axis) - offset),
-        size / 2,
-      ),
-      LvGaugeBar(:final double offset, :final double? thickness) => (
-        _frame.point(angle, _track(axis) - offset),
-        (thickness ?? _lineOf(axis)) / 2,
-      ),
-    };
-  }
+  (Offset, double) handle(int i) => radialHandle(
+    _frame,
+    _scales[pointers[i].axisIndex],
+    pointers[i],
+    valueOf(i),
+    theme.axisLineWidth,
+  );
 
   /// How far [position] is from what grabs pointer [i]: the whole length of
   /// a needle, or the handle of the others.

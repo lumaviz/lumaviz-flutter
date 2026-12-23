@@ -172,7 +172,9 @@ class _LvRadialGaugeState extends GaugeState<LvRadialGauge> {
         axes: widget.axes,
         pads: pads,
         annotations: widget.annotations,
+        pointers: widget.pointers,
         controls: draggable,
+        lineWidth: theme.axisLineWidth,
       ),
       face: GaugeFace(
         axes: widget.axes,
@@ -207,7 +209,9 @@ class _RadialLayout extends GaugeLayoutDelegate {
     required this.axes,
     required this.pads,
     required this.annotations,
+    required super.pointers,
     required super.controls,
+    required super.lineWidth,
   });
 
   final List<LvArcAxis> axes;
@@ -217,6 +221,18 @@ class _RadialLayout extends GaugeLayoutDelegate {
   @override
   Size getSize(BoxConstraints constraints) =>
       RadialFrame.sizeFor(constraints, axes);
+
+  @override
+  (Offset, double) handleAt(Size size, LvPointer pointer) {
+    final ArcScale scale = ArcScale(axes[pointer.axisIndex]);
+    return radialHandle(
+      RadialFrame.fit(size, axes, pads),
+      scale,
+      pointer,
+      scale.clamp(pointer.value),
+      lineWidth,
+    );
+  }
 
   @override
   void placeAnnotations(Size size) {
