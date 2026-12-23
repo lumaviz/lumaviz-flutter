@@ -4,6 +4,7 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 import 'demos/charts.dart';
 import 'demos/gauges.dart';
 import 'demos/live.dart';
+import 'demos/renderers.dart';
 import 'demos/sparklines.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -34,6 +35,11 @@ final List<Demo> demos = <Demo>[
     'Axes',
     'Date-time and log axes, reading app models through mappers.',
     (BuildContext context) => const AxesDemo(),
+  ),
+  Demo(
+    'Custom renderers',
+    'Series drawn your own way, at a million points, without forking.',
+    (BuildContext context) => const RendererDemo(),
   ),
   Demo(
     'Live data',
