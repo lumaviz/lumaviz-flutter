@@ -207,3 +207,67 @@ Baselines, one run each:
    - **`fl_chart` is 25 to 40 times slower** at 1M points: 341 to 375 ms frames, 711 ms first paint, 1.2 GB peak RSS.
    - **The `columns` prototype** (no axes or labels) stays near 8.5 ms at 1M in every scenario. Its frames are raster-bound (6.9 to 8.4 ms raster), while the chart rasters in about 3 ms and spends its time on the UI thread.
    - **At 100k points**, the chart's full redraw (10.7 to 15.2 ms) is close to the prototypes' (11.7 and 12.8 ms) and `naive`'s (13.5 ms).
+
+## Min-max block summary (Dec 23, 2026)
+
+Min-max decimation read every visible point each frame. For large sorted `LvXYColumns` the chart now keeps a summary per data object and revision: for each block of 32 points (and of 1024), the first lowest and highest y and where they are, plus the block's first x. A pixel column reads its edge points one by one and whole blocks from the summary. The projected points are the same (a randomized test compares them over random data, ranges, widths and NaN gaps). The summary takes about 1 MB at 1M points.
+
+Phone runs: the Pixel 7 Pro above, in portrait (411 × 891), profile APKs of `main` at 9651c8b and of this change, run one after the other in alternating order. The bench takes a new `STEPS` define: at 600 steps each scenario lasts about 5 s at 120 Hz, against about 1 s at the default 120, which is short enough for clock changes to move p95 by 3 ms. Screen kept on and rotation locked to portrait for the runs; both settings were put back. Thermal status 0 throughout. The runs are in `pixel7pro-summary/` (`main-*` and `summary-*`).
+
+Frame p95 on the phone, ms, the range over the runs. **Bold** is over 8 ms.
+
+| Candidate | Build | Runs | pan | zoom | full\_redraw | First paint |
+| --- | --- | --- | --- | --- | --- | --- |
+| **1M, 600 steps** | | | | | | |
+| `lumaviz` | main | 3 | 5.5 to 6.4 | 5.7 to 6.0 | 6.9 to 7.3 | 65 to 86 |
+| `lumaviz` | summary | 3 | 5.2 to 5.3 | 5.2 to 5.3 | 5.6 to 5.9 | 58 to 62 |
+| `lumaviz_zoom` | main | 3 | 5.9 to 6.4 | 5.8 to 5.9 | 6.6 to 6.8 | 49 to 103 |
+| `lumaviz_zoom` | summary | 3 | 5.1 | 5.1 to 5.4 | 5.3 to 5.9 | 56 to 66 |
+| `lumaviz_bar` | main | 1 | 6.6 | 5.9 | 6.6 | 51 |
+| `lumaviz_bar` | summary | 1 | 5.4 | 5.5 | 5.5 | 98 |
+| `lumaviz_area` | main | 1 | 5.2 | 6.0 | 7.0 | 62 |
+| `lumaviz_area` | summary | 1 | 5.3 | 5.7 | 5.8 | 45 |
+| `lumaviz_time` | main | 1 | 5.4 | 5.6 | 6.8 | 68 |
+| `lumaviz_time` | summary | 1 | 5.0 | 5.3 | 5.5 | 57 |
+| **1M, 120 steps** | | | | | | |
+| `lumaviz` | main | 2 | 6.8 to **8.8** | **8.8** | **10.3 to 12.0** | 63 to 79 |
+| `lumaviz` | summary | 2 | 5.3 to 5.5 | 6.6 to 7.3 | 6.6 to 7.3 | 46 to 57 |
+| `lumaviz_zoom` | main | 2 | 7.1 to **9.6** | 7.2 to **9.7** | **14.2** | 86 to 88 |
+| `lumaviz_zoom` | summary | 2 | 5.1 to 5.5 | 6.0 to 6.4 | 6.7 to 7.8 | 46 to 75 |
+| **100k, 120 steps** | | | | | | |
+| `lumaviz` | main | 1 | 5.3 | **9.6** | **10.9** | 36 |
+| `lumaviz` | summary | 1 | 5.2 | 5.5 | 6.2 | 54 |
+| `lumaviz_zoom` | main | 1 | 4.7 | **8.6** | **10.1** | 38 |
+| `lumaviz_zoom` | summary | 1 | 4.7 | 6.0 | 5.1 | 41 |
+
+The projection alone on the phone, 1M points over 360 pixel columns, µs. Back to back, the caches stay warm and the clocks go up. Once a frame (600 frames, nothing else running) is closer to a chart: between frames the caches go cold and the clocks drop.
+
+| Window | Reading every point | Indices only (first version) | This change |
+| --- | --- | --- | --- |
+| all points, back to back, p50 | 4,840 | 172 | 290 |
+| all points, once a frame, p50 / p95 | 6,000 / 6,200 | 3,900 / 7,300 | 2,100 / 2,800 |
+| 10% window, back to back, p50 | 610 | 231 | 270 |
+| 10% window, once a frame, p50 / p95 | 3,350 / 5,650 | 1,600 / 2,650 | 1,100 / 1,400 |
+
+Mac (M4 Pro), frame p95, ms, the median of 4 interleaved rounds:
+
+| Candidate | pan | zoom | full\_redraw | hover | First paint |
+| --- | --- | --- | --- | --- | --- |
+| `lumaviz` 1M | 2.48 → 2.08 | 3.08 → 1.97 | 4.46 → 2.07 | 1.66 → 1.58 | 23.6 → 22.6 |
+| `lumaviz_zoom` 1M | 2.46 → 2.11 | 3.36 → 1.79 | 4.73 → 2.16 | 1.68 → 1.69 | 26.2 → 25.2 |
+| `lumaviz_area` 1M | 2.54 → 2.29 | 3.12 → 2.03 | 4.87 → 2.18 | 1.87 → 1.80 | 22.3 → 23.4 |
+| `lumaviz_bar` 1M | 2.18 → 2.38 | 2.99 → 2.92 | 4.15 → 2.25 | 3.17 → 3.17 | 26.4 → 27.4 |
+| `lumaviz_time` 1M | 2.74 → 2.01 | 3.04 → 1.89 | 4.71 → 2.23 | 1.64 → 1.57 | 23.2 → 22.9 |
+| `lumaviz` 100k | 1.79 → 1.80 | 1.65 → 1.58 | 2.76 → 2.04 | 1.64 → 1.64 | 18.3 → 16.3 |
+
+### What it shows
+
+1. **The 1M pan and zoom gate passes on the Pixel 7 Pro**, at both scenario lengths. At the default 120 steps `main` repeats the earlier result: pan up to 9.6 ms, zoom up to 9.7 ms. With the summary, pan is 5.1 to 5.5 ms and zoom 6.0 to 7.3 ms. At 600 steps, pan and zoom are 5.1 to 5.4 ms against 5.5 to 6.4 ms.
+2. **Full redraw of all 1M points is inside the phone's budget too:** 6.6 to 7.8 ms at 120 steps, against 10.3 to 14.2 ms for `main`, and 5.3 to 5.9 ms at 600 steps, against 6.6 to 7.3 ms. On the Mac it halves, to about 2.1 ms.
+3. **Short scenarios exaggerate the phone's frame times.** At 600 steps `main` already stays under 8 ms (5.5 to 7.3). A 120-step scenario lasts about a second, so frames from before the clocks rise probably weigh more in its p95 (the bench reports percentiles, not single frames). 600 steps gives a steadier p95.
+4. **Why the summary keeps the ys and first xs:** a first version kept only the indices of each block's lowest and highest points (260 KB). It was 28 times faster back to back. Once a frame, though, every index sent a read into the 8 MB y column with cold caches, and so did the search for each column's end in x. Its p95 (7.3 ms) was worse than reading every point (6.2 ms), and on the phone it made full redraw slower: 8.3 to 10.4 ms, against 6.3 to 7.2. With the ys beside the indices and the first xs in their own list, a column reads short runs of memory, and the projection is 2 to 4 times faster once a frame.
+5. **First paint stays in line.** The summary is built during the first paint, in about 4 ms for 1M points on the phone (timed in a warm loop). First paint ranged 46 to 98 ms at 1M, against 49 to 103 ms for `main`. It was 41 to 54 ms at 100k, against a 150 ms gate; one run each, and first paint varies by 2 times between runs.
+6. **Bars on the Mac:** pan is 0.2 ms slower (2.18 to 2.38 ms, +9%). The UI thread is unchanged; the extra time is in raster, and the geometry is the same. Bar zoom is raster-bound, so it gains little there.
+7. **In landscape (891 × 411):** the phone turned during one batch of runs, which had 2.2 times as many pixel columns. Pan and zoom stayed under 8 ms at 600 steps, 3.1 to 6.2 ms with the summary and 5.3 to 5.9 ms without, so there was no clear difference at p95. The area runs in that batch were raster-bound on both builds, at about 10 ms, so they don't compare. Those runs aren't in the tables.
+8. **The scatter tooltip has not regressed since 7c836e7.** Hover UI p95 at 1M on the Mac, interleaved: 4.38 ms at 7c836e7 (4 runs), 4.20 ms on `main` (3 runs). The 3.1 ms in "Trackball and tooltip" came from an earlier session. On the phone, the tooltip still scans all 1M unsorted points on every move.
+9. **Android viewport:** the bench's `meta` line now waits for the view's size, so it shows 411 × 891 at 2.625x, not 0 × 0.
