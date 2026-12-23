@@ -10,3 +10,6 @@
 - `LvLinearAxis`: a straight axis with the arc axis's ticks, labels, formatter, colours and range bands, plus `inverted`, `tickPosition` (`LvGaugeTickPosition`: inside, outside or across the line) and `labelPosition` (`LvGaugeLabelPosition`: inside or outside).
 - The linear gauge takes `LvGaugeMarker` and `LvGaugeBar` pointers, which animate and drag as on the radial gauge, with arrow keys that follow the way the axis runs. `LvGaugeNeedle` stays radial: a linear gauge reports one as an error in debug builds and leaves it out in release builds.
 - `LvLinearAnnotation`: widgets placed by value along an axis and offset from its line.
+- `LvArcAxis` takes `tickPosition` and `labelPosition` too: ticks inside, outside or across the arc, and labels inside or outside it. The gauge shrinks its arcs to make room.
+- `LvGaugeBar.painter` (`LvGaugeBarPainter`): draws a bar along its path, an arc or a line, in place of the built-in stroke.
+- A draggable pointer is grabbed within the platform's minimum touch target (48 on Android, 44 on iOS, 24 on desktop) however small it is drawn, and its slider node and focus sit over it in a square at least that size, rather than over the whole gauge.

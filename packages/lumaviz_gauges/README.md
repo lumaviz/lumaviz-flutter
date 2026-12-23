@@ -79,13 +79,14 @@ The gauge is as long as its constraints allow (240 logical pixels when unbounded
 
 ### Arc axes
 
-An `LvArcAxis` draws a line along its arc, with ticks and labels inside it.
+An `LvArcAxis` draws a line along its arc, with ticks and labels inside it by default.
 
 - `min` and `max` set the range. `startAngle` and `sweepAngle` set the arc; a negative sweep runs anticlockwise, and 360 makes a full circle.
 - Ticks fall on round values, as on a chart axis: about `tickCount` of them, with `minorTickCount` minor ticks between each pair. Labels that would overlap are thinned.
 - `formatter:` takes any `LvFormatter<double>` from `lumaviz_core`, such as `LvNumberFormatter(suffix: ' %')`. It also formats the values screen readers announce.
 - `radius` places the axis as a fraction of the gauge's radius. Give several axes different radii to nest them, such as km/h outside and mph inside.
 - `ranges:` takes `LvRangeBand`s: coloured bands from one value to another. A band lies on the axis line and is as wide as it, unless given its own `thickness` and `offset`. Bands without a colour take the theme's green, orange and red in turn.
+- `tickPosition` and `labelPosition` put ticks `inside` the arc (the default), `outside` it or `cross`ing it, and labels `inside` or `outside`, as on a linear axis. The gauge shrinks its arcs to fit whatever sits outside them.
 
 ### Linear axes
 
@@ -108,6 +109,23 @@ Pointers sit on an axis (`axisIndex`, 0 by default) and are drawn in order, abov
 | `LvGaugeBar` | A bar along the axis line, from `origin` to the value | `origin` (the axis minimum by default), `thickness`, `offset`, `strokeCap` |
 
 `painter:` replaces a needle or marker with your own drawing. The canvas is turned so that −y points outwards (at the axis line from a marker inside it) and +x the way values increase, so one painter works at any angle and on either gauge. On a linear gauge, outwards is up on a horizontal axis and left on a vertical one.
+
+A bar's `painter:` (an `LvGaugeBarPainter`) gets the path along the middle of the bar, from its origin to its value (an arc on a radial gauge, a line on a linear one), with its thickness and colour, and draws in place of the built-in stroke: a gradient, dashes, segments.
+
+```dart
+LvGaugeBar(
+  value: level,
+  painter: (Canvas canvas, Path path, double thickness, Color color) {
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = thickness
+        ..color = color.withValues(alpha: 0.6),
+    );
+  },
+)
+```
 
 A new `value` animates over `animationDuration` (500 ms) with `animationCurve`. `Duration.zero`, or the platform's reduce-motion setting, makes pointers jump. Values past the axis ends are drawn at the ends.
 
@@ -133,7 +151,7 @@ LvGaugeMarker(
 | Home and End | The axis ends |
 | Screen reader increase and decrease | The same as the arrow keys; each draggable pointer reads as a slider |
 
-A drag that starts on a pointer takes the gesture at once, so the pointer moves rather than a list it is in. Elsewhere, drags pass through to the gauge's parents and taps to its annotations. Dragging gives the pointer focus, and the mouse shows a grab cursor over it. A focused pointer gets a ring for keyboard users.
+A touch grabs a pointer anywhere within the platform's minimum touch target around it (48 logical pixels on Android, 44 on iOS, 24 on desktop), however small it is drawn. A drag that starts on a pointer takes the gesture at once, so the pointer moves rather than a list it is in. Elsewhere, drags pass through to the gauge's parents and taps to its annotations. Dragging gives the pointer focus, and the mouse shows a grab cursor over it. A focused pointer gets a ring for keyboard users.
 
 ## Annotations
 
@@ -145,7 +163,9 @@ Colours, line widths, tick sizes and the label style come from `LvGaugeThemeData
 
 ## Accessibility
 
-The gauge reads as its `semanticLabel` ("Gauge" by default), with the values of its fixed pointers. Each draggable pointer is a slider of its own, with its value and the values that increase and decrease would give. Labels follow the platform's text size.
+The gauge reads as its `semanticLabel` ("Gauge" by default), with the values of its fixed pointers and the text of its annotations. Each draggable pointer is a slider of its own, with its value and the values that increase and decrease would give. Its node, and its keyboard focus, sit over the pointer in a square at least the platform's touch target, so exploring by touch finds each pointer where it is drawn. Labels follow the platform's text size, and the default theme's labels have at least 4.5:1 contrast on white.
+
+Both gauges are tested against Flutter's tap target, labelled target and text contrast guidelines.
 
 ## Status
 

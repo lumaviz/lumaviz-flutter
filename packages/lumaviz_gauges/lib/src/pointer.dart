@@ -81,6 +81,10 @@ sealed class LvPointer {
   final Color? color;
 
   /// Whether the user can move the pointer. Off by default.
+  ///
+  /// A touch grabs a draggable pointer anywhere within the platform's
+  /// minimum touch target around it: 48 logical pixels on Android, 44 on
+  /// iOS and 24 on desktop, however small the pointer is drawn.
   final bool draggable;
 
   /// The interval that values set by the user snap to, counted from the
