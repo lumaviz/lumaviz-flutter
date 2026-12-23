@@ -109,6 +109,13 @@ class _LegendEntryState extends State<_LegendEntry> {
                 return null;
               },
             ),
+            // On the web, Enter sends this one rather than ActivateIntent.
+            ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+              onInvoke: (ButtonActivateIntent intent) {
+                onToggle();
+                return null;
+              },
+            ),
           },
           mouseCursor: SystemMouseCursors.click,
           onShowFocusHighlight: (bool value) =>
