@@ -8,7 +8,7 @@ Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-
 flutter pub add lumaviz_gauges
 ```
 
-**[Documentation](https://lumaviz.github.io/lumaviz-flutter/gauges/)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)** · **[Example](https://pub.dev/packages/lumaviz_gauges/example)**
+**[Documentation](https://lumaviz.github.io/lumaviz-flutter/gauges/)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)** · **[Playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/radial-gauge)** · **[Example](https://pub.dev/packages/lumaviz_gauges/example)**
 
 [![A speedometer needle and a fuel bar animating to new values](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/clips/gauges.gif)](https://lumaviz.github.io/lumaviz-flutter/gauges/pointers/)
 
