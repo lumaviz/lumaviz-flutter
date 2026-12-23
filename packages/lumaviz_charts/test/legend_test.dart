@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -416,5 +417,62 @@ void main() {
     expect(item().label, 'Series 1');
     expect(LvLegendPosition.top.isHorizontal, isTrue);
     expect(LvLegendPosition.right.isHorizontal, isFalse);
+  });
+  group('accessibility guidelines', () {
+    // The guidelines read the semantics tree, and text contrast needs an
+    // opaque background behind the chart.
+    Widget onWhite(Widget chart) =>
+        ColoredBox(color: const Color(0xFFFFFFFF), child: chart);
+
+    for (final (TargetPlatform, AccessibilityGuideline) target
+        in <(TargetPlatform, AccessibilityGuideline)>[
+          (TargetPlatform.android, androidTapTargetGuideline),
+          (TargetPlatform.iOS, iOSTapTargetGuideline),
+        ]) {
+      testWidgets('items are large enough to tap on ${target.$1.name}', (
+        WidgetTester tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = target.$1;
+        final SemanticsHandle semantics = tester.ensureSemantics();
+        for (final LvLegendPosition position in LvLegendPosition.values) {
+          await tester.pumpWidget(
+            onWhite(_chart(legend: LvLegend(position: position))),
+          );
+          await expectLater(tester, meetsGuideline(target.$2));
+        }
+        semantics.dispose();
+        debugDefaultTargetPlatformOverride = null;
+      });
+    }
+
+    testWidgets('items are labelled and their text has enough contrast', (
+      WidgetTester tester,
+    ) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      await tester.pumpWidget(onWhite(_chart()));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      semantics.dispose();
+    });
+
+    testWidgets('the visible item keeps its own size', (
+      WidgetTester tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      await tester.pumpWidget(_chart());
+      final Size tile = tester.getSize(find.byType(LvLegendTile).first);
+      expect(tile.height, lessThan(48));
+      final Size target = tester.getSize(
+        find
+            .ancestor(
+              of: find.byType(LvLegendTile).first,
+              matching: find.byType(ConstrainedBox),
+            )
+            .first,
+      );
+      expect(target.height, greaterThanOrEqualTo(48));
+      expect(target.width, greaterThanOrEqualTo(48));
+      debugDefaultTargetPlatformOverride = null;
+    });
   });
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
 
@@ -123,14 +124,28 @@ class _LegendEntryState extends State<_LegendEntry> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: onToggle,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: _focused ? widget.focusColor : const Color(0x00000000),
-                ),
-                borderRadius: const BorderRadius.all(Radius.circular(3)),
+            // The item keeps its own size, centred in an area that a finger
+            // can hit.
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: legendTapTarget,
+                minHeight: legendTapTarget,
               ),
-              child: content,
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: _focused
+                          ? widget.focusColor
+                          : const Color(0x00000000),
+                    ),
+                    borderRadius: const BorderRadius.all(Radius.circular(3)),
+                  ),
+                  child: content,
+                ),
+              ),
             ),
           ),
         ),
@@ -138,3 +153,12 @@ class _LegendEntryState extends State<_LegendEntry> {
     );
   }
 }
+
+/// The smallest width and height of a legend item that toggles its series:
+/// the platform's minimum touch target, 48 on Android, 44 on iOS, and
+/// elsewhere 24, the WCAG 2.2 minimum target size.
+double get legendTapTarget => switch (defaultTargetPlatform) {
+  TargetPlatform.android || TargetPlatform.fuchsia => 48,
+  TargetPlatform.iOS => 44,
+  TargetPlatform.macOS || TargetPlatform.windows || TargetPlatform.linux => 24,
+};
