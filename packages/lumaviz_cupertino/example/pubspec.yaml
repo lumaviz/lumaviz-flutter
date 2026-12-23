@@ -1,0 +1,22 @@
+name: lumaviz_cupertino_example
+description: "An iOS-style app whose Lumaviz chart and gauge follow its Cupertino theme and system colours, through lumaviz_cupertino."
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_ui: '>=1.0.0 <3.0.0'
+  lumaviz_charts: ^0.1.0-dev.1
+  lumaviz_core: ^0.1.0-dev.1
+  lumaviz_cupertino: ^0.1.0-dev.1
+  lumaviz_gauges: ^0.1.0-dev.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

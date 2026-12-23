@@ -1,0 +1,19 @@
+name: lumaviz_gauges_example
+description: "Radial and linear gauges from lumaviz_gauges with range bands, an animated needle and bars, draggable markers and an annotation."
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  lumaviz_core: ^0.1.0-dev.1
+  lumaviz_gauges: ^0.1.0-dev.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
