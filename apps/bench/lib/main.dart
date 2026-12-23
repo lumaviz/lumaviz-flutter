@@ -5,7 +5,8 @@
 //
 // tool/run_bench.sh runs every candidate and collects the lines. Defines:
 // CANDIDATE (naive, fl_chart, columns, mapped), POINTS (default 1000000),
-// CAP_SECONDS (wall-time cap per scenario, default 20) and AUTO_EXIT. The
+// CAP_SECONDS (wall-time cap per scenario, default 20), STEPS (frames per
+// scenario, default 120; full_redraw takes half) and AUTO_EXIT. The
 // lumaviz_stream candidate runs the stream scenario in place of pan, zoom
 // and full_redraw, and lumaviz_sparklines runs scroll and refresh.
 // ignore_for_file: avoid_print
@@ -36,8 +37,9 @@ const int _points = int.fromEnvironment('POINTS', defaultValue: 1000000);
 const int _capSeconds = int.fromEnvironment('CAP_SECONDS', defaultValue: 20);
 const bool _autoExit = bool.fromEnvironment('AUTO_EXIT', defaultValue: true);
 
-/// Frames per animated scenario.
-const int _steps = 120;
+/// Frames per animated scenario. More give a steadier p95 on phones, whose
+/// clocks change speed within a second.
+const int _steps = int.fromEnvironment('STEPS', defaultValue: 120);
 
 /// Frames of the stream scenario: 10 s at 60 Hz.
 const int _streamFrames = 600;
@@ -72,6 +74,10 @@ Future<void> main() async {
   );
   await SchedulerBinding.instance.endOfFrame;
   final FlutterView view = PlatformDispatcher.instance.views.first;
+  // On Android the view's size can arrive after the first frame.
+  for (int i = 0; i < 500 && view.physicalSize.isEmpty; i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
 
   _emit(<String, Object?>{
     'type': 'meta',
@@ -79,6 +85,7 @@ Future<void> main() async {
     'label': candidate.label,
     'points': _points,
     'capSeconds': _capSeconds,
+    'steps': _steps,
     'os': Platform.operatingSystem,
     'osVersion': Platform.operatingSystemVersion,
     'cpus': Platform.numberOfProcessors,

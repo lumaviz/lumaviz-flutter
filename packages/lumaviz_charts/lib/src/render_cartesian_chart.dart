@@ -827,7 +827,7 @@ class RenderLvCartesianChart extends RenderBox
     final Float32List points = _buffers[i];
     final int n = _usesLttb(s)
         ? _lttb[i].project(data, window, points)
-        : data.project(window, points);
+        : _projectMinMax(data, window, points);
     if (n == 0) return;
     if (_y.log) _placeMissing(points, n);
     switch (s) {
@@ -893,7 +893,7 @@ class RenderLvCartesianChart extends RenderBox
     final Float32List points = _rendererPoints[i];
     final LvXYData data = _view(raw);
     final int n = switch (downsampling) {
-      LvDownsampling.minMax => data.project(window, points),
+      LvDownsampling.minMax => _projectMinMax(data, window, points),
       LvDownsampling.lttb => (_rendererLttb[i] ??= LttbProjector()).project(
         data,
         window,
@@ -902,6 +902,26 @@ class RenderLvCartesianChart extends RenderBox
     };
     if (_y.log) _placeMissing(points, n);
     return Float32List.sublistView(points, 0, 2 * n);
+  }
+
+  /// Writes [data]'s points in [window] to [out] as [LvXYData.project] does.
+  /// Large sorted [LvXYColumns] are read through a block summary of their y
+  /// values, made once per data object and revision, so each pixel column
+  /// reads about one entry per block rather than every point. Live data (an
+  /// [LvXYRingBuffer]) changes every frame and is read point by point.
+  int _projectMinMax(LvXYData data, LvXYWindow window, Float32List out) {
+    if (data is LvXYColumns &&
+        data.sortedByX &&
+        data.length >= 2 * MinMaxSummary.block1 * window.width) {
+      final _Facts facts = _factsOf(data);
+      return projectMinMax(
+        data,
+        facts.summary ??= MinMaxSummary(data.x, data.y),
+        window,
+        out,
+      );
+    }
+    return data.project(window, out);
   }
 
   // On a log y-axis, values at or below zero project to infinity. They are
@@ -1680,6 +1700,7 @@ final class _Facts {
   (double?,)? positiveX;
   (double?,)? positiveY;
   _LogView? view;
+  MinMaxSummary? summary;
 
   /// What is kept up to date for live data, carried from each revision's
   /// facts to the next.

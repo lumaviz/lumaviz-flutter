@@ -143,6 +143,148 @@ void main() {
     });
   });
 
+  group('projectMinMax', () {
+    // Compares two projections point for point, NaN with NaN.
+    void expectSameProjection(
+      Float32List a,
+      int na,
+      Float32List b,
+      int nb,
+      String reason,
+    ) {
+      expect(na, nb, reason: reason);
+      for (int k = 0; k < 2 * na; k++) {
+        if (a[k].isNaN || b[k].isNaN) {
+          expect(a[k].isNaN && b[k].isNaN, isTrue, reason: '$reason at $k');
+        } else {
+          expect(a[k], b[k], reason: '$reason at $k');
+        }
+      }
+    }
+
+    test('writes what LvXYData.project writes, over random data', () {
+      final math.Random random = math.Random(11);
+      for (int round = 0; round < 300; round++) {
+        final int n = 1 + random.nextInt(round < 150 ? 3000 : 40000);
+        final Float64List xs = Float64List(n);
+        final Float64List ys = Float64List(n);
+        double x = random.nextDouble() * 10 - 5;
+        // Some rounds repeat y values, so equal lowest and highest points
+        // must be ordered as the plain projection orders them.
+        final int levels = random.nextBool() ? 0 : 1 + random.nextInt(6);
+        for (int i = 0; i < n; i++) {
+          xs[i] = x;
+          final double r = random.nextDouble();
+          x += r < 0.1
+              ? 0
+              : (r < 0.2
+                    ? 5 * random.nextDouble()
+                    : 0.01 + random.nextDouble() * 0.2);
+          final double v = levels == 0
+              ? random.nextDouble() * 200 - 100
+              : random.nextInt(levels).toDouble();
+          final double g = random.nextDouble();
+          ys[i] = g < 0.03
+              ? double.nan
+              : g < 0.035
+              ? double.infinity
+              : g < 0.04
+              ? double.negativeInfinity
+              : v;
+        }
+        // Runs of NaN, as gaps in a line.
+        if (random.nextBool()) {
+          final int from = random.nextInt(n);
+          final int to = math.min(n, from + random.nextInt(300));
+          for (int i = from; i < to; i++) {
+            ys[i] = double.nan;
+          }
+        }
+        final LvXYColumns data = LvXYColumns(x: xs, y: ys);
+        final MinMaxSummary summary = MinMaxSummary(xs, ys);
+        for (int view = 0; view < 6; view++) {
+          final double span = xs[n - 1] - xs[0] + 1;
+          final double a = xs[0] - 1 + random.nextDouble() * span;
+          final double b = random.nextDouble() < 0.3
+              ? xs[0] - 1 + span * 2
+              : a + random.nextDouble() * (span - (a - xs[0])) + 1e-6;
+          final double y0 = random.nextDouble() * 50 - 100;
+          final double y1 = random.nextDouble() < 0.15
+              ? y0 -
+                    1 -
+                    random.nextDouble() *
+                        100 // flipped y
+              : y0 + 1 + random.nextDouble() * 150;
+          final LvXYWindow window = LvXYWindow(
+            xStart: a,
+            xEnd: b,
+            yStart: y0,
+            yEnd: y1,
+            left: random.nextDouble() * 40,
+            top: random.nextDouble() * 40,
+            width: 1 + random.nextInt(600) + random.nextDouble(),
+            height: 10 + random.nextDouble() * 400,
+          );
+          final Float32List expected = Float32List(window.capacity);
+          final Float32List actual = Float32List(window.capacity);
+          final int ne = data.project(window, expected);
+          final int na = projectMinMax(
+            data,
+            summary,
+            window,
+            actual,
+            minPerColumn: 0,
+          );
+          expectSameProjection(
+            actual,
+            na,
+            expected,
+            ne,
+            'round $round, view $view, n $n, levels $levels',
+          );
+        }
+      }
+    });
+
+    test('the summary and the default threshold leave the output alone', () {
+      final int n = 1000000;
+      final Float64List xs = Float64List(n);
+      final Float64List ys = Float64List(n);
+      for (int i = 0; i < n; i++) {
+        xs[i] = i.toDouble();
+        ys[i] = math.sin(i / 1000) * 50 + math.sin(i / 7) * 10;
+      }
+      final LvXYColumns data = LvXYColumns(x: xs, y: ys);
+      final MinMaxSummary summary = MinMaxSummary(xs, ys);
+      for (final (double a, double b) in <(double, double)>[
+        (0, 1000000),
+        (100000, 200000),
+        (499000, 501000),
+        (-10, 3000),
+      ]) {
+        final LvXYWindow window = LvXYWindow(
+          xStart: a,
+          xEnd: b,
+          yStart: -70,
+          yEnd: 70,
+          left: 40,
+          top: 8,
+          width: 760,
+          height: 540,
+        );
+        final Float32List expected = Float32List(window.capacity);
+        final Float32List actual = Float32List(window.capacity);
+        expectSameProjection(
+          actual,
+          projectMinMax(data, summary, window, actual),
+          expected,
+          data.project(window, expected),
+          'window $a to $b',
+        );
+      }
+    });
+  });
+
   group('RunningSmallest', () {
     // An LvSeriesController schedules a frame for its notification.
     TestWidgetsFlutterBinding.ensureInitialized();

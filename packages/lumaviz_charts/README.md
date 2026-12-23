@@ -32,7 +32,9 @@ Points are read where the app keeps them:
 - `LvXYIndexed(length: n, x: ..., y: ...)`: values computed by index.
 - `LvSeriesController(capacity: n).data`: the newest points of a live stream (see [Streaming](#streaming)).
 
-x must not decrease from point to point, except for scatter series. Only the visible points are read, and each pixel column keeps its first, lowest, highest and last points, so drawing cost follows the chart's width.
+x must not decrease from point to point, except for scatter series. Only the visible points are read, and each pixel column keeps its first, lowest, highest and last points, so drawing cost follows the chart's width. For large `LvXYColumns`, a summary of each block of 32 points (its lowest and highest y, about 1 MB at 1M points) lets a pixel column read whole blocks rather than every point, with the same result.
+
+A chart keeps what it learns about the points (their bounds, and that summary) while the data object and its `revision` stay the same. After changing values in your lists, pass a new `LvXYColumns` over them, which copies nothing.
 
 ## Series
 
