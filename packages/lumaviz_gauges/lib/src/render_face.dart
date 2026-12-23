@@ -6,6 +6,7 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 
 import 'axis.dart';
 import 'geometry.dart';
+import 'render_layer.dart';
 
 /// The static part of a radial gauge: axis lines, range bands, ticks and
 /// labels.
@@ -60,14 +61,14 @@ class GaugeFace extends LeafRenderObjectWidget {
 ///
 /// Labels are laid out here, once per layout; there is no widget per tick
 /// or label.
-class RenderGaugeFace extends RenderBox {
+class RenderGaugeFace extends RenderGaugeFaceBox {
   /// Creates the render object.
   RenderGaugeFace({
     required this._axes,
     required this._pads,
-    required this._theme,
-    required this._textScaler,
-    required this._textDirection,
+    required super.theme,
+    required super.textScaler,
+    required super.textDirection,
   });
 
   /// The axes to draw.
@@ -88,33 +89,6 @@ class RenderGaugeFace extends RenderBox {
     markNeedsLayout();
   }
 
-  /// The gauge tokens.
-  LvGaugeThemeData get theme => _theme;
-  LvGaugeThemeData _theme;
-  set theme(LvGaugeThemeData value) {
-    if (value == _theme) return;
-    _theme = value;
-    markNeedsLayout();
-  }
-
-  /// Scales label text.
-  TextScaler get textScaler => _textScaler;
-  TextScaler _textScaler;
-  set textScaler(TextScaler value) {
-    if (value == _textScaler) return;
-    _textScaler = value;
-    markNeedsLayout();
-  }
-
-  /// The direction of label text.
-  TextDirection get textDirection => _textDirection;
-  TextDirection _textDirection;
-  set textDirection(TextDirection value) {
-    if (value == _textDirection) return;
-    _textDirection = value;
-    markNeedsLayout();
-  }
-
   RadialFrame _frame = const RadialFrame(Offset.zero, 0);
   List<_AxisFace> _faces = const <_AxisFace>[];
 
@@ -125,41 +99,26 @@ class RenderGaugeFace extends RenderBox {
   @visibleForTesting
   List<List<String>> get debugLabels => <List<String>>[
     for (final _AxisFace f in _faces)
-      <String>[for (final _Label l in f.shown) l.painter.plainText],
+      <String>[for (final GaugeLabel l in f.shown) l.painter.plainText],
   ];
-
-  /// How many times this has painted.
-  @visibleForTesting
-  int get debugPaintCount => _debugPaintCount;
-  int _debugPaintCount = 0;
-
-  @override
-  bool get isRepaintBoundary => true;
-
-  @override
-  bool get sizedByParent => true;
-
-  @override
-  Size computeDryLayout(covariant BoxConstraints constraints) =>
-      constraints.biggest;
 
   @override
   void performLayout() {
     _frame = RadialFrame.fit(size, _axes, _pads);
-    _disposeLabels();
+    disposeLabels();
     _faces = <_AxisFace>[for (final LvArcAxis a in _axes) _layoutAxis(a)];
   }
 
   _AxisFace _layoutAxis(LvArcAxis axis) {
     final ArcScale scale = ArcScale(axis);
     final double outer = axis.radius * _frame.radius;
-    final double line = axis.lineWidth ?? _theme.axisLineWidth;
+    final double line = axis.lineWidth ?? theme.axisLineWidth;
     final double tickStart = outer - (axis.showAxisLine ? line : 0);
     final bool ticks = axis.showTicks && scale.ticks.isNotEmpty;
     final double labelStart =
-        tickStart - (ticks ? _theme.tickLength : 0) - _theme.labelGap;
-    final TextStyle style = _theme.labelStyle.merge(axis.labelStyle);
-    final List<_Label> labels = <_Label>[
+        tickStart - (ticks ? theme.tickLength : 0) - theme.labelGap;
+    final TextStyle style = theme.labelStyle.merge(axis.labelStyle);
+    final List<GaugeLabel> labels = <GaugeLabel>[
       if (axis.showLabels)
         for (final double t in scale.ticks) _place(scale, t, style, labelStart),
     ];
@@ -168,24 +127,23 @@ class RenderGaugeFace extends RenderBox {
       outer: outer,
       line: line,
       tickStart: tickStart,
-      labels: labels,
-      shown: _thin(labels),
+      shown: thinLabels(labels, theme.labelGap),
     );
   }
 
-  _Label _place(ArcScale scale, double tick, TextStyle style, double start) {
-    final TextPainter painter = TextPainter(
-      text: TextSpan(text: scale.format(tick), style: style),
-      textDirection: _textDirection,
-      textScaler: _textScaler,
-      maxLines: 1,
-    )..layout();
+  GaugeLabel _place(
+    ArcScale scale,
+    double tick,
+    TextStyle style,
+    double start,
+  ) {
+    final TextPainter painter = label(scale.format(tick), style);
     final Offset dir = direction(scale.angleOf(tick));
     // Move the label in until its edge, not its centre, touches the circle,
     // but never past the centre on a gauge too small for its labels.
     final double half =
         dir.dx.abs() * painter.width / 2 + dir.dy.abs() * painter.height / 2;
-    return _Label(
+    return GaugeLabel(
       painter,
       Rect.fromCenter(
         center: _frame.center + dir * math.max(0, start - half),
@@ -195,42 +153,11 @@ class RenderGaugeFace extends RenderBox {
     );
   }
 
-  /// Every k-th label, for the smallest k at which none overlap.
-  List<_Label> _thin(List<_Label> labels) {
-    final double gap = _theme.labelGap / 2;
-    for (int k = 1; k < labels.length; k++) {
-      bool fits = true;
-      for (int j = k; j < labels.length && fits; j += k) {
-        fits = !labels[j - k].rect.inflate(gap).overlaps(labels[j].rect);
-      }
-      if (fits) {
-        return <_Label>[for (int j = 0; j < labels.length; j += k) labels[j]];
-      }
-    }
-    return labels.take(1).toList();
-  }
-
-  void _disposeLabels() {
-    for (final _AxisFace f in _faces) {
-      for (final _Label l in f.labels) {
-        l.painter.dispose();
-      }
-    }
-  }
-
   @override
-  void paint(PaintingContext context, Offset offset) {
-    assert(() {
-      _debugPaintCount++;
-      return true;
-    }());
-    final Canvas canvas = context.canvas;
-    canvas.save();
-    canvas.translate(offset.dx, offset.dy);
+  void paintFace(Canvas canvas) {
     for (final _AxisFace face in _faces) {
       _paintAxis(canvas, face);
     }
-    canvas.restore();
   }
 
   void _paintAxis(Canvas canvas, _AxisFace face) {
@@ -247,7 +174,7 @@ class RenderGaugeFace extends RenderBox {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = face.line
-          ..color = axis.lineColor ?? _theme.axisLineColor,
+          ..color = axis.lineColor ?? theme.axisLineColor,
       );
     }
     for (int i = 0; i < axis.ranges.length; i++) {
@@ -261,7 +188,7 @@ class RenderGaugeFace extends RenderBox {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = band.thickness ?? face.line
-          ..color = band.color ?? _theme.rangeColor(i),
+          ..color = band.color ?? theme.rangeColor(i),
       );
     }
     if (axis.showTicks) {
@@ -269,22 +196,22 @@ class RenderGaugeFace extends RenderBox {
         canvas,
         face,
         face.scale.minorTicks,
-        _theme.minorTickLength,
+        theme.minorTickLength,
         Paint()
-          ..strokeWidth = _theme.minorTickWidth
-          ..color = _theme.minorTickColor,
+          ..strokeWidth = theme.minorTickWidth
+          ..color = theme.minorTickColor,
       );
       _paintTicks(
         canvas,
         face,
         face.scale.ticks,
-        _theme.tickLength,
+        theme.tickLength,
         Paint()
-          ..strokeWidth = _theme.tickWidth
-          ..color = _theme.tickColor,
+          ..strokeWidth = theme.tickWidth
+          ..color = theme.tickColor,
       );
     }
-    for (final _Label label in face.shown) {
+    for (final GaugeLabel label in face.shown) {
       label.painter.paint(canvas, label.rect.topLeft);
     }
   }
@@ -306,12 +233,6 @@ class RenderGaugeFace extends RenderBox {
         paint,
       );
     }
-  }
-
-  @override
-  void dispose() {
-    _disposeLabels();
-    super.dispose();
   }
 }
 
@@ -342,7 +263,6 @@ final class _AxisFace {
     required this.outer,
     required this.line,
     required this.tickStart,
-    required this.labels,
     required this.shown,
   });
 
@@ -357,16 +277,6 @@ final class _AxisFace {
   /// The radius where ticks start.
   final double tickStart;
 
-  /// Every label, laid out.
-  final List<_Label> labels;
-
   /// The labels left after thinning.
-  final List<_Label> shown;
-}
-
-final class _Label {
-  _Label(this.painter, this.rect);
-
-  final TextPainter painter;
-  final Rect rect;
+  final List<GaugeLabel> shown;
 }

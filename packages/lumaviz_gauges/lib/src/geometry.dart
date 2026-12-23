@@ -27,54 +27,39 @@ Offset direction(double degrees) {
 double angleOf(Offset vector) =>
     math.atan2(vector.dx, -vector.dy) * 180 / math.pi;
 
-/// An [LvArcAxis] resolved for drawing: how values map to angles, and its
-/// ticks and labels.
-final class ArcScale {
-  /// Resolves [axis].
-  factory ArcScale(LvArcAxis axis) {
-    final double step = LvTicks.step(
-      axis.min,
-      axis.max,
-      count: math.max(1, axis.tickCount),
-    );
-    final LvLinearScale map = LvLinearScale(
-      domain: (axis.min, axis.max),
-      range: (axis.startAngle, axis.startAngle + axis.sweepAngle),
-      clamp: true,
-    );
-    List<double> ticks = axis.tickCount == 0
-        ? const <double>[]
-        : map.ticks(count: axis.tickCount);
-    // On a full circle the maximum lands on the minimum.
-    if (axis.sweepAngle.abs() == 360 &&
-        ticks.length > 1 &&
-        ticks.first == axis.min &&
-        ticks.last == axis.max) {
-      ticks = ticks.sublist(0, ticks.length - 1);
-    }
-    return ArcScale._(
-      axis,
-      map,
-      step,
-      ticks,
-      _minorTicks(axis, step),
-      axis.formatter?.format ?? LvNumberFormatter.forStep(step).format,
-    );
+/// The values along a gauge axis: its range, round major ticks, minor ticks
+/// between them, and how labels and screen readers show values.
+///
+/// Shared by both gauges; the arc and linear scales add where values go.
+base class GaugeScale {
+  /// Resolves the values of an axis from [min] to [max] with about
+  /// [tickCount] major ticks and [minorTickCount] minor ticks between two
+  /// major ones. With [dropEndTick], a last tick on [max] is left out
+  /// when the first one is on [min], as where a full circle's ends meet.
+  GaugeScale({
+    required this.min,
+    required this.max,
+    required int tickCount,
+    required this.minorTickCount,
+    required this.formatter,
+    bool dropEndTick = false,
+  }) : step = LvTicks.step(min, max, count: math.max(1, tickCount)),
+       ticks = _majorTicks(min, max, tickCount, dropEndTick) {
+    minorTicks = _minorTicks(min, max, tickCount, minorTickCount, step);
+    format = formatter?.format ?? LvNumberFormatter.forStep(step).format;
   }
 
-  ArcScale._(
-    this.axis,
-    this._map,
-    this.step,
-    this.ticks,
-    this.minorTicks,
-    this.format,
-  );
+  /// The value at the start of the axis.
+  final double min;
 
-  /// The axis this resolves.
-  final LvArcAxis axis;
+  /// The value at the end of the axis.
+  final double max;
 
-  final LvLinearScale _map;
+  /// How many minor ticks sit between two major ticks.
+  final int minorTickCount;
+
+  /// The axis's own formatter, if it has one.
+  final LvFormatter<double>? formatter;
 
   /// The distance between major ticks.
   final double step;
@@ -83,36 +68,88 @@ final class ArcScale {
   final List<double> ticks;
 
   /// The minor tick values, between and around the major ones.
-  final List<double> minorTicks;
+  late final List<double> minorTicks;
 
   /// Formats a value as the labels do.
-  final String Function(double value) format;
+  late final String Function(double value) format;
 
   /// The distance between minor ticks (the major step when there are none):
   /// how far an arrow key moves a pointer without its own step.
-  double get minorStep => step / (axis.minorTickCount + 1);
-
-  /// The angle of [value], clamped to the axis.
-  double angleOf(double value) => _map.map(value);
+  double get minorStep => step / (minorTickCount + 1);
 
   /// [value] clamped to the axis.
-  double clamp(double value) => value.clamp(axis.min, axis.max);
+  double clamp(double value) => value.clamp(min, max);
+
+  /// How far along the axis [value] is, from 0 to 1, clamped.
+  double fractionOf(double value) =>
+      ((value - min) / (max - min)).clamp(0.0, 1.0);
 
   /// The value [fraction] of the way along the axis.
   double valueAt(double fraction) =>
-      axis.min + fraction.clamp(0.0, 1.0) * (axis.max - axis.min);
+      min + fraction.clamp(0.0, 1.0) * (max - min);
 
-  static List<double> _minorTicks(LvArcAxis axis, double step) {
-    final int n = axis.minorTickCount;
-    if (n == 0 || axis.tickCount == 0) return const <double>[];
+  static List<double> _majorTicks(
+    double min,
+    double max,
+    int tickCount,
+    bool dropEndTick,
+  ) {
+    if (tickCount == 0) return const <double>[];
+    final List<double> ticks = LvTicks.linear(min, max, count: tickCount);
+    if (dropEndTick &&
+        ticks.length > 1 &&
+        ticks.first == min &&
+        ticks.last == max) {
+      return ticks.sublist(0, ticks.length - 1);
+    }
+    return ticks;
+  }
+
+  static List<double> _minorTicks(
+    double min,
+    double max,
+    int tickCount,
+    int n,
+    double step,
+  ) {
+    if (n == 0 || tickCount == 0) return const <double>[];
     final double minor = step / (n + 1);
-    final int first = (axis.min / minor - 1e-9).ceil();
-    final int last = (axis.max / minor + 1e-9).floor();
+    final int first = (min / minor - 1e-9).ceil();
+    final int last = (max / minor + 1e-9).floor();
     return <double>[
       for (int k = first; k <= last; k++)
         if (k % (n + 1) != 0) k * minor,
     ];
   }
+}
+
+/// An [LvArcAxis] resolved for drawing: how values map to angles, and its
+/// ticks and labels.
+final class ArcScale extends GaugeScale {
+  /// Resolves [axis].
+  ArcScale(this.axis)
+    : _map = LvLinearScale(
+        domain: (axis.min, axis.max),
+        range: (axis.startAngle, axis.startAngle + axis.sweepAngle),
+        clamp: true,
+      ),
+      super(
+        min: axis.min,
+        max: axis.max,
+        tickCount: axis.tickCount,
+        minorTickCount: axis.minorTickCount,
+        formatter: axis.formatter,
+        // On a full circle the maximum lands on the minimum.
+        dropEndTick: axis.sweepAngle.abs() == 360,
+      );
+
+  /// The axis this resolves.
+  final LvArcAxis axis;
+
+  final LvLinearScale _map;
+
+  /// The angle of [value], clamped to the axis.
+  double angleOf(double value) => _map.map(value);
 }
 
 /// Where a radial gauge sits in its box: its centre, and its radius in

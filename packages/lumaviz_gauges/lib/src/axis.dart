@@ -39,7 +39,8 @@ final class LvRangeBand {
   final double? thickness;
 
   /// How far the band's middle sits inside the axis line's middle, in
-  /// logical pixels. Negative values move it outwards.
+  /// logical pixels. Negative values move it outwards. On a linear gauge,
+  /// inside is below a horizontal line and right of a vertical one.
   final double offset;
 
   @override
@@ -181,6 +182,164 @@ final class LvArcAxis {
     showAxisLine,
     showTicks,
     showLabels,
+    lineColor,
+    lineWidth,
+    labelStyle,
+    Object.hashAll(ranges),
+  );
+}
+
+/// Where the ticks of an [LvLinearAxis] sit, against its axis line.
+///
+/// Inside is the side that a positive pointer or band `offset` moves to:
+/// below a horizontal [LvLinearGauge]'s line and right of a vertical one's.
+enum LvGaugeTickPosition {
+  /// Ticks start at the line's inside edge and reach away from it.
+  inside,
+
+  /// Ticks start at the line's outside edge and reach away from it.
+  outside,
+
+  /// Ticks cross the line, centred on it, and reach half their length past
+  /// each edge.
+  cross,
+}
+
+/// Which side of its axis line the labels of an [LvLinearAxis] sit on.
+///
+/// Inside is the side that a positive pointer or band `offset` moves to:
+/// below a horizontal [LvLinearGauge]'s line and right of a vertical one's.
+enum LvGaugeLabelPosition {
+  /// Labels sit on the inside, past any ticks there.
+  inside,
+
+  /// Labels sit on the outside, past any ticks there.
+  outside,
+}
+
+/// An axis drawn along a straight line of an [LvLinearGauge]: a line, ticks,
+/// labels and range bands.
+///
+/// The gauge sets the line's direction. A horizontal axis runs from left to
+/// right, or from right to left when the ambient [Directionality] is
+/// right-to-left, and a vertical axis runs from bottom to top. [inverted]
+/// reverses either.
+///
+/// ```dart
+/// const LvLinearAxis(); // 0 to 100, ticks and labels inside
+/// const LvLinearAxis(min: -20, max: 40, labelPosition: LvGaugeLabelPosition.outside)
+/// const LvLinearAxis(max: 10, inverted: true); // a depth gauge, top down
+/// ```
+///
+/// Ticks fall on round values, as on a chart axis: steps of 1, 2 or 5 times
+/// a power of ten, about [tickCount] of them.
+@immutable
+final class LvLinearAxis {
+  /// Creates a linear axis.
+  const LvLinearAxis({
+    this.min = 0,
+    this.max = 100,
+    this.inverted = false,
+    this.tickCount = 10,
+    this.minorTickCount = 4,
+    this.formatter,
+    this.showAxisLine = true,
+    this.showTicks = true,
+    this.showLabels = true,
+    this.tickPosition = LvGaugeTickPosition.inside,
+    this.labelPosition = LvGaugeLabelPosition.inside,
+    this.lineColor,
+    this.lineWidth,
+    this.labelStyle,
+    this.ranges = const <LvRangeBand>[],
+  }) : assert(min < max, 'min must be below max'),
+       assert(tickCount >= 0, 'tickCount must not be negative'),
+       assert(minorTickCount >= 0, 'minorTickCount must not be negative'),
+       assert(lineWidth == null || lineWidth >= 0, 'lineWidth is negative');
+
+  /// The value at the start of the axis.
+  final double min;
+
+  /// The value at the end of the axis.
+  final double max;
+
+  /// Whether values grow the other way: from right to left (left to right
+  /// in right-to-left text) on a horizontal gauge, and from top to bottom
+  /// on a vertical one.
+  final bool inverted;
+
+  /// About how many major ticks to show; see [LvTicks.linear]. 0 shows none.
+  final int tickCount;
+
+  /// How many minor ticks to show between two major ticks.
+  final int minorTickCount;
+
+  /// Formats tick labels and the values screen readers announce. When null,
+  /// labels get just enough decimals for the tick step.
+  final LvFormatter<double>? formatter;
+
+  /// Whether to draw the axis line. A hidden line keeps its room: bands and
+  /// bars still sit there, and ticks start at its edges.
+  final bool showAxisLine;
+
+  /// Whether to draw major and minor ticks.
+  final bool showTicks;
+
+  /// Whether to draw tick labels. Labels that would overlap are thinned to
+  /// every second, third … label.
+  final bool showLabels;
+
+  /// Where ticks sit against the axis line.
+  final LvGaugeTickPosition tickPosition;
+
+  /// Which side of the axis line labels sit on.
+  final LvGaugeLabelPosition labelPosition;
+
+  /// The axis line's colour. When null, [LvGaugeThemeData.axisLineColor].
+  final Color? lineColor;
+
+  /// The axis line's width, which range bands and bars on this axis take by
+  /// default. When null, [LvGaugeThemeData.axisLineWidth].
+  final double? lineWidth;
+
+  /// Merged over [LvGaugeThemeData.labelStyle] for this axis's labels.
+  final TextStyle? labelStyle;
+
+  /// Coloured bands along the axis, drawn in order.
+  final List<LvRangeBand> ranges;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LvLinearAxis &&
+      other.min == min &&
+      other.max == max &&
+      other.inverted == inverted &&
+      other.tickCount == tickCount &&
+      other.minorTickCount == minorTickCount &&
+      other.formatter == formatter &&
+      other.showAxisLine == showAxisLine &&
+      other.showTicks == showTicks &&
+      other.showLabels == showLabels &&
+      other.tickPosition == tickPosition &&
+      other.labelPosition == labelPosition &&
+      other.lineColor == lineColor &&
+      other.lineWidth == lineWidth &&
+      other.labelStyle == labelStyle &&
+      listEquals(other.ranges, ranges);
+
+  @override
+  int get hashCode => Object.hash(
+    min,
+    max,
+    inverted,
+    tickCount,
+    minorTickCount,
+    formatter,
+    showAxisLine,
+    showTicks,
+    showLabels,
+    tickPosition,
+    labelPosition,
     lineColor,
     lineWidth,
     labelStyle,

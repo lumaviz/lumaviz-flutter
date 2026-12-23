@@ -135,4 +135,65 @@ void main() {
       ],
     );
   });
+
+  test('LvLinearAxis has value equality', () {
+    _expectValueEquality(
+      const LvLinearAxis(ranges: <LvRangeBand>[LvRangeBand(from: 0, to: 1)]),
+      LvLinearAxis(ranges: <LvRangeBand>[LvRangeBand(from: 0, to: 1)]),
+      const <Object>[
+        LvLinearAxis(min: -1),
+        LvLinearAxis(max: 50),
+        LvLinearAxis(inverted: true),
+        LvLinearAxis(tickCount: 4),
+        LvLinearAxis(minorTickCount: 1),
+        LvLinearAxis(formatter: LvNumberFormatter(decimals: 1)),
+        LvLinearAxis(showAxisLine: false),
+        LvLinearAxis(showTicks: false),
+        LvLinearAxis(showLabels: false),
+        LvLinearAxis(tickPosition: LvGaugeTickPosition.cross),
+        LvLinearAxis(labelPosition: LvGaugeLabelPosition.outside),
+        LvLinearAxis(lineColor: Color(0xFF000000)),
+        LvLinearAxis(lineWidth: 1),
+        LvLinearAxis(labelStyle: TextStyle(fontSize: 20)),
+        LvLinearAxis(),
+        LvArcAxis(),
+      ],
+    );
+  });
+
+  test('LvLinearAxis checks its arguments', () {
+    expect(() => LvLinearAxis(min: 1, max: 1), throwsAssertionError);
+    expect(() => LvLinearAxis(tickCount: -1), throwsAssertionError);
+    expect(() => LvLinearAxis(minorTickCount: -1), throwsAssertionError);
+    expect(() => LvLinearAxis(lineWidth: -1), throwsAssertionError);
+    expect(const LvLinearAxis(lineWidth: 0).lineWidth, 0);
+  });
+
+  test('LvLinearAnnotation has value equality', () {
+    const Widget child = SizedBox();
+    _expectValueEquality(
+      const LvLinearAnnotation(child: child, value: 1),
+      const LvLinearAnnotation(child: child, value: 1),
+      const <Object>[
+        LvLinearAnnotation(child: SizedBox(width: 1), value: 1),
+        LvLinearAnnotation(child: child, value: 2),
+        LvLinearAnnotation(child: child, value: 1, axisIndex: 1),
+        LvLinearAnnotation(child: child, value: 1, offset: 4),
+        LvLinearAnnotation(
+          child: child,
+          value: 1,
+          alignment: Alignment.topLeft,
+        ),
+      ],
+    );
+    expect(
+      () => LvLinearAnnotation(child: child, value: 0, axisIndex: -1),
+      throwsAssertionError,
+    );
+  });
+
+  test('LvLinearGauge checks its spacing', () {
+    expect(() => LvLinearGauge(axisSpacing: -1), throwsAssertionError);
+    expect(const LvLinearGauge(axisSpacing: 0).axisSpacing, 0);
+  });
 }

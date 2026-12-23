@@ -3,8 +3,9 @@ import 'package:flutter/widgets.dart';
 /// Paints a pointer in place of its built-in shape.
 ///
 /// The canvas is turned so that the pointer always looks the same: −y
-/// points towards the axis line (outwards on a radial gauge), and +x points
-/// the way values increase. For an [LvGaugeMarker] the origin is the
+/// points outwards (away from the centre of a radial gauge, up on a
+/// horizontal linear gauge and left on a vertical one), so towards the axis
+/// line from a pointer inside it, and +x points the way values increase. For an [LvGaugeMarker] the origin is the
 /// marker's centre and [size] is `size × size`. For an [LvGaugeNeedle] the
 /// origin is the gauge's centre and [size] is the needle's width and length,
 /// so the tip is at `(0, -size.height)`.
@@ -19,8 +20,8 @@ typedef LvPointerPainter = void Function(Canvas canvas, Size size, Color color);
 /// Shows a value on a gauge axis: an [LvGaugeNeedle], [LvGaugeMarker] or
 /// [LvGaugeBar].
 ///
-/// Pointers animate to a new [value] (see
-/// [LvRadialGauge.animationDuration]). A [draggable] pointer can also be
+/// Pointers animate to a new [value] (see [LvRadialGauge.animationDuration]
+/// and [LvLinearGauge.animationDuration]). A [draggable] pointer can also be
 /// moved by the user, with a finger, the mouse, the arrow keys or a screen
 /// reader, and reports the new value through [onChanged]. The gauge
 /// does not change [value] itself: rebuild it with the reported value, as
@@ -88,7 +89,8 @@ sealed class LvPointer {
 
 /// A needle from the gauge's centre towards the value, with a round hub.
 ///
-/// Needles are for radial gauges.
+/// Needles are for radial gauges. An [LvLinearGauge] reports one as an
+/// error in debug builds, and leaves it out in release builds.
 ///
 /// ```dart
 /// LvGaugeNeedle(value: speed)
@@ -188,7 +190,8 @@ final class LvGaugeMarker extends LvPointer {
   final double size;
 
   /// How far the marker's centre sits inside the axis line's middle, in
-  /// logical pixels. Negative values move it outwards.
+  /// logical pixels. Negative values move it outwards. On a linear gauge,
+  /// inside is below a horizontal line and right of a vertical one.
   final double offset;
 
   /// Paints the marker in place of [shape].
@@ -208,7 +211,7 @@ final class LvGaugeMarker extends LvPointer {
 }
 
 /// A bar along the axis line from [origin] to the value: a progress arc on a
-/// radial gauge.
+/// radial gauge, and a progress bar on a linear one.
 ///
 /// ```dart
 /// LvGaugeBar(value: progress, strokeCap: StrokeCap.round)
@@ -238,7 +241,8 @@ final class LvGaugeBar extends LvPointer {
   final double? thickness;
 
   /// How far the bar's middle sits inside the axis line's middle, in logical
-  /// pixels. Negative values move it outwards.
+  /// pixels. Negative values move it outwards. On a linear gauge, inside is
+  /// below a horizontal line and right of a vertical one.
   final double offset;
 
   /// How the bar's ends are drawn. [StrokeCap.round] reaches half the
