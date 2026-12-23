@@ -8,7 +8,7 @@ Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-
 flutter pub add lumaviz_cupertino
 ```
 
-**[Documentation](https://lumaviz.github.io/lumaviz-flutter/theming/#cupertino-apps)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)** · **[Example](https://pub.dev/packages/lumaviz_cupertino/example)**
+**[Documentation](https://lumaviz.github.io/lumaviz-flutter/theming/#cupertino-apps)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)** · **[Playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart)** · **[Example](https://pub.dev/packages/lumaviz_cupertino/example)**
 
 ## Usage
 

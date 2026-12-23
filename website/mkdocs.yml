@@ -72,6 +72,7 @@ nav:
   - Home: index.md
   - Getting started: getting-started.md
   - Live gallery: gallery.md
+  - Playground: https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart
   - Charts:
       - Overview: charts/index.md
       - Line, area, bar, scatter, step: charts/series.md

@@ -19,3 +19,6 @@ apps/bench/results/*.log
 
 # Docs site build output
 website/site/
+
+# Claude Code agent worktrees
+.claude/worktrees/
