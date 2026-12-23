@@ -182,6 +182,33 @@ final class LinearMetrics {
       Object.hash(orientation, Object.hashAll(lanes), endPad, spacing);
 }
 
+/// Where [pointer], on the axis at [axisIndex] resolved by [scale], is
+/// grabbed and ringed when it shows [value], and the radius of that spot: a
+/// marker's centre or a bar's end. [lineWidth] is the theme's axis line
+/// width. Needles, which linear gauges leave out, get the spot on the line.
+(Offset, double) linearHandle(
+  LinearFrame frame,
+  LinearAxisScale scale,
+  int axisIndex,
+  LvPointer pointer,
+  double value,
+  double lineWidth,
+) {
+  final double main = frame.along(scale.fractionOf(value), scale.reversed);
+  final double cross = frame.lines[axisIndex];
+  return switch (pointer) {
+    LvGaugeMarker(:final double offset, :final double size) => (
+      frame.point(main, cross + offset),
+      size / 2,
+    ),
+    LvGaugeBar(:final double offset, :final double? thickness) => (
+      frame.point(main, cross + offset),
+      (thickness ?? lineWidthOf(scale.axis, lineWidth)) / 2,
+    ),
+    LvGaugeNeedle() => (frame.point(main, cross), 0.0),
+  };
+}
+
 /// The room an axis's labels need: [across] its line (the tallest label on
 /// a horizontal axis, the widest on a vertical one), and [along] it past
 /// the line's ends (half the larger of the end labels).

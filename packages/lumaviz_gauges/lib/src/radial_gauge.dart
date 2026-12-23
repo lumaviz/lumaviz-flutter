@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
@@ -107,6 +109,35 @@ class _LvRadialGaugeState extends GaugeState<LvRadialGauge> {
     TextDirection textDirection,
   ) => (right: textDirection != TextDirection.rtl, up: true);
 
+  // Labels outside an axis need text layout to know how far they reach, so
+  // that is kept until something it depends on changes, rather than
+  // measured on every rebuild (such as each step of a drag).
+  List<double> _outsideLabels = const <double>[];
+  (List<LvArcAxis>, TextStyle, TextScaler, TextDirection)? _labelKey;
+
+  List<double> _outsideLabelReach(
+    TextStyle style,
+    TextScaler textScaler,
+    TextDirection textDirection,
+  ) {
+    final (List<LvArcAxis>, TextStyle, TextScaler, TextDirection)? key =
+        _labelKey;
+    if (key == null ||
+        !listEquals(key.$1, widget.axes) ||
+        key.$2 != style ||
+        key.$3 != textScaler ||
+        key.$4 != textDirection) {
+      _outsideLabels = measureOutsideLabels(
+        widget.axes,
+        style,
+        textScaler,
+        textDirection,
+      );
+      _labelKey = (widget.axes, style, textScaler, textDirection);
+    }
+    return _outsideLabels;
+  }
+
   bool _debugCheckConfig() {
     if (widget.axes.isEmpty) {
       throw FlutterError('LvRadialGauge needs at least one axis.');
@@ -120,25 +151,36 @@ class _LvRadialGaugeState extends GaugeState<LvRadialGauge> {
     final LvGaugeThemeData theme = LvTheme.of(context).gauge;
     final TextDirection textDirection =
         Directionality.maybeOf(context) ?? TextDirection.ltr;
-    final List<double> pads = outerPads(
+    final TextScaler textScaler =
+        MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling;
+    final List<double> bands = outerPads(
       widget.axes,
       widget.pointers,
       theme.axisLineWidth,
     );
+    final List<double> ticks = tickPads(
+      widget.axes,
+      theme,
+      _outsideLabelReach(theme.labelStyle, textScaler, textDirection),
+    );
+    final List<double> pads = <double>[
+      for (int i = 0; i < bands.length; i++) math.max(bands[i], ticks[i]),
+    ];
     return buildGauge(
       textDirection: textDirection,
       delegate: _RadialLayout(
         axes: widget.axes,
         pads: pads,
         annotations: widget.annotations,
+        pointers: widget.pointers,
         controls: draggable,
+        lineWidth: theme.axisLineWidth,
       ),
       face: GaugeFace(
         axes: widget.axes,
         pads: pads,
         theme: theme,
-        textScaler:
-            MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling,
+        textScaler: textScaler,
         textDirection: textDirection,
       ),
       annotations: <Widget>[
@@ -167,7 +209,9 @@ class _RadialLayout extends GaugeLayoutDelegate {
     required this.axes,
     required this.pads,
     required this.annotations,
+    required super.pointers,
     required super.controls,
+    required super.lineWidth,
   });
 
   final List<LvArcAxis> axes;
@@ -177,6 +221,18 @@ class _RadialLayout extends GaugeLayoutDelegate {
   @override
   Size getSize(BoxConstraints constraints) =>
       RadialFrame.sizeFor(constraints, axes);
+
+  @override
+  (Offset, double) handleAt(Size size, LvPointer pointer) {
+    final ArcScale scale = ArcScale(axes[pointer.axisIndex]);
+    return radialHandle(
+      RadialFrame.fit(size, axes, pads),
+      scale,
+      pointer,
+      scale.clamp(pointer.value),
+      lineWidth,
+    );
+  }
 
   @override
   void placeAnnotations(Size size) {

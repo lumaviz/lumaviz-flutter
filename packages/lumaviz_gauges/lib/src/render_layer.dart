@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart'
@@ -20,6 +20,16 @@ import 'pointer.dart';
 // What the radial and linear gauges' two layers have in common. Each gauge
 // paints its face (axes, bands, ticks, labels) in one repaint boundary and
 // its pointers in another, so a moving pointer never repaints the face.
+
+/// The smallest area, in logical pixels square, that grabs a draggable
+/// pointer and that screen readers show for it: the platform's minimum touch
+/// target, 48 on Android, 44 on iOS, and elsewhere 24, the WCAG 2.2 minimum
+/// target size.
+double get gaugeTapTarget => switch (defaultTargetPlatform) {
+  TargetPlatform.android || TargetPlatform.fuchsia => 48,
+  TargetPlatform.iOS => 44,
+  TargetPlatform.macOS || TargetPlatform.windows || TargetPlatform.linux => 24,
+};
 
 /// Called with the index of a pointer in the gauge's list.
 typedef PointerCallback = void Function(int pointer);
@@ -197,9 +207,9 @@ abstract class RenderGaugePointerBox extends RenderBox
       ..onEnd = _endDrag;
   }
 
-  /// The radius around a pointer's handle that a touch grabs it within: half
-  /// of the 48 logical pixel minimum touch target.
-  static const double hitRadius = 24;
+  /// The radius around a pointer's handle that a touch grabs it within:
+  /// half of [gaugeTapTarget], however small the pointer is drawn.
+  static double get hitRadius => gaugeTapTarget / 2;
 
   /// The pointers, in paint order.
   List<LvPointer> get pointers => _pointers;

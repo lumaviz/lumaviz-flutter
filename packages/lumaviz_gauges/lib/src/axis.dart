@@ -70,7 +70,8 @@ final class LvRangeBand {
 ///
 /// Ticks fall on round values, as on a chart axis: steps of 1, 2 or 5 times
 /// a power of ten, about [tickCount] of them. Ticks and labels sit inside
-/// the axis line.
+/// the axis line unless [tickPosition] and [labelPosition] put them
+/// outside it, where the gauge leaves room for them.
 @immutable
 final class LvArcAxis {
   /// Creates an arc axis.
@@ -86,6 +87,8 @@ final class LvArcAxis {
     this.showAxisLine = true,
     this.showTicks = true,
     this.showLabels = true,
+    this.tickPosition = LvGaugeTickPosition.inside,
+    this.labelPosition = LvGaugeLabelPosition.inside,
     this.lineColor,
     this.lineWidth,
     this.labelStyle,
@@ -137,6 +140,14 @@ final class LvArcAxis {
   /// every second, third … label.
   final bool showLabels;
 
+  /// Where ticks sit against the axis line: inside it, towards the centre
+  /// (the default), outside it, or across it.
+  final LvGaugeTickPosition tickPosition;
+
+  /// Which side of the axis line labels sit on: inside, towards the centre
+  /// (the default), or outside.
+  final LvGaugeLabelPosition labelPosition;
+
   /// The axis line's colour. When null, [LvGaugeThemeData.axisLineColor].
   final Color? lineColor;
 
@@ -164,6 +175,8 @@ final class LvArcAxis {
       other.showAxisLine == showAxisLine &&
       other.showTicks == showTicks &&
       other.showLabels == showLabels &&
+      other.tickPosition == tickPosition &&
+      other.labelPosition == labelPosition &&
       other.lineColor == lineColor &&
       other.lineWidth == lineWidth &&
       other.labelStyle == labelStyle &&
@@ -182,6 +195,8 @@ final class LvArcAxis {
     showAxisLine,
     showTicks,
     showLabels,
+    tickPosition,
+    labelPosition,
     lineColor,
     lineWidth,
     labelStyle,
@@ -189,10 +204,12 @@ final class LvArcAxis {
   );
 }
 
-/// Where the ticks of an [LvLinearAxis] sit, against its axis line.
+/// Where the ticks of an [LvArcAxis] or [LvLinearAxis] sit, against its axis
+/// line.
 ///
 /// Inside is the side that a positive pointer or band `offset` moves to:
-/// below a horizontal [LvLinearGauge]'s line and right of a vertical one's.
+/// towards the centre of an [LvRadialGauge], below a horizontal
+/// [LvLinearGauge]'s line and right of a vertical one's.
 enum LvGaugeTickPosition {
   /// Ticks start at the line's inside edge and reach away from it.
   inside,
@@ -205,10 +222,12 @@ enum LvGaugeTickPosition {
   cross,
 }
 
-/// Which side of its axis line the labels of an [LvLinearAxis] sit on.
+/// Which side of its axis line the labels of an [LvArcAxis] or
+/// [LvLinearAxis] sit on.
 ///
 /// Inside is the side that a positive pointer or band `offset` moves to:
-/// below a horizontal [LvLinearGauge]'s line and right of a vertical one's.
+/// towards the centre of an [LvRadialGauge], below a horizontal
+/// [LvLinearGauge]'s line and right of a vertical one's.
 enum LvGaugeLabelPosition {
   /// Labels sit on the inside, past any ticks there.
   inside,

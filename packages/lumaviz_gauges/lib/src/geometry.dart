@@ -5,6 +5,7 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 
 import 'axis.dart';
 import 'pointer.dart';
+import 'render_layer.dart' show layoutLabel;
 
 // Layout maths shared by the gauge's face, its pointers and its annotations.
 // Angles are in degrees clockwise from 12 o'clock, as in the public API;
@@ -280,6 +281,109 @@ List<double> outerPads(
     }
   }
   return pads;
+}
+
+/// Where [pointer] is grabbed and ringed when it shows [value] on the axis
+/// of [scale], and the radius of that spot: a needle's tip, a marker's
+/// centre, or a bar's end. [lineWidth] is the theme's axis line width.
+(Offset, double) radialHandle(
+  RadialFrame frame,
+  ArcScale scale,
+  LvPointer pointer,
+  double value,
+  double lineWidth,
+) {
+  final LvArcAxis axis = scale.axis;
+  final double angle = scale.angleOf(value);
+  final double line = axis.lineWidth ?? lineWidth;
+  final double track = axis.radius * frame.radius - line / 2;
+  return switch (pointer) {
+    LvGaugeNeedle(:final double length, :final double width) => (
+      frame.point(angle, length * axis.radius * frame.radius),
+      math.max(width, 6),
+    ),
+    LvGaugeMarker(:final double offset, :final double size) => (
+      frame.point(angle, track - offset),
+      size / 2,
+    ),
+    LvGaugeBar(:final double offset, :final double? thickness) => (
+      frame.point(angle, track - offset),
+      (thickness ?? line) / 2,
+    ),
+  };
+}
+
+/// How far ticks [length] long reach past an arc axis's line, inwards and
+/// outwards, at [position].
+(double, double) arcTickReach(LvGaugeTickPosition position, double length) =>
+    switch (position) {
+      LvGaugeTickPosition.inside => (length, 0),
+      LvGaugeTickPosition.outside => (0, length),
+      LvGaugeTickPosition.cross => (length / 2, length / 2),
+    };
+
+/// For each of [axes] whose labels sit outside its line, how far out the
+/// labels reach from where they start: the largest extent of a label in the
+/// direction it sits in. 0 for an axis with its labels inside or hidden.
+List<double> measureOutsideLabels(
+  List<LvArcAxis> axes,
+  TextStyle labelStyle,
+  TextScaler textScaler,
+  TextDirection textDirection,
+) => <double>[
+  for (final LvArcAxis axis in axes)
+    if (!axis.showLabels || axis.labelPosition != LvGaugeLabelPosition.outside)
+      0
+    else
+      _outsideReach(
+        ArcScale(axis),
+        labelStyle.merge(axis.labelStyle),
+        textScaler,
+        textDirection,
+      ),
+];
+
+double _outsideReach(
+  ArcScale scale,
+  TextStyle style,
+  TextScaler textScaler,
+  TextDirection textDirection,
+) {
+  double reach = 0;
+  for (final double tick in scale.ticks) {
+    final TextPainter painter = layoutLabel(
+      scale.format(tick),
+      style,
+      textDirection,
+      textScaler,
+    );
+    final Offset dir = direction(scale.angleOf(tick));
+    reach = math.max(
+      reach,
+      dir.dx.abs() * painter.width + dir.dy.abs() * painter.height,
+    );
+    painter.dispose();
+  }
+  return reach;
+}
+
+/// How far each axis's ticks and labels reach outside its line, in logical
+/// pixels, given how far its outside [labels] reach
+/// ([measureOutsideLabels]).
+List<double> tickPads(
+  List<LvArcAxis> axes,
+  LvGaugeThemeData theme,
+  List<double> labels,
+) => <double>[
+  for (int i = 0; i < axes.length; i++) _tickPad(axes[i], theme, labels[i]),
+];
+
+double _tickPad(LvArcAxis axis, LvGaugeThemeData theme, double labels) {
+  final bool ticks = axis.showTicks && axis.tickCount > 0;
+  final double out = ticks
+      ? arcTickReach(axis.tickPosition, theme.tickLength).$2
+      : 0;
+  return labels > 0 ? out + theme.labelGap + labels : out;
 }
 
 /// Follows a drag around an axis's arc, turning the finger's angle into a

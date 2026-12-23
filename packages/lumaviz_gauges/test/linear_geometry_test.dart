@@ -87,6 +87,27 @@ void main() {
       expect(across.point(60, 50), const Offset(60, 50));
       expect(upright.point(60, 30), const Offset(30, 60));
     });
+
+    test('finds where each pointer is grabbed', () {
+      final LinearAxisScale scale = LinearAxisScale(
+        const LvLinearAxis(lineWidth: 10),
+        reversed: false,
+      );
+      (Offset, double) at(LvPointer p) =>
+          linearHandle(across, scale, 0, p, p.value, 6);
+      expect(at(const LvGaugeMarker(value: 25, size: 12, offset: 4)), (
+        const Offset(60, 54),
+        6.0,
+      ));
+      // A bar takes its axis's line width.
+      expect(at(const LvGaugeBar(value: 50)), (const Offset(110, 50), 5.0));
+      expect(at(const LvGaugeBar(value: 50, thickness: 4, offset: -2)), (
+        const Offset(110, 48),
+        2.0,
+      ));
+      // Needles are radial, but would sit on the line.
+      expect(at(const LvGaugeNeedle(value: 100)), (const Offset(210, 50), 0.0));
+    });
   });
 
   group('tickSpan and labelStart', () {

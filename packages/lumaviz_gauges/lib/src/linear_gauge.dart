@@ -241,7 +241,9 @@ class _LvLinearGaugeState extends GaugeState<LvLinearGauge> {
         metrics: metrics,
         textDirection: textDirection,
         annotations: widget.annotations,
+        pointers: widget.pointers,
         controls: draggable,
+        lineWidth: theme.axisLineWidth,
       ),
       face: LinearGaugeFace(
         axes: widget.axes,
@@ -278,7 +280,9 @@ class _LinearLayout extends GaugeLayoutDelegate {
     required this.metrics,
     required this.textDirection,
     required this.annotations,
+    required super.pointers,
     required super.controls,
+    required super.lineWidth,
   });
 
   final List<LvLinearAxis> axes;
@@ -288,6 +292,22 @@ class _LinearLayout extends GaugeLayoutDelegate {
 
   @override
   Size getSize(BoxConstraints constraints) => metrics.sizeFor(constraints);
+
+  @override
+  (Offset, double) handleAt(Size size, LvPointer pointer) {
+    final LvLinearAxis axis = axes[pointer.axisIndex];
+    return linearHandle(
+      metrics.frame(size),
+      LinearAxisScale(
+        axis,
+        reversed: isReversed(axis, metrics.orientation, textDirection),
+      ),
+      pointer.axisIndex,
+      pointer,
+      pointer.value,
+      lineWidth,
+    );
+  }
 
   @override
   void placeAnnotations(Size size) {

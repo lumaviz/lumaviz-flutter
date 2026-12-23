@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:ui' show PathMetric;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -123,6 +126,130 @@ void main() {
       expect(faceOf(tester), paintsExactlyCountTimes(#drawArc, 1));
       expect(faceOf(tester), paintsExactlyCountTimes(#drawLine, 0));
       expect(faceOf(tester), paintsExactlyCountTimes(#drawParagraph, 11));
+    });
+
+    testWidgets('puts ticks and labels outside the arc, with room for them', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          const LvRadialGauge(
+            axes: <LvArcAxis>[
+              LvArcAxis(
+                minorTickCount: 0,
+                tickPosition: LvGaugeTickPosition.outside,
+                labelPosition: LvGaugeLabelPosition.outside,
+              ),
+            ],
+          ),
+        ),
+      );
+      final RenderGaugeFace face = faceOf(tester);
+      // The widest reach is "100" at 135°: 33 wide and 11 high, seen at 45°,
+      // past 8 of tick and a 4 px gap.
+      final double reach = 8 + 4 + (33 + 11) * math.sqrt1_2;
+      expect(face.frame.radius, closeTo(150 - reach, 1e-9));
+      final double r = face.frame.radius;
+      // Ticks start at the line's outer edge and reach outwards.
+      expect(
+        face,
+        paints..something(
+          (Symbol method, List<dynamic> args) =>
+              method == #drawLine &&
+              args[0] == face.frame.point(0, r) &&
+              args[1] == face.frame.point(0, r + 8),
+        ),
+      );
+      final List<Rect> rects = face.debugLabelRects.single;
+      // "50" sits straight above the top tick, its bottom edge 4 px away.
+      expect(rects[5].bottom, closeTo(face.frame.center.dy - r - 12, 1e-9));
+      expect(rects[5].center.dx, closeTo(face.frame.center.dx, 1e-9));
+      // Every label fits in the gauge.
+      for (final Rect rect in rects) {
+        expect(
+          const Rect.fromLTWH(
+                0,
+                0,
+                300,
+                300,
+              ).inflate(1e-9).contains(rect.topLeft) &&
+              const Rect.fromLTWH(
+                0,
+                0,
+                300,
+                300,
+              ).inflate(1e-9).contains(rect.bottomRight),
+          isTrue,
+          reason: '$rect',
+        );
+      }
+      expect(gaugeRadius(tester), r);
+      expect(pointersOf(tester).pads.single, closeTo(reach, 1e-9));
+    });
+
+    testWidgets('ticks can cross the line; labels clear the ticks they meet', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          const LvRadialGauge(
+            axes: <LvArcAxis>[
+              LvArcAxis(
+                minorTickCount: 0,
+                tickPosition: LvGaugeTickPosition.cross,
+              ),
+            ],
+          ),
+        ),
+      );
+      RenderGaugeFace face = faceOf(tester);
+      // Half a crossing tick reaches past the line, so the gauge shrinks.
+      expect(face.frame.radius, 146);
+      expect(
+        face,
+        paints..something(
+          (Symbol method, List<dynamic> args) =>
+              method == #drawLine &&
+              args[0] == face.frame.point(0, 140 - 4) &&
+              args[1] == face.frame.point(0, 146 + 4),
+        ),
+      );
+      // Inside labels start past half a tick and the gap: at 132.
+      expect(
+        face.debugLabelRects.single[5].top,
+        closeTo(face.frame.center.dy - 132, 1e-9),
+      );
+
+      // Ticks outside leave inside labels next to the line; a hidden line
+      // leaves outside ticks at the axis's edge.
+      await tester.pumpWidget(
+        host(
+          const LvRadialGauge(
+            axes: <LvArcAxis>[
+              LvArcAxis(
+                minorTickCount: 0,
+                showAxisLine: false,
+                tickPosition: LvGaugeTickPosition.outside,
+              ),
+            ],
+          ),
+        ),
+      );
+      face = faceOf(tester);
+      expect(face.frame.radius, 142);
+      expect(
+        face.debugLabelRects.single[5].top,
+        closeTo(face.frame.center.dy - 142 + 4, 1e-9),
+      );
+      expect(
+        face,
+        paints..something(
+          (Symbol method, List<dynamic> args) =>
+              method == #drawLine &&
+              args[0] == face.frame.point(0, 142) &&
+              args[1] == face.frame.point(0, 150),
+        ),
+      );
     });
 
     testWidgets('labels a full circle once where its ends meet', (
@@ -634,6 +761,41 @@ void main() {
       );
       // The bar at its origin has no length, so draws nothing.
       expect(pointersOf(tester), paintsExactlyCountTimes(#drawArc, 2));
+    });
+
+    testWidgets('a painter replaces a bar, along the arc it would stroke', (
+      WidgetTester tester,
+    ) async {
+      final List<(Path, double, Color)> calls = <(Path, double, Color)>[];
+      void record(Canvas canvas, Path path, double thickness, Color color) =>
+          calls.add((path, thickness, color));
+      await tester.pumpWidget(
+        host(
+          LvRadialGauge(
+            pointers: <LvPointer>[
+              LvGaugeBar(value: 50, thickness: 8, painter: record),
+              LvGaugeBar(value: 0, painter: record),
+            ],
+          ),
+        ),
+      );
+      // The bar at its origin has no length, so its painter is not called.
+      final (Path path, double thickness, Color color) = calls.single;
+      expect(thickness, 8);
+      expect(color, _theme.barColor);
+      // 8 px on a 6 px line reaches 1 px past it: the radius is 149, and the
+      // bar's middle is 3 px in from the outer edge, at 146.
+      final double radius = gaugeRadius(tester) - 3;
+      expect(radius, 146);
+      final PathMetric metric = path.computeMetrics().single;
+      // Path metrics measure arcs as curves in single precision.
+      expect(metric.length, closeTo(radius * radians(135), 0.5));
+      final Offset start = metric.getTangentForOffset(0)!.position;
+      final Offset end = metric.getTangentForOffset(metric.length)!.position;
+      final RenderGaugeFace face = faceOf(tester);
+      expect((start - face.frame.point(-135, radius)).distance, lessThan(0.01));
+      expect((end - face.frame.point(0, radius)).distance, lessThan(0.01));
+      expect(pointersOf(tester), paintsExactlyCountTimes(#drawArc, 0));
     });
 
     testWidgets('a pointer shows its value on its own axis', (

@@ -102,6 +102,13 @@ class RenderGaugeFace extends RenderGaugeFaceBox {
       <String>[for (final GaugeLabel l in f.shown) l.painter.plainText],
   ];
 
+  /// Where each axis's shown labels are, after thinning.
+  @visibleForTesting
+  List<List<Rect>> get debugLabelRects => <List<Rect>>[
+    for (final _AxisFace f in _faces)
+      <Rect>[for (final GaugeLabel l in f.shown) l.rect],
+  ];
+
   @override
   void performLayout() {
     _frame = RadialFrame.fit(size, _axes, _pads);
@@ -113,20 +120,27 @@ class RenderGaugeFace extends RenderGaugeFaceBox {
     final ArcScale scale = ArcScale(axis);
     final double outer = axis.radius * _frame.radius;
     final double line = axis.lineWidth ?? theme.axisLineWidth;
-    final double tickStart = outer - (axis.showAxisLine ? line : 0);
+    // Without a line, ticks start at the axis's outer edge.
+    final double lineInner = outer - (axis.showAxisLine ? line : 0);
     final bool ticks = axis.showTicks && scale.ticks.isNotEmpty;
-    final double labelStart =
-        tickStart - (ticks ? theme.tickLength : 0) - theme.labelGap;
+    final (double tickIn, double tickOut) = ticks
+        ? arcTickReach(axis.tickPosition, theme.tickLength)
+        : (0.0, 0.0);
+    final bool outside = axis.labelPosition == LvGaugeLabelPosition.outside;
+    final double labelStart = outside
+        ? outer + tickOut + theme.labelGap
+        : lineInner - tickIn - theme.labelGap;
     final TextStyle style = theme.labelStyle.merge(axis.labelStyle);
     final List<GaugeLabel> labels = <GaugeLabel>[
       if (axis.showLabels)
-        for (final double t in scale.ticks) _place(scale, t, style, labelStart),
+        for (final double t in scale.ticks)
+          _place(scale, t, style, labelStart, outside),
     ];
     return _AxisFace(
       scale: scale,
       outer: outer,
       line: line,
-      tickStart: tickStart,
+      lineInner: lineInner,
       shown: thinLabels(labels, theme.labelGap),
     );
   }
@@ -136,17 +150,19 @@ class RenderGaugeFace extends RenderGaugeFaceBox {
     double tick,
     TextStyle style,
     double start,
+    bool outside,
   ) {
     final TextPainter painter = label(scale.format(tick), style);
     final Offset dir = direction(scale.angleOf(tick));
-    // Move the label in until its edge, not its centre, touches the circle,
-    // but never past the centre on a gauge too small for its labels.
+    // Move the label in (or out) until its edge, not its centre, touches the
+    // circle, but never past the centre on a gauge too small for its labels.
     final double half =
         dir.dx.abs() * painter.width / 2 + dir.dy.abs() * painter.height / 2;
+    final double distance = outside ? start + half : math.max(0, start - half);
     return GaugeLabel(
       painter,
       Rect.fromCenter(
-        center: _frame.center + dir * math.max(0, start - half),
+        center: _frame.center + dir * distance,
         width: painter.width,
         height: painter.height,
       ),
@@ -223,8 +239,16 @@ class RenderGaugeFace extends RenderGaugeFaceBox {
     double length,
     Paint paint,
   ) {
-    final double from = face.tickStart;
-    final double to = math.max(0, from - length);
+    final double inner = face.lineInner;
+    final double outer = face.outer;
+    final (double from, double to) = switch (face.scale.axis.tickPosition) {
+      LvGaugeTickPosition.inside => (inner, math.max(0.0, inner - length)),
+      LvGaugeTickPosition.outside => (outer, outer + length),
+      LvGaugeTickPosition.cross => (
+        math.max(0.0, inner - length / 2),
+        outer + length / 2,
+      ),
+    };
     for (final double v in values) {
       final double angle = face.scale.angleOf(v);
       canvas.drawLine(
@@ -262,7 +286,7 @@ final class _AxisFace {
     required this.scale,
     required this.outer,
     required this.line,
-    required this.tickStart,
+    required this.lineInner,
     required this.shown,
   });
 
@@ -274,8 +298,9 @@ final class _AxisFace {
   /// The axis line's width.
   final double line;
 
-  /// The radius where ticks start.
-  final double tickStart;
+  /// The radius of the axis line's inner edge, or of its outer edge when
+  /// the line is hidden.
+  final double lineInner;
 
   /// The labels left after thinning.
   final List<GaugeLabel> shown;

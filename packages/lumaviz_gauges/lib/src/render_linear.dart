@@ -450,13 +450,28 @@ class RenderLinearGaugePointers extends RenderGaugePointerBox {
         final double end = _mainOf(axis, valueOf(i));
         final double width = pointer.thickness ?? _lineOf(axis);
         if (origin == end || width <= 0) return;
+        final Offset p1 = _frame.point(origin, cross + pointer.offset);
+        final Offset p2 = _frame.point(end, cross + pointer.offset);
+        final Color color = pointer.color ?? theme.barColor;
+        final LvGaugeBarPainter? painter = pointer.painter;
+        if (painter != null) {
+          painter(
+            canvas,
+            Path()
+              ..moveTo(p1.dx, p1.dy)
+              ..lineTo(p2.dx, p2.dy),
+            width,
+            color,
+          );
+          return;
+        }
         canvas.drawLine(
-          _frame.point(origin, cross + pointer.offset),
-          _frame.point(end, cross + pointer.offset),
+          p1,
+          p2,
           Paint()
             ..strokeWidth = width
             ..strokeCap = pointer.strokeCap
-            ..color = pointer.color ?? theme.barColor,
+            ..color = color,
         );
       case LvGaugeMarker():
         final Offset at = _frame.point(
@@ -487,23 +502,14 @@ class RenderLinearGaugePointers extends RenderGaugePointerBox {
   /// Where pointer [i] is grabbed and ringed, and the size of that spot: a
   /// marker's centre, or a bar's end.
   @override
-  (Offset, double) handle(int i) {
-    final LvPointer pointer = pointers[i];
-    final int axis = pointer.axisIndex;
-    final double main = _mainOf(axis, valueOf(i));
-    final double cross = _frame.lines[axis];
-    return switch (pointer) {
-      LvGaugeMarker(:final double offset, :final double size) => (
-        _frame.point(main, cross + offset),
-        size / 2,
-      ),
-      LvGaugeBar(:final double offset, :final double? thickness) => (
-        _frame.point(main, cross + offset),
-        (thickness ?? _lineOf(axis)) / 2,
-      ),
-      LvGaugeNeedle() => (_frame.point(main, cross), 0.0),
-    };
-  }
+  (Offset, double) handle(int i) => linearHandle(
+    _frame,
+    _scales[pointers[i].axisIndex],
+    pointers[i].axisIndex,
+    pointers[i],
+    valueOf(i),
+    theme.axisLineWidth,
+  );
 
   @override
   double dragValue(int i, Offset position) {
