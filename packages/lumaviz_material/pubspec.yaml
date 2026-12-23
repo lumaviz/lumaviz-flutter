@@ -1,6 +1,6 @@
 name: lumaviz_material
 description: "Maps Material themes (material_ui) onto Lumaviz theme tokens, so Lumaviz components follow a Material app's look."
-version: 0.1.0-dev.1
+version: 0.1.0
 repository: https://github.com/lumaviz/lumaviz-flutter/tree/main/packages/lumaviz_material
 issue_tracker: https://github.com/lumaviz/lumaviz-flutter/issues
 topics:
@@ -9,9 +9,6 @@ topics:
   - charts
   - gauges
   - data-visualization
-# Nothing goes to pub.dev before 0.1.0: empty placeholder packages count as
-# name-squatting there.
-publish_to: none
 
 environment:
   sdk: ^3.13.0
@@ -22,7 +19,7 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  lumaviz_core: ^0.1.0-dev.1
+  lumaviz_core: ^0.1.0
   material_ui: '>=1.0.0 <3.0.0'
 
 dev_dependencies:

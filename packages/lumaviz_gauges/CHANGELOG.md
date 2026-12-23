@@ -1,4 +1,6 @@
-## 0.1.0-dev.1
+## 0.1.0
+
+First release.
 
 - `LvRadialGauge`: a round gauge that fits its arcs to its box. The axes paint once in a layer of their own and the pointers in another, so a moving pointer repaints only the pointer layer. It follows `LvTheme` and the platform text size, and describes itself to screen readers.
 - `LvArcAxis`: an axis along an arc, with round ticks from `lumaviz_core`, minor ticks, labels through any `LvFormatter`, and its own radius, so several axes can nest. Labels that would overlap are thinned.

@@ -1,4 +1,6 @@
-## 0.1.0-dev.1
+## 0.1.0
+
+First release.
 
 - `LvCupertinoTheme`: gives the Lumaviz components below it tokens built from the ambient `CupertinoTheme` and Apple's system colours, and follows the theme, light and dark appearance, and increased contrast. `adjust` changes the tokens for the current theme.
 - `LvCupertinoTokens`: builds `LvThemeData` from a `CupertinoThemeData` at a given brightness and contrast, or chart and gauge tokens on their own. The chart palette is the primary colour, then system colours not close to it in hue.

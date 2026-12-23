@@ -2,7 +2,11 @@
 
 Maps Cupertino themes (`cupertino_ui`) onto Lumaviz theme tokens, so Lumaviz charts and gauges follow an iOS-style app's look: its primary colour, Apple's system colours, light and dark appearance, and increased contrast.
 
-Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter). **Not released yet**: see the [plan](https://github.com/lumaviz/lumaviz-flutter/blob/main/docs/plan.md).
+Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-Clause, with no licence key, and built on Flutter's widgets layer.
+
+```sh
+flutter pub add lumaviz_cupertino
+```
 
 ## Usage
 

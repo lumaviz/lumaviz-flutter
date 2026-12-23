@@ -1,8 +1,12 @@
 # lumaviz_charts
 
-Cartesian charts for large datasets, built on Flutter's widgets layer. A line series over a million points pans and zooms in about 3 ms a frame on a Mac, and the chart keeps no object per point.
+Cartesian charts for large datasets, built on Flutter's widgets layer. A line series over a million points pans and zooms in about 2 ms a frame on a Mac and 5 to 7 ms on a Pixel 7 Pro, and the chart keeps no object per point.
 
-Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter). **Not released yet**: see the [plan](https://github.com/lumaviz/lumaviz-flutter/blob/main/docs/plan.md).
+Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-Clause, with no licence key, and built on Flutter's widgets layer.
+
+```sh
+flutter pub add lumaviz_charts lumaviz_core
+```
 
 ## Usage
 
@@ -284,4 +288,4 @@ Following is how the chart picks its x range while the controller's `xRange` is 
 
 ## Status
 
-So far: line, step, area, bar and scatter series with numeric, log, time and category axes, custom drawing with series renderers, zoom and pan, the trackball and tooltip, keyboard control, the legend, live streaming, LTTB downsampling and sparklines: every chart feature planned for 0.1.0. Benchmarks on phones come before the release.
+0.1.0 has the v1 chart scope: line, step, area, bar and scatter series with numeric, log, time and category axes, custom drawing with series renderers, zoom and pan, the trackball and tooltip, keyboard control, the legend, live streaming, LTTB downsampling and sparklines. The numbers are from a Mac and a Pixel 7 Pro ([results](https://github.com/lumaviz/lumaviz-flutter/blob/main/apps/bench/results/summary.md)). The plan's mid-range and low-end reference phones follow in a later release; they will be slower.

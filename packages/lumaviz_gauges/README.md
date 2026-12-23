@@ -2,7 +2,11 @@
 
 Radial and linear gauges with axes, ranges, pointers and annotations, built on Flutter's widgets layer. A pointer animating to a new value repaints only the pointer layer: the axes are painted once, in a layer of their own, on both gauges.
 
-Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter). **Not released yet**: see the [plan](https://github.com/lumaviz/lumaviz-flutter/blob/main/docs/plan.md).
+Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-Clause, with no licence key, and built on Flutter's widgets layer.
+
+```sh
+flutter pub add lumaviz_gauges
+```
 
 ## Usage
 
@@ -169,4 +173,4 @@ Both gauges are tested against Flutter's tap target, labelled target and text co
 
 ## Status
 
-The radial and linear gauges, each with several axes, range bands, pointers, animation, dragging and annotations: the gauge scope planned for 0.1.0.
+0.1.0 has the v1 gauge scope: the radial and linear gauges, each with several axes, range bands, needle, marker and bar pointers, animation, dragging and annotations.
