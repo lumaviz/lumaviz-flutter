@@ -186,6 +186,19 @@ Both act on the x-axis unless given `axes: LvAxes.y` or `LvAxes.both`. Zooming s
 
 The controller holds the visible ranges, in data values (milliseconds on a time axis, indices on a category axis). Set `controller.xRange = (100, 200)` to show part of the data, `controller.reset()` to show it all, listen to it to follow the user, or give two charts the same controller to keep them in step. A chart without a controller keeps its own. Moving the view through the controller rebuilds nothing, and costs the same as a pan.
 
+By default the y-axis keeps the whole data's range while x zooms. To fit it to the points in view instead, give the y-axis `fitVisible: true`:
+
+```dart
+LvCartesianChart(
+  yAxis: const LvNumericAxis(fitVisible: true),
+  zoomBehavior: const LvZoomBehavior(),
+  panBehavior: const LvPanBehavior(),
+  series: series,
+)
+```
+
+It also fits a chart following live data to its newest points. A y range on the controller, from zooming or panning y, wins over it. Sorted data is searched rather than read whole, so it stays cheap at a million points; data in any order (`sortedByX: false`) keeps its whole range.
+
 ## Trackball and tooltip
 
 ```dart
