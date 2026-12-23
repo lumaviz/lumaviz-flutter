@@ -2,7 +2,11 @@
 
 Shared engine for Lumaviz: scales, data sources, theme tokens and behaviours used by the chart, grid and gauge packages.
 
-Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter). **Not released yet**: see the [plan](https://github.com/lumaviz/lumaviz-flutter/blob/main/docs/plan.md).
+Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-Clause, with no licence key, and built on Flutter's widgets layer.
+
+```sh
+flutter pub add lumaviz_core
+```
 
 ## Scales
 

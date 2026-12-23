@@ -12,9 +12,9 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  lumaviz_charts: ^0.1.0-dev.1
-  lumaviz_core: ^0.1.0-dev.1
-  lumaviz_gauges: ^0.1.0-dev.1
+  lumaviz_charts: ^0.1.0
+  lumaviz_core: ^0.1.0
+  lumaviz_gauges: ^0.1.0
 
 dev_dependencies:
   flutter_test:

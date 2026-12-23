@@ -8,7 +8,7 @@ Lumaviz is a permissively licensed (BSD-3-Clause) Flutter component suite. It st
 
 - **Name:** Lumaviz everywhere. GitHub org `lumaviz`, repo `lumaviz/lumaviz-flutter`, packages `lumaviz_core`, `lumaviz_charts`, `lumaviz_grid`, `lumaviz_gauges`, `lumaviz_material`, `lumaviz_cupertino`. All were free on GitHub and pub.dev on Dec 22, 2026.
 - **Week 1 (Dec 22–28):** the 1M-row spike settled the DataGrid foundation: our own viewport ([ADR-0003](adr/0003-grid-foundation.md)).
-- **First release:** Charts + Gauges 0.1.0 by **May 21, 2027** (month 5). All three components at 1.0 by **Dec 21, 2027** (month 12).
+- **First release:** Charts + Gauges 0.1.0, planned for May 21, 2027, was released in **December 2026**, ahead of plan, with the Material and Cupertino adapters. Its gates passed on a Mac and a Pixel 7 Pro (a 2022 flagship); the mid-range, low-end and iPhone reference devices follow in 0.1.x. All three components at 1.0 by **Dec 21, 2027** (month 12).
 - **Public from the first commit.** Every decision below is final unless a later ADR changes it.
 
 ## Decisions (locked Dec 22, 2026)
@@ -142,7 +142,7 @@ Dates slip, gates don't.
 | Phase | Dates | Work | Exit gate |
 | --- | --- | --- | --- |
 | 0. Foundations | Dec 22, 2026 – Jan 21, 2027 (month 1) | Grid spike; org, repo, CI; ADRs and RFC-0001; chart bench baseline; core scales | ADR-0003 has the numbers; RFC-0001 accepted; CI green; chart baseline recorded |
-| 1. Charts + Gauges | Jan 22 – May 21, 2027 (months 2–5) | Charts and Gauges v1 scope; co-maintainer by Mar 21 | Chart and gauge budgets pass on the reference devices; 160/160 pub points; **0.1.0 on pub.dev**; sponsorship opens |
+| 1. Charts + Gauges | Jan 22 – May 21, 2027 (months 2–5) | Charts and Gauges v1 scope; co-maintainer by Mar 21 | Chart and gauge budgets pass on the reference devices; 160/160 pub points; **0.1.0 on pub.dev**; sponsorship opens. 0.1.0 shipped in December 2026 with the budgets met on a Mac and a Pixel 7 Pro; the reference phones are measured for 0.1.x |
 | 2. Grid | May 22 – Sep 21, 2027 (months 6–9) | Grid v1 scope on the chosen foundation; Charts and Gauges feedback releases | Grid budgets pass; `lumaviz_grid` 0.1.0 |
 | 3. Toward 1.0 | Sep 22 – Dec 21, 2027 (months 10–12) | API freeze, accessibility and i18n pass, migration guide from Syncfusion concepts, docs site | **All three at 1.0**; API-diff gate on |
 
@@ -281,6 +281,7 @@ Don't publish empty placeholder packages; pub.dev treats that as name-squatting.
 ## Open items
 
 - [ ] Read Syncfusion's licence for a benchmark-publication clause before publishing any comparison.
+- [ ] Measure charts and gauges on the three reference phones against the budgets, for a 0.1.x release (0.1.0 was measured on a Mac and a Pixel 7 Pro).
 - [ ] Measure the grid on the three reference phones before `lumaviz_grid` 0.1.0 (skipped for ADR-0003).
 - [ ] Revisit the CI matrix once outside contributions start.
 - [ ] Decide how to announce Lumaviz at 0.1.0.

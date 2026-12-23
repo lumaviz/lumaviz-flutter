@@ -71,3 +71,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) with the packag
 - CI must pass: format, analysis, the widgets-only and public-name checks, tests and the sign-off check.
 - `CODEOWNERS` requests a review automatically.
 - Maintainers merge. Squash merging keeps your sign-off in the commit message.
+
+## Releases
+
+Maintainers release from `main` as [docs/releasing.md](docs/releasing.md) describes. A change that users will notice adds a line to its package's CHANGELOG, under the top heading.
