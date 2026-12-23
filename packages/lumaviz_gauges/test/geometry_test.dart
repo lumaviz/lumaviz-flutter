@@ -244,6 +244,55 @@ void main() {
     );
   });
 
+  test('arcTickReach splits ticks between the line\'s sides', () {
+    expect(arcTickReach(LvGaugeTickPosition.inside, 8), (8.0, 0.0));
+    expect(arcTickReach(LvGaugeTickPosition.outside, 8), (0.0, 8.0));
+    expect(arcTickReach(LvGaugeTickPosition.cross, 8), (4.0, 4.0));
+  });
+
+  test('outside labels and ticks reach past the line', () {
+    const List<LvArcAxis> axes = <LvArcAxis>[
+      LvArcAxis(),
+      LvArcAxis(labelPosition: LvGaugeLabelPosition.outside, showLabels: false),
+      LvArcAxis(
+        startAngle: -90,
+        sweepAngle: 180,
+        max: 10,
+        tickCount: 1,
+        labelPosition: LvGaugeLabelPosition.outside,
+      ),
+      LvArcAxis(tickPosition: LvGaugeTickPosition.cross, showTicks: false),
+      LvArcAxis(tickPosition: LvGaugeTickPosition.outside, tickCount: 0),
+    ];
+    final List<double> labels = measureOutsideLabels(
+      axes,
+      const TextStyle(fontSize: 10),
+      TextScaler.noScaling,
+      TextDirection.ltr,
+    );
+    // "0" at 9 o'clock and "10" at 3 o'clock: the wider is 20 across.
+    expect(labels, <double>[0, 0, 20, 0, 0]);
+    expect(tickPads(axes, const LvGaugeThemeData(), labels), <double>[
+      0,
+      0,
+      // Its ticks are inside, so only the gap and the label.
+      4 + 20,
+      0,
+      0,
+    ]);
+    expect(
+      tickPads(
+        const <LvArcAxis>[
+          LvArcAxis(tickPosition: LvGaugeTickPosition.cross),
+          LvArcAxis(tickPosition: LvGaugeTickPosition.outside),
+        ],
+        const LvGaugeThemeData(),
+        const <double>[0, 0],
+      ),
+      <double>[4, 8],
+    );
+  });
+
   group('ArcDrag', () {
     // The default axis: from -135° clockwise to 135°, a gap at the bottom.
     ArcDrag drag(double at) => ArcDrag(-135, 270, at);

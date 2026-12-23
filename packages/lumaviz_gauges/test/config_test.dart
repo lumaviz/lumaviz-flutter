@@ -48,6 +48,8 @@ void main() {
         LvArcAxis(showAxisLine: false),
         LvArcAxis(showTicks: false),
         LvArcAxis(showLabels: false),
+        LvArcAxis(tickPosition: LvGaugeTickPosition.outside),
+        LvArcAxis(labelPosition: LvGaugeLabelPosition.outside),
         LvArcAxis(lineColor: Color(0xFF000000)),
         LvArcAxis(lineWidth: 1),
         LvArcAxis(labelStyle: TextStyle(fontSize: 20)),
