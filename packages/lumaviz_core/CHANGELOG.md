@@ -8,3 +8,4 @@
 - `LvXYData.revision` and `LvXYData.changes`, for readers that cache facts about data that changes. Both are fixed (0 and null) for columns, mapped and indexed data.
 - `LvLttb`: Largest-Triangle-Three-Buckets downsampling, returning the kept indices as an `Int32List` (`select`, or `selectInto` a reused list). Typed columns and ring buffers are read straight from their lists.
 - Gauge theme tokens: `LvGaugeThemeData`, under `LvThemeData.gauge`, for axis lines, ticks, labels, range colours, pointers, bars and the focus ring.
+- Contrast: the default chart axis line and tick marks, the trackball line and the gauge's minor ticks are darker, reaching WCAG 2.2's 3:1 on white. Text already reached 4.5:1. The Okabe–Ito palette keeps its orange and sky blue, which stay below 3:1; the docs say how to pass darker colours.
