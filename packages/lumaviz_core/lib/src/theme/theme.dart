@@ -4,14 +4,18 @@ import 'package:flutter/widgets.dart';
 
 /// Visual tokens for charts.
 ///
-/// The defaults suit a light background. The `lumaviz_material` and
+/// The defaults suit a light background. On white, text has at least 4.5:1
+/// contrast, and axis lines, tick marks and the trackball line at least
+/// 3:1, as WCAG 2.2 asks of graphics needed to read the chart. Grid lines
+/// stay fainter on purpose: they guide the eye but carry no value of their
+/// own. The `lumaviz_material` and
 /// `lumaviz_cupertino` adapters fill these from the app's design system.
 @immutable
 final class LvChartThemeData {
   /// Creates chart tokens.
   const LvChartThemeData({
     this.palette = okabeIto,
-    this.axisLineColor = const Color(0xFF9AA1AE),
+    this.axisLineColor = const Color(0xFF868D99),
     this.gridLineColor = const Color(0x1F1F2937),
     this.labelStyle = const TextStyle(fontSize: 11, color: Color(0xFF4B5563)),
     this.lineWidth = 2,
@@ -22,7 +26,7 @@ final class LvChartThemeData {
       height: 1.4,
       color: Color(0xFFF9FAFB),
     ),
-    this.trackballLineColor = const Color(0x994B5563),
+    this.trackballLineColor = const Color(0xB34B5563),
     this.legendTextStyle = const TextStyle(
       fontSize: 12,
       color: Color(0xFF374151),
@@ -31,6 +35,12 @@ final class LvChartThemeData {
 
   /// The Okabe–Ito colour-blind-safe palette without its yellow, which is too
   /// faint for thin lines on white.
+  ///
+  /// Its orange and sky blue have less than 3:1 contrast on white, the
+  /// minimum WCAG 2.2 asks of graphics that carry information. Charts also
+  /// give every value through tooltips, the trackball and screen readers,
+  /// but an app that needs every series at 3:1 can pass darker colours, as
+  /// `lumaviz_material` does from a `ColorScheme`.
   static const List<Color> okabeIto = <Color>[
     Color(0xFF0072B2),
     Color(0xFFE69F00),
@@ -47,7 +57,8 @@ final class LvChartThemeData {
   /// The colour of axis lines and tick marks.
   final Color axisLineColor;
 
-  /// The colour of grid lines.
+  /// The colour of grid lines. The default is faint, so the series stand
+  /// out; the tick labels carry the values.
   final Color gridLineColor;
 
   /// The style of tick labels.
@@ -160,7 +171,10 @@ final class LvChartThemeData {
 /// Visual tokens for gauges.
 ///
 /// The defaults suit a light background. A gauge's own settings, such as a
-/// range's colour or an axis's line width, win over these.
+/// range's colour or an axis's line width, win over these. On white, labels
+/// have at least 4.5:1 contrast, and ticks, pointers and bars at least 3:1,
+/// as WCAG 2.2 asks of graphics needed to read a value. The axis line is a
+/// light track behind ranges and bars, which carry the value.
 @immutable
 final class LvGaugeThemeData {
   /// Creates gauge tokens.
@@ -168,7 +182,7 @@ final class LvGaugeThemeData {
     this.axisLineColor = const Color(0xFFE5E7EB),
     this.axisLineWidth = 6,
     this.tickColor = const Color(0xFF6B7280),
-    this.minorTickColor = const Color(0xFF9CA3AF),
+    this.minorTickColor = const Color(0xFF868D99),
     this.tickLength = 8,
     this.minorTickLength = 4,
     this.tickWidth = 1.5,
@@ -182,7 +196,9 @@ final class LvGaugeThemeData {
   });
 
   /// Green, orange and red from the Okabe–Ito palette, which stay apart for
-  /// colour-blind readers: the usual good, warning and danger ranges.
+  /// colour-blind readers: the usual good, warning and danger ranges. The
+  /// orange has less than 3:1 contrast on white; the pointer, not the range,
+  /// shows the value.
   static const List<Color> trafficLight = <Color>[
     Color(0xFF009E73),
     Color(0xFFE69F00),

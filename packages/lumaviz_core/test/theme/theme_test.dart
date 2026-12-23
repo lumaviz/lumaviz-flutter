@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
@@ -302,5 +304,43 @@ void main() {
       ),
     );
     expect(wrapped.chart, dark);
+  });
+  group('contrast on white (WCAG 2.2)', () {
+    double luminance(Color c) {
+      double channel(double v) => v <= 0.04045
+          ? v / 12.92
+          : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+      // Blend a translucent colour over white first, as it is seen.
+      double over(double v) => v * c.a + (1 - c.a);
+      return 0.2126 * channel(over(c.r)) +
+          0.7152 * channel(over(c.g)) +
+          0.0722 * channel(over(c.b));
+    }
+
+    double onWhite(Color c) => 1.05 / (luminance(c) + 0.05);
+
+    test('chart text has 4.5:1, and the marks that carry values 3:1', () {
+      const LvChartThemeData chart = LvChartThemeData();
+      expect(onWhite(chart.labelStyle.color!), greaterThanOrEqualTo(4.5));
+      expect(onWhite(chart.legendTextStyle.color!), greaterThanOrEqualTo(4.5));
+      expect(onWhite(chart.axisLineColor), greaterThanOrEqualTo(3));
+      expect(onWhite(chart.trackballLineColor), greaterThanOrEqualTo(3));
+      // The Okabe–Ito palette is kept for colour-blind readers; its orange
+      // and sky blue fall below 3:1 on white (see LvChartThemeData.palette).
+    });
+
+    test('gauge labels have 4.5:1, and ticks, pointers and bars 3:1', () {
+      const LvGaugeThemeData gauge = LvGaugeThemeData();
+      expect(onWhite(gauge.labelStyle.color!), greaterThanOrEqualTo(4.5));
+      for (final Color c in <Color>[
+        gauge.tickColor,
+        gauge.minorTickColor,
+        gauge.pointerColor,
+        gauge.barColor,
+        gauge.focusColor,
+      ]) {
+        expect(onWhite(c), greaterThanOrEqualTo(3), reason: '$c');
+      }
+    });
   });
 }
