@@ -141,3 +141,69 @@ A new `hover` scenario sends one mouse hover event per frame through `GestureBin
 - **The series is not repainted on hover.** The trackball's raster time matches the baseline's; its UI cost is the binary search in each series, plus rebuilding the box.
 - **Unsorted data is scanned** on every move, about 3 ms at 1M points. Sorted data reads only the points near the pointer.
 - **Code elsewhere in the app changed the scatter loop's speed.** With a tooltip anywhere in the program, the AOT compiler built the scatter projector's per-point `xAt` and `yAt` calls less tightly: full redraw went from 5.3 to 6.3 ms, even for a chart without a tooltip (checked by moving the tooltip to another candidate). The projector and the tooltip's scan now read `LvXYColumns`' typed lists directly, bringing full redraw back to 5.9 ms. A first attempt that put the loop body in a closure boxed its counter and took full redraw to 10.7 ms; the loops are written out instead.
+
+## Pixel 7 Pro (Dec 23, 2026)
+
+The first phone runs: a Google Pixel 7 Pro, a 2022 flagship (Tensor G2), on Android 17 (build CP3A.261005.002.A1). Its screen is 1080 × 2340 at 420 dpi (about 411 × 891 logical pixels) and runs at 120 Hz, so the frame budget here is **8.3 ms**. This is not one of the plan's mid-range or low-end reference phones; those runs are still owed, and they will be slower.
+
+- **Setup:** profile-mode APKs from `main` at 8d3c507, one per candidate and point count, installed and launched with `adb`. One fresh process each. Screen kept on, on mains power, thermal status 0 (no throttling) before and after every run. Each scenario capped at 20 s.
+- **Two runs of each lumaviz candidate:** `pixel7pro-<size>-<candidate>.jsonl` and `pixel7pro-<size>-repeat-<candidate>.jsonl`. Each scenario is only about one second of frames at 120 Hz, so CPU frequency changes show up: the two runs differ by up to 3.4 ms at p95 at 1M points. The tables show **the worse of the two runs**.
+- **Baselines** (`columns`, `mapped`, `fl_chart`, and `naive` at 100k only) ran once. `naive` was left out at 1M: it needed 4 GB on the Mac.
+- **Viewport:** the bench's `meta` line reports 0 × 0 at 1.0x on Android, because it is written before the first frame. The real size is the one above.
+
+Frame time p95 at 1M points, ms, the larger of UI and raster thread, then (UI / raster). **Bold** is over 8.3 ms.
+
+| Candidate | pan | zoom | full\_redraw | hover | other | First paint 1M (ms) | First paint 100k (ms) | Peak RSS 1M (MB) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `lumaviz` | **9.3** (9.3 / 3.3) | **9.0** (9.0 / 3.2) | **12.2** (12.2 / 3.2) | 3.6 (1.1 / 3.6) | — | 36.1 | 45.0 | 279 |
+| `lumaviz_zoom` | **9.6** (9.6 / 3.6) | **8.8** (8.8 / 3.3) | **13.8** (13.8 / 3.2) | 4.6 (3.7 / 4.6) | — | 75.8 | 33.0 | 281 |
+| `lumaviz_bar` | 7.6 (7.6 / 5.3) | **9.5** (9.5 / 5.2) | **15.4** (15.4 / 6.4) | 6.3 (1.0 / 6.3) | — | 91.1 | 48.5 | 281 |
+| `lumaviz_area` | **8.6** (8.6 / 4.1) | **8.9** (8.9 / 4.1) | **16.5** (16.5 / 6.5) | 5.4 (1.2 / 5.4) | — | 84.4 | 45.2 | 283 |
+| `lumaviz_time` | 8.1 (8.1 / 3.2) | **9.4** (9.4 / 3.4) | **14.9** (14.9 / 3.1) | 3.6 (1.1 / 3.6) | — | 35.5 | 32.8 | 279 |
+| `lumaviz_scatter` | **11.9** (11.9 / 3.6) | **11.4** (11.4 / 3.5) | **16.2** (16.2 / 4.6) | **18.7** (18.7 / 5.2) | — | 85.1 | 45.2 | 317 |
+| `lumaviz_stream` | — | — | — | 5.7 (1.3 / 5.7) | stream: 5.5 (5.3 / 5.4) | 51.4 | 46.2 | 298 |
+| `lumaviz_sparkline` | 8.2 (8.2 / 3.0) | **17.8** (17.8 / 3.1) | **36.5** (36.5 / 3.1) | 3.4 (1.3 / 3.4) | — | 121.1 | 26.7 | 271 |
+| `lumaviz_sparklines` | — | — | — | 7.8 (0.8 / 7.8) | scroll: **12.0** (7.8 / 12.0)<br>refresh: **12.7** (11.2 / 10.9) | 112.7 | 84.4 | 311 |
+
+At 100k points, frame time p95, ms:
+
+| Candidate | pan | zoom | full\_redraw | hover | other |
+| --- | --- | --- | --- | --- | --- |
+| `lumaviz` | 5.0 | 7.5 | **11.9** | 3.8 | — |
+| `lumaviz_zoom` | 4.8 | 7.5 | **10.7** | 4.6 | — |
+| `lumaviz_bar` | 5.9 | **9.7** | **12.2** | 5.5 | — |
+| `lumaviz_area` | 6.8 | 8.2 | **11.5** | 5.5 | — |
+| `lumaviz_time` | 4.9 | **9.3** | **15.2** | 3.6 | — |
+| `lumaviz_scatter` | **10.2** | 7.2 | **13.3** | **9.3** | — |
+| `lumaviz_stream` | — | — | — | 6.8 | stream: 5.7 |
+| `lumaviz_sparkline` | 4.4 | 8.2 | **25.7** | 3.4 | — |
+| `lumaviz_sparklines` | — | — | — | 6.8 | scroll: **8.6**, refresh: **9.9** |
+
+Baselines, one run each:
+
+| Candidate | pan | zoom | full\_redraw | hover | First paint (ms) | Peak RSS (MB) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `columns` 1M | **8.5** (8.5 / 6.9) | **8.8** (7.9 / 8.4) | 8.2 (8.2 / 7.9) | 8.2 (0.7 / 8.2) | 40.2 | 278 |
+| `mapped` 1M | **9.3** (7.4 / 9.3) | **8.7** (7.1 / 8.5) | **9.7** (9.7 / 8.1) | 6.4 (0.8 / 6.4) | 68.7 | 327 |
+| `fl_chart` 1M | **340.6** (303.6 / 340.6), capped | **372.0** (363.9 / 362.3), capped | **358.7** (335.1 / 358.7), capped | **375.2** (0.7 / 375.2), capped | 710.9 | 1231 |
+| `columns` 100k | 7.9 (2.2 / 7.9) | 8.3 (7.7 / 8.1) | **11.7** (11.7 / 11.0) | 7.0 (0.7 / 7.0) | 17.7 | 263 |
+| `mapped` 100k | 6.6 (2.3 / 6.6) | 7.5 (5.0 / 7.4) | **12.8** (11.2 / 10.5) | 7.0 (0.8 / 7.0) | 21.7 | 269 |
+| `fl_chart` 100k | **48.4** (41.4 / 47.2) | **51.8** (41.5 / 51.8) | **49.1** (41.1 / 49.1) | **44.8** (0.7 / 44.8) | 229.2 | 424 |
+| `naive` 100k | **11.4** (11.2 / 10.8) | **11.3** (8.8 / 11.1) | **13.5** (13.5 / 12.0) | **8.8** (0.7 / 8.8) | 51.1 | 717 |
+
+`fl_chart` at 1M hit the 20 s cap in every scenario, delivering 56 to 60 of 120 frames.
+
+### What it shows
+
+1. **First paint is inside the gate everywhere.** At 100k points the slowest is 84 ms (`lumaviz_sparklines`, 500 rows), against 150 ms. At 1M the slowest is 121 ms (one `LvSparkline` over 1M values). `lumaviz_zoom`'s 75.8 ms at 1M is its repeat run; the first run took 34.1 ms.
+2. **Over 8.3 ms at 1M points:**
+   - **`full_redraw` (all 1M points visible every frame) is over for every chart:** 12.2 to 16.5 ms, almost all on the UI thread. Raster stays at 3 to 6.5 ms. The Mac took about 5 ms, so the phone's UI thread is about 2.5 to 3 times slower. Point 2 of "What it shows" above expected this: a per-pixel summary that is kept between frames, rather than rebuilt from every point each frame, is the likely fix.
+   - **`zoom` is just over for every chart:** 8.8 to 11.4 ms, also on the UI thread. Pan is at or just over (7.6 to 11.9 ms); between the two runs it moves by up to 3 ms (`lumaviz_zoom`: 9.6 and 6.5 ms).
+   - **Unsorted scatter is over in every scenario:** 11.4 to 18.7 ms, because each frame scans all 1M points, and so does each hover.
+   - **`lumaviz_sparkline` over 1M values:** zoom 17.8 ms and full redraw 36.5 ms. The bench passes a new view of the values each frame, so the sparkline reads every visible value again; it reads its points once per data object by design, and it isn't meant for a million values.
+   - **`lumaviz_sparklines`:** scrolling the 500-row list takes 12.0 ms, mostly raster. Refreshing every row takes 12.7 ms.
+3. **Inside the budget at 1M points:** the live stream (5.5 ms with 5 series of 200k points, and 5.7 ms for hover over them), hover on sorted data (3.4 to 7.8 ms), and pan for bars, the time axis and the sparkline (7.6 to 8.2 ms).
+4. **Against the baselines:**
+   - **`fl_chart` is 25 to 40 times slower** at 1M points: 341 to 375 ms frames, 711 ms first paint, 1.2 GB peak RSS.
+   - **The `columns` prototype** (no axes or labels) stays near 8.5 ms at 1M in every scenario. Its frames are raster-bound (6.9 to 8.4 ms raster), while the chart rasters in about 3 ms and spends its time on the UI thread.
+   - **At 100k points**, the chart's full redraw (10.7 to 15.2 ms) is close to the prototypes' (11.7 and 12.8 ms) and `naive`'s (13.5 ms).
