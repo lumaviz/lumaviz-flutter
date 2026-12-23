@@ -95,3 +95,27 @@ Widget radialGaugeLargeText() => radialGauge();
   wrapper: rightToLeft,
 )
 Widget radialGaugeRtl() => radialGauge();
+
+@Preview(group: 'Gauges', name: 'Linear gauge', size: Size(320, 120))
+Widget linearGauge() => const LvLinearGauge(
+  axes: <LvLinearAxis>[
+    LvLinearAxis(ranges: <LvRangeBand>[LvRangeBand(from: 80, to: 100)]),
+  ],
+  pointers: <LvPointer>[LvGaugeBar(value: 64), LvGaugeMarker(value: 75)],
+);
+
+@Preview(
+  group: 'Gauges',
+  name: 'Linear gauge, right to left',
+  size: Size(320, 120),
+  wrapper: rightToLeft,
+)
+Widget linearGaugeRtl() => linearGauge();
+
+@Preview(
+  group: 'Gauges',
+  name: 'Linear gauge, text at 200%',
+  size: Size(320, 160),
+  textScaleFactor: 2,
+)
+Widget linearGaugeLargeText() => linearGauge();

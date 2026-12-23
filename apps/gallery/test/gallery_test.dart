@@ -38,7 +38,7 @@ void main() {
   ) async {
     sizeView(tester, const Size(1280, 900));
     await tester.pumpWidget(const GalleryApp());
-    await tester.tap(find.text('Radial gauge'));
+    await tester.tap(find.text('Linear gauge'));
     await tester.pump();
     expect(find.text(demos.last.summary), findsOneWidget);
 
@@ -100,6 +100,9 @@ void main() {
       previews.sparkline,
       previews.radialGauge,
       () => previews.rightToLeft(previews.radialGaugeRtl()),
+      previews.linearGauge,
+      previews.linearGaugeLargeText,
+      () => previews.rightToLeft(previews.linearGaugeRtl()),
     ]) {
       await tester.pumpWidget(
         Directionality(textDirection: TextDirection.ltr, child: preview()),

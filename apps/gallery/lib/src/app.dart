@@ -50,6 +50,11 @@ final List<Demo> demos = <Demo>[
     'Arc axes, ranges, needle, marker and bar pointers, annotations.',
     (BuildContext context) => const RadialGaugeDemo(),
   ),
+  Demo(
+    'Linear gauge',
+    'Horizontal and vertical axes, bars, markers, drag and annotations.',
+    (BuildContext context) => const LinearGaugeDemo(),
+  ),
 ];
 
 /// The gallery: a menu of demos and the selected one, on the widgets layer
