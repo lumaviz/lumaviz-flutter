@@ -34,7 +34,9 @@ class _LineDemoState extends State<LineDemo> {
         title: '1,000,000 points',
         caption:
             'Pinch, scroll or drag to zoom and pan; hover for the trackball. '
-            'The points stay in two Float64Lists and are never copied.',
+            'From the keyboard: Tab to the chart, then + and - zoom, '
+            'Shift+arrows pan, the arrows step through points and Home '
+            'resets. The points stay in two Float64Lists, never copied.',
         actions: <Widget>[
           GalleryButton(label: 'Reset', onPressed: _controller.reset),
         ],
@@ -119,7 +121,9 @@ class BarScatterDemo extends StatelessWidget {
     children: <Widget>[
       DemoPanel(
         title: 'Bars on a category axis',
-        caption: 'Tap or hover a bar for its value.',
+        caption:
+            'Tap or hover a bar for its value, or Tab to the chart and use '
+            'the arrow keys.',
         child: LvCartesianChart(
           semanticLabel: 'Sales by month',
           xAxis: const LvCategoryAxis(labels: _months),
