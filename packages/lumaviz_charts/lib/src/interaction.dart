@@ -110,7 +110,8 @@ class LvChartController extends ChangeNotifier {
 ///
 /// Zooming never goes further out than the axes' own ranges; zooming all
 /// the way out returns the chart to them. Screen readers can zoom too, with
-/// the increase and decrease actions.
+/// the increase and decrease actions, and so can the + and - keys on a
+/// focused chart.
 @immutable
 final class LvZoomBehavior {
   /// Creates a zoom behaviour.
@@ -151,7 +152,8 @@ final class LvZoomBehavior {
 ///
 /// Panning stops at the edges of the axes' own ranges. On the x-axis only, a
 /// vertical drag still reaches a scrolling parent, so a chart in a list
-/// does not trap the list's scrolling.
+/// does not trap the list's scrolling. On a focused chart, the arrow keys
+/// pan by a tenth of the plot.
 @immutable
 final class LvPanBehavior {
   /// Creates a pan behaviour.
@@ -217,7 +219,8 @@ typedef LvTooltipBuilder = Widget Function(
 /// It follows the mouse while it hovers over the plot. On a touch screen, a
 /// long press shows it and moving the finger moves it; lifting the finger
 /// hides it. A trackball takes the hover from an [LvTooltipBehavior] on the
-/// same chart; taps still show the tooltip.
+/// same chart; taps still show the tooltip. On a focused chart, Left and
+/// Right step it from point to point, and screen readers announce each.
 @immutable
 final class LvTrackballBehavior {
   /// Creates a trackball behaviour.
@@ -253,7 +256,8 @@ final class LvTrackballBehavior {
 /// It follows the mouse while it hovers over the plot, and on a touch
 /// screen a tap shows it. A tap away from any point, or anywhere outside
 /// the chart, hides it. A shown tooltip stays on its point while the chart
-/// zooms and pans.
+/// zooms and pans. On a focused chart without a trackball, Left and Right
+/// step it from point to point.
 @immutable
 final class LvTooltipBehavior {
   /// Creates a tooltip behaviour.

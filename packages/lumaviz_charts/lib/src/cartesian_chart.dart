@@ -2,10 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart' show DeviceGestureSettings;
+import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/widgets.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
 
 import 'axis.dart';
+import 'chart_keys.dart';
 import 'interaction.dart';
 import 'legend.dart';
 import 'legend_view.dart';
@@ -31,6 +33,36 @@ import 'series.dart';
 /// give it a height with a `SizedBox` or `AspectRatio` there.
 ///
 /// Colours, line width and label style come from the nearest [LvTheme].
+///
+/// ## Keyboard
+///
+/// A chart with a [zoomBehavior], [panBehavior], [trackballBehavior] or
+/// [tooltipBehavior] takes focus with Tab, and shows a ring in the theme's
+/// axis line colour while it has keyboard focus. Then:
+///
+/// * **+** (or **=**) zooms in and **-** zooms out, around the plot's
+///   centre, on the axes the zoom behaviour allows.
+/// * The arrow keys pan by a tenth of the plot, on the axes the pan
+///   behaviour allows.
+/// * With a trackball or tooltip, **Left** and **Right** step through the
+///   points instead, shown as a pointer over them would show them. The first
+///   press picks the point nearest the centre in the first shown series, or
+///   starts from the point already shown; steps stop at the visible edges.
+///   **Shift** with Left or Right pans. **Escape** hides the trackball or
+///   tooltip. Screen readers hear each point.
+/// * **Home** (or **0**) shows the axes' own ranges again, as
+///   [LvChartController.reset] does, which also makes a [followBehavior]
+///   follow again.
+///
+/// Keys the chart can't act on, such as Up and Down without a y pan, go on
+/// to the widgets above it. A chart with none of these behaviours takes no
+/// focus.
+///
+/// ## Text direction
+///
+/// The plot is never mirrored: in right-to-left text too, x grows to the
+/// right and y upwards, as charts usually do, and Right and Up show larger
+/// values. Tick labels and the legend follow the text direction.
 class LvCartesianChart extends StatefulWidget {
   /// Creates a cartesian chart.
   const LvCartesianChart({
@@ -135,6 +167,7 @@ class _LvCartesianChartState extends State<LvCartesianChart> {
   void dispose() {
     _own?.dispose();
     _hit.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
@@ -192,26 +225,153 @@ class _LvCartesianChartState extends State<LvCartesianChart> {
     return TapRegion(
       enabled: tooltip != null,
       onTapOutside: (PointerDownEvent event) => _hit.value = null,
-      child: Stack(
-        children: <Widget>[
-          _chart(context),
-          if (trackball != null || tooltip != null)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: _HitLayer(
-                  hit: _hit,
-                  trackball: trackball,
-                  tooltip: tooltip,
+      child: FocusableActionDetector(
+        enabled: _usesKeys,
+        focusNode: _focusNode,
+        // The chart's own semantics node says it is focusable, rather than
+        // an empty node around it.
+        includeFocusSemantics: false,
+        shortcuts: chartShortcuts,
+        actions: _actions,
+        onShowFocusHighlight: (bool value) {
+          if (value != _focusRing) setState(() => _focusRing = value);
+        },
+        onFocusChange: _focusChanged,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: _focusRing
+              ? BoxDecoration(
+                  border: Border.all(
+                    color: LvTheme.of(context).chart.axisLineColor,
+                    width: 2,
+                  ),
+                  borderRadius: const BorderRadius.all(Radius.circular(3)),
+                )
+              : const BoxDecoration(),
+          child: Stack(
+            children: <Widget>[
+              _chart(context),
+              if (trackball != null || tooltip != null)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: _HitLayer(
+                      hit: _hit,
+                      trackball: trackball,
+                      tooltip: tooltip,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-        ],
+            ],
+          ),
+        ),
       ),
+    );
+  }
+
+  // Keyboard. A chart takes focus when it has a behaviour the keys drive.
+  // Each action is enabled only while it can act, so other keys (and keys
+  // for behaviours the chart lacks) reach the widgets above it.
+
+  final GlobalKey _rendererKey = GlobalKey();
+  final FocusNode _focusNode = FocusNode(debugLabel: 'LvCartesianChart');
+  bool _focusRing = false;
+  bool _focused = false;
+  // Whether a key showed the trackball or tooltip since the chart took
+  // focus, so that losing focus hides it.
+  bool _shownByKey = false;
+
+  bool get _usesKeys =>
+      widget.zoomBehavior != null ||
+      widget.panBehavior != null ||
+      widget.trackballBehavior != null ||
+      widget.tooltipBehavior != null;
+
+  bool get _inspects =>
+      widget.trackballBehavior != null || widget.tooltipBehavior != null;
+
+  RenderLvCartesianChart? get _renderer =>
+      _rendererKey.currentContext?.findRenderObject()
+          as RenderLvCartesianChart?;
+
+  late final Map<Type, Action<Intent>> _actions = <Type, Action<Intent>>{
+    ChartZoomIntent: ChartAction<ChartZoomIntent>(
+      enabled: (ChartZoomIntent intent) => widget.zoomBehavior != null,
+      onInvoke: (ChartZoomIntent intent) => _renderer?.zoomBy(intent.factor),
+    ),
+    ChartPanIntent: ChartAction<ChartPanIntent>(
+      enabled: _canPan,
+      onInvoke: _pan,
+    ),
+    ChartStepIntent: ChartAction<ChartStepIntent>(
+      enabled: (ChartStepIntent intent) =>
+          _inspects || _canPan(ChartPanIntent(intent.step.toDouble(), 0)),
+      onInvoke: (ChartStepIntent intent) {
+        if (!_inspects) {
+          _pan(ChartPanIntent(intent.step.toDouble(), 0));
+          return;
+        }
+        final LvChartHit? hit = _renderer?.stepHit(intent.step);
+        if (hit == null) return;
+        _shownByKey = true;
+        _announce(hit);
+      },
+    ),
+    ChartResetIntent: ChartAction<ChartResetIntent>(
+      enabled: (ChartResetIntent intent) =>
+          (widget.zoomBehavior != null || widget.panBehavior != null) &&
+          _controller.isZoomed,
+      onInvoke: (ChartResetIntent intent) => _controller.reset(),
+    ),
+    ChartHideIntent: ChartAction<ChartHideIntent>(
+      enabled: (ChartHideIntent intent) => _hit.value != null,
+      onInvoke: (ChartHideIntent intent) => _hit.value = null,
+    ),
+  };
+
+  bool _canPan(ChartPanIntent intent) {
+    final LvPanBehavior? pan = widget.panBehavior;
+    return pan != null &&
+        ((intent.dx != 0 && pan.axes.hasX) ||
+            (intent.dy != 0 && pan.axes.hasY));
+  }
+
+  void _pan(ChartPanIntent intent) {
+    final RenderLvCartesianChart? renderer = _renderer;
+    if (renderer == null) return;
+    final Rect plot = renderer.plotRect;
+    renderer.panBy(
+      Offset(
+        intent.dx * chartPanStep * plot.width,
+        intent.dy * chartPanStep * plot.height,
+      ),
+    );
+  }
+
+  void _focusChanged(bool focused) {
+    if (!mounted) return;
+    if (!focused && _shownByKey) _hit.value = null;
+    _shownByKey = false;
+    setState(() => _focused = focused);
+  }
+
+  /// Tells screen readers what a key showed. A tooltip's box is a live
+  /// region, which they announce by themselves; a trackball's is not.
+  void _announce(LvChartHit hit) {
+    if (hit.lineX == null) return;
+    final String text = <String>[
+      hit.xText,
+      for (final LvHitPoint p in hit.points) '${p.label}: ${p.yText}',
+    ].join(', ');
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      text,
+      Directionality.maybeOf(context) ?? TextDirection.ltr,
     );
   }
 
   Widget _chart(BuildContext context) => RepaintBoundary(
     child: _CartesianChartRenderer(
+      key: _rendererKey,
       series: widget.series,
       xAxis: widget.xAxis,
       yAxis: widget.yAxis,
@@ -227,6 +387,8 @@ class _LvCartesianChartState extends State<LvCartesianChart> {
       tooltipBehavior: widget.tooltipBehavior,
       followBehavior: widget.followBehavior,
       hit: _hit,
+      focused: _focused,
+      onFocus: _focusNode.requestFocus,
     ),
   );
 }
@@ -430,6 +592,7 @@ class _BoxLayout extends SingleChildLayoutDelegate {
 
 class _CartesianChartRenderer extends LeafRenderObjectWidget {
   const _CartesianChartRenderer({
+    super.key,
     required this.series,
     required this.xAxis,
     required this.yAxis,
@@ -445,6 +608,8 @@ class _CartesianChartRenderer extends LeafRenderObjectWidget {
     required this.tooltipBehavior,
     required this.followBehavior,
     required this.hit,
+    required this.focused,
+    required this.onFocus,
   });
 
   final List<LvCartesianSeries> series;
@@ -462,6 +627,8 @@ class _CartesianChartRenderer extends LeafRenderObjectWidget {
   final LvTooltipBehavior? tooltipBehavior;
   final LvFollowBehavior? followBehavior;
   final ValueNotifier<LvChartHit?> hit;
+  final bool focused;
+  final VoidCallback onFocus;
 
   @override
   RenderLvCartesianChart createRenderObject(BuildContext context) =>
@@ -481,6 +648,8 @@ class _CartesianChartRenderer extends LeafRenderObjectWidget {
         tooltipBehavior: tooltipBehavior,
         followBehavior: followBehavior,
         hit: hit,
+        focused: focused,
+        onFocus: onFocus,
       );
 
   @override
@@ -503,6 +672,8 @@ class _CartesianChartRenderer extends LeafRenderObjectWidget {
       ..trackballBehavior = trackballBehavior
       ..tooltipBehavior = tooltipBehavior
       ..followBehavior = followBehavior
-      ..hit = hit;
+      ..hit = hit
+      ..focused = focused
+      ..onFocus = onFocus;
   }
 }

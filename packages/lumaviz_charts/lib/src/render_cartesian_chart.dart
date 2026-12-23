@@ -3,7 +3,13 @@ import 'dart:typed_data';
 import 'dart:ui' show PointMode;
 
 import 'package:flutter/foundation.dart'
-    show Listenable, ValueNotifier, listEquals;
+    show
+        Listenable,
+        TargetPlatform,
+        ValueNotifier,
+        VoidCallback,
+        defaultTargetPlatform,
+        listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
@@ -58,6 +64,8 @@ class RenderLvCartesianChart extends RenderBox
     this._tooltipBehavior,
     this._followBehavior,
     this._hit,
+    this._focused = false,
+    this._onFocus,
   }) {
     _updateRecognizers();
   }
@@ -189,6 +197,7 @@ class RenderLvCartesianChart extends RenderBox
     if (value == _trackballBehavior) return;
     _trackballBehavior = value;
     _updateRecognizers();
+    markNeedsSemanticsUpdate();
     _scheduleHitRefresh();
   }
 
@@ -199,6 +208,7 @@ class RenderLvCartesianChart extends RenderBox
     if (value == _tooltipBehavior) return;
     _tooltipBehavior = value;
     _updateRecognizers();
+    markNeedsSemanticsUpdate();
     _scheduleHitRefresh();
   }
 
@@ -220,6 +230,27 @@ class RenderLvCartesianChart extends RenderBox
     if (identical(value, _hit)) return;
     _hit = value;
     _scheduleHitRefresh();
+  }
+
+  /// Whether the chart has keyboard focus, for screen readers.
+  bool get focused => _focused;
+  bool _focused;
+  set focused(bool value) {
+    if (value == _focused) return;
+    _focused = value;
+    markNeedsSemanticsUpdate();
+  }
+
+  /// Gives the chart keyboard focus, or null when it takes none. While it is
+  /// set and the chart has a behaviour the keys drive (zoom, pan, trackball
+  /// or tooltip), screen readers hear the chart as focusable, and their
+  /// focus action calls this.
+  VoidCallback? get onFocus => _onFocus;
+  VoidCallback? _onFocus;
+  set onFocus(VoidCallback? value) {
+    if (value == _onFocus) return;
+    _onFocus = value;
+    markNeedsSemanticsUpdate();
   }
 
   @override
@@ -1023,6 +1054,36 @@ class RenderLvCartesianChart extends RenderBox
     if (ranges != null) _controller.setRanges(x: ranges.$1, y: ranges.$2);
   }
 
+  /// Zooms by [factor] around the plot's centre, on the axes the zoom
+  /// behaviour allows: a factor above 1 zooms in. Returns whether the
+  /// visible ranges changed.
+  ///
+  /// This is how the chart's + and - keys zoom, and it moves the view as a
+  /// pinch would: within the axes' own ranges and up to
+  /// [LvZoomBehavior.maxZoom], stopping [LvFollowBehavior] on x.
+  bool zoomBy(double factor) =>
+      _zoomBehavior != null && _changeIfAny(zoom: factor);
+
+  /// Moves the view by [delta] logical pixels, on the axes the pan behaviour
+  /// allows, and returns whether the visible ranges changed. A positive
+  /// `dx` shows larger x values and a positive `dy` larger y values,
+  /// whatever the text direction: the plot is never mirrored.
+  ///
+  /// This is how the chart's arrow keys pan, within the axes' own ranges as
+  /// a drag would, stopping [LvFollowBehavior] on x.
+  bool panBy(Offset delta) =>
+      _panBehavior != null && _changeIfAny(shift: Offset(-delta.dx, delta.dy));
+
+  bool _changeIfAny({double zoom = 1, Offset shift = Offset.zero}) {
+    final _Ranges? ranges = _after(zoom: zoom, shift: shift);
+    if (ranges == null ||
+        (ranges.$1 == _controller.xRange && ranges.$2 == _controller.yRange)) {
+      return false;
+    }
+    _controller.setRanges(x: ranges.$1, y: ranges.$2);
+    return true;
+  }
+
   /// The ranges that [_change] would set, or null when it changes nothing.
   _Ranges? _after({
     Offset? focal,
@@ -1305,6 +1366,149 @@ class RenderLvCartesianChart extends RenderBox
     return best;
   }
 
+  /// Moves what the trackball (or, with none, the tooltip) shows [step]
+  /// points along a series, as the chart's Left and Right keys do, and
+  /// returns the new hit, or null when there is no point to show.
+  ///
+  /// It steps from the point shown: for a trackball, the point of the first
+  /// series it lists. When nothing shows, it starts at the point of the
+  /// first shown series nearest the plot's centre. It stops at the first
+  /// and last points in the visible x range. A positive [step] moves to
+  /// larger x, whatever the text direction. The hit shows exactly as it
+  /// would for a pointer over that point, and is written to [hit].
+  LvChartHit? stepHit(int step) {
+    if (_trackballBehavior == null && _tooltipBehavior == null) return null;
+    if (_plot.width <= 0 || _plot.height <= 0) return null;
+    final (int, int)? shown = _shownPoint();
+    final (int, int)? on = shown == null
+        ? _pointNearCentre()
+        : _neighbour(shown, step);
+    if (on == null) return _hit?.value;
+    final (int i, int j) = on;
+    if (_trackballBehavior != null) {
+      final LvXYData data = _series[i].data;
+      final double px = mapX(data.xAt(j));
+      final double py = mapY(data.yAt(j));
+      // Rect.contains leaves out the right and bottom edges.
+      const double inside = 1e-3;
+      _showTrackball(
+        Offset(
+          px.clamp(_plot.left, _plot.right - inside),
+          py.isFinite
+              ? py.clamp(_plot.top, _plot.bottom - inside)
+              : _plot.center.dy,
+        ),
+      );
+    } else {
+      final LvChartHit? hit = _tooltipHit(on);
+      _trackballAt = null;
+      _tooltipOn = hit == null ? null : on;
+      _keepTooltipData(i);
+      _hit?.value = hit;
+    }
+    return _hit?.value;
+  }
+
+  /// The series and index of the point shown (a trackball's first), or
+  /// null when none shows or it no longer belongs to a shown series.
+  (int, int)? _shownPoint() {
+    final LvChartHit? hit = _hit?.value;
+    if (hit == null || hit.points.isEmpty) return null;
+    final LvHitPoint point = hit.points.first;
+    final int i = point.seriesIndex;
+    if (i >= _series.length ||
+        _controller.isSeriesHidden(i) ||
+        _series[i] != point.series ||
+        point.index >= _series[i].data.length) {
+      return null;
+    }
+    return (i, point.index);
+  }
+
+  /// The visible point nearest the plot's centre along x, in the first shown
+  /// series that has one.
+  (int, int)? _pointNearCentre() {
+    final double centre = _plot.center.dx;
+    final double target = _valueAtX(centre);
+    final (double lo, double hi) = _visibleX;
+    for (int i = 0; i < _series.length; i++) {
+      if (_controller.isSeriesHidden(i)) continue;
+      final int j = nearestByX(
+        _series[i].data,
+        target,
+        lo,
+        hi,
+        distance: (double x) => (mapX(x) - centre).abs(),
+      );
+      if (j >= 0) return (i, j);
+    }
+    return null;
+  }
+
+  /// The point [step] points along x from point [on] of its series, kept to
+  /// the visible x range. A trackball finds its points by x, so for one this
+  /// steps over points that share an x.
+  (int, int)? _neighbour((int, int) on, int step) {
+    final (int i, int j) = on;
+    final LvXYData data = _series[i].data;
+    final (double lo, double hi) = _visibleX;
+    if (data.sortedByX) {
+      final int first = data.lowerBoundX(lo);
+      final int end = _upperBoundX(data, hi);
+      if (first >= end) return null;
+      int k = j;
+      if (_trackballBehavior == null) {
+        k += step;
+      } else {
+        for (int s = 0; s < step.abs(); s++) {
+          final double x = data.xAt(k.clamp(0, data.length - 1));
+          k = step > 0 ? _upperBoundX(data, x) : data.lowerBoundX(x) - 1;
+        }
+      }
+      return (i, k.clamp(first, end - 1));
+    }
+    // Data in any order: the next point in order of x, then of index.
+    int k = j;
+    for (int s = 0; s < step.abs(); s++) {
+      final int next = _nextByX(data, k, forward: step > 0, lo: lo, hi: hi);
+      if (next < 0) break;
+      k = next;
+    }
+    final double x = data.xAt(k);
+    return x >= lo && x <= hi ? (i, k) : null;
+  }
+
+  /// The index of the visible point that follows (or, unless [forward],
+  /// precedes) point [k] in order of x, then of index; -1 when none does.
+  /// Reads every point.
+  static int _nextByX(
+    LvXYData data,
+    int k, {
+    required bool forward,
+    required double lo,
+    required double hi,
+  }) {
+    final double xk = data.xAt(k);
+    int best = -1;
+    double bestX = 0;
+    for (int m = 0; m < data.length; m++) {
+      final double x = data.xAt(m);
+      if (!(x >= lo && x <= hi) || m == k) continue;
+      final bool after = x > xk || (x == xk && m > k);
+      if (after != forward) continue;
+      final bool better =
+          best < 0 ||
+          (forward
+              ? (x < bestX || (x == bestX && m < best))
+              : (x > bestX || (x == bestX && m > best)));
+      if (better) {
+        best = m;
+        bestX = x;
+      }
+    }
+    return best;
+  }
+
   LvChartHit? _tooltipHit((int, int) on) {
     final LvHitPoint? point = _point(on.$1, on.$2);
     if (point == null || !_plot.inflate(0.5).contains(point.position)) {
@@ -1345,6 +1549,13 @@ class RenderLvCartesianChart extends RenderBox
       ..isSemanticBoundary = true
       ..label = _semanticLabel
       ..textDirection = _textDirection;
+    final VoidCallback? onFocus = _onFocus;
+    if (onFocus != null && hitTestSelf(Offset.zero)) {
+      config.isFocused = _focused;
+      // As Flutter's Focus widget does: not on iOS, where the action
+      // misbehaves (flutter/flutter#150030).
+      if (defaultTargetPlatform != TargetPlatform.iOS) config.onFocus = onFocus;
+    }
     final LvZoomBehavior? zoom = _zoomBehavior;
     final LvPanBehavior? pan = _panBehavior;
     if (zoom == null && pan == null) {
