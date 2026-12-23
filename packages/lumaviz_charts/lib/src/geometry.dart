@@ -214,6 +214,355 @@ final class RunningSmallest {
   }
 }
 
+/// The lowest and highest y in each block of sorted data, and where they
+/// are, so that min-max decimation reads about one entry per block rather
+/// than every point (see [projectMinMax]).
+///
+/// Two levels: blocks of [block1] points, and groups of [block2] points.
+/// Each entry holds the first point with the block's lowest (highest) y:
+/// its index and its y. A block with no point below infinity (above minus
+/// infinity), such as a run of NaN gaps, has index -1 and y infinity (minus
+/// infinity), which no comparison picks. Each block also keeps its first x,
+/// for finding where a pixel column ends.
+///
+/// The ys are kept beside the indices, and the first xs in their own list,
+/// so that a pixel column reads short runs of memory: between frames a
+/// phone's caches go cold, and a read that jumps into the data costs far
+/// more than the arithmetic. At 1M points it takes about 1 MB, against the
+/// data's 16 MB.
+final class MinMaxSummary {
+  /// Summarises [xs] and [ys], which must have the same length, reading
+  /// each value once.
+  MinMaxSummary(Float64List xs, Float64List ys)
+    : assert(xs.length == ys.length, 'x and y must have the same length'),
+      length = ys.length,
+      _firstX = Float64List(_count(ys.length, _shift1)),
+      _lowAt1 = Int32List(_count(ys.length, _shift1)),
+      _highAt1 = Int32List(_count(ys.length, _shift1)),
+      _low1 = Float64List(_count(ys.length, _shift1)),
+      _high1 = Float64List(_count(ys.length, _shift1)),
+      _lowAt2 = Int32List(_count(ys.length, _shift2)),
+      _highAt2 = Int32List(_count(ys.length, _shift2)),
+      _low2 = Float64List(_count(ys.length, _shift2)),
+      _high2 = Float64List(_count(ys.length, _shift2)) {
+    final int n = ys.length;
+    for (int b = 0; b < _low1.length; b++) {
+      final int from = b << _shift1;
+      final int end = math.min(n, from + block1);
+      int lowAt = -1;
+      int highAt = -1;
+      double low = double.infinity;
+      double high = double.negativeInfinity;
+      for (int i = from; i < end; i++) {
+        final double y = ys[i];
+        if (y < low) {
+          low = y;
+          lowAt = i;
+        }
+        if (y > high) {
+          high = y;
+          highAt = i;
+        }
+      }
+      _firstX[b] = xs[from];
+      _lowAt1[b] = lowAt;
+      _highAt1[b] = highAt;
+      _low1[b] = low;
+      _high1[b] = high;
+    }
+    const int per = block2 >> _shift1;
+    for (int g = 0; g < _low2.length; g++) {
+      final int end = math.min(_low1.length, (g + 1) * per);
+      int lowAt = -1;
+      int highAt = -1;
+      double low = double.infinity;
+      double high = double.negativeInfinity;
+      for (int b = g * per; b < end; b++) {
+        if (_low1[b] < low) {
+          low = _low1[b];
+          lowAt = _lowAt1[b];
+        }
+        if (_high1[b] > high) {
+          high = _high1[b];
+          highAt = _highAt1[b];
+        }
+      }
+      _lowAt2[g] = lowAt;
+      _highAt2[g] = highAt;
+      _low2[g] = low;
+      _high2[g] = high;
+    }
+  }
+
+  static int _count(int n, int shift) => (n + (1 << shift) - 1) >> shift;
+
+  static const int _shift1 = 5;
+  static const int _shift2 = 10;
+
+  /// Points per block.
+  static const int block1 = 1 << _shift1;
+
+  /// Points per group of blocks.
+  static const int block2 = 1 << _shift2;
+
+  /// The number of points summarised.
+  final int length;
+
+  final Float64List _firstX;
+  final Int32List _lowAt1;
+  final Int32List _highAt1;
+  final Float64List _low1;
+  final Float64List _high1;
+  final Int32List _lowAt2;
+  final Int32List _highAt2;
+  final Float64List _low2;
+  final Float64List _high2;
+}
+
+/// Writes the points of sorted [data] visible in [window] to [out] as
+/// `data.project(window, out)` does, and returns how many it wrote, but
+/// reads whole blocks of points through [summary], which must summarise
+/// `data.x` and `data.y`. Where reading every point costs no more (few
+/// points per pixel column, or a y scale it can't use), it calls
+/// `data.project` itself.
+///
+/// The points are the same. Only where two different ys in one pixel
+/// column land on the same screen y can its lowest and highest points come
+/// in the other order, which draws the same pixels.
+///
+/// [minPerColumn] is the fewest points per pixel column, on average, for
+/// which the summary is used; tests set it to 0.
+int projectMinMax(
+  LvXYColumns data,
+  MinMaxSummary summary,
+  LvXYWindow window,
+  Float32List out, {
+  int minPerColumn = 2 * MinMaxSummary.block1,
+}) {
+  assert(summary.length == data.length, 'the summary is of other data');
+  assert(data.sortedByX, 'min-max decimation needs data sorted by x');
+  final Float64List xs = data.x;
+  final Float64List ys = data.y;
+  final int n = xs.length;
+  // The same mapping and visible range as LvXYData.project.
+  final double left = window.left;
+  final double xStart = window.xStart;
+  final double sx = window.width / (window.xEnd - window.xStart);
+  final double bottom = window.top + window.height;
+  final double yStart = window.yStart;
+  final double sy = window.height / (window.yEnd - window.yStart);
+  int i0 = _lowerBound(xs, n, window.xStart);
+  if (i0 > 0) i0--;
+  int i1 = _lowerBound(xs, n, window.xEnd);
+  if (i1 < n) i1++;
+  if (i1 - i0 <= 2 * window.width ||
+      i1 - i0 < minPerColumn * window.width ||
+      !(sx > 0 && sx.isFinite) ||
+      !(sy.isFinite && sy != 0)) {
+    return data.project(window, out);
+  }
+  // Screen y grows downwards: with a positive scale the lowest screen y is
+  // the highest value.
+  final bool flip = sy > 0;
+  final Float64List low1 = flip ? summary._high1 : summary._low1;
+  final Float64List high1 = flip ? summary._low1 : summary._high1;
+  final Int32List lowAt1 = flip ? summary._highAt1 : summary._lowAt1;
+  final Int32List highAt1 = flip ? summary._lowAt1 : summary._highAt1;
+  final Float64List low2 = flip ? summary._high2 : summary._low2;
+  final Float64List high2 = flip ? summary._low2 : summary._high2;
+  final Int32List lowAt2 = flip ? summary._highAt2 : summary._lowAt2;
+  final Int32List highAt2 = flip ? summary._lowAt2 : summary._highAt2;
+  final Float64List firstX = summary._firstX;
+  final int blocks = firstX.length;
+  const int shift1 = MinMaxSummary._shift1;
+  const int shift2 = MinMaxSummary._shift2;
+  const int block1 = MinMaxSummary.block1;
+  const int block2 = MinMaxSummary.block2;
+
+  // One pixel column at a time, as LvXYData.project's columns: its first,
+  // lowest, highest and last points, the lowest and highest in the order
+  // they come, each the first of equal ones.
+  int w = 0;
+  int column = ((xs[i0] - xStart) * sx).floor();
+  double first = bottom - (ys[i0] - yStart) * sy;
+  double last = first;
+  double low = first;
+  double high = first;
+  int lowIndex = i0;
+  int highIndex = i0;
+  int i = i0 + 1;
+  while (true) {
+    if (i < i1 && ((xs[i] - xStart) * sx).floor() == column) {
+      // Where the column ends: the last block that starts in it, found
+      // from the blocks' first xs, then the point in that block.
+      int scan = i + 1;
+      int b = (i >> shift1) + 1;
+      if (b < blocks &&
+          (b << shift1) < i1 &&
+          ((firstX[b] - xStart) * sx).floor() == column) {
+        int lo = b;
+        int hi = b + 1;
+        int step = 1;
+        while (hi < blocks &&
+            (hi << shift1) < i1 &&
+            ((firstX[hi] - xStart) * sx).floor() == column) {
+          lo = hi;
+          step <<= 1;
+          hi = lo + step;
+        }
+        if (hi > blocks) hi = blocks;
+        while (hi - lo > 1) {
+          final int mid = (lo + hi) >> 1;
+          if ((mid << shift1) < i1 &&
+              ((firstX[mid] - xStart) * sx).floor() == column) {
+            lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+        b = lo + 1;
+        scan = (lo << shift1) + 1;
+      }
+      final int scanEnd = math.min(b << shift1, i1);
+      while (scan < scanEnd && ((xs[scan] - xStart) * sx).floor() == column) {
+        scan++;
+      }
+      final int end = scan;
+      last = bottom - (ys[end - 1] - yStart) * sy;
+      // A column that starts at a NaN keeps NaN as its lowest and highest,
+      // as LvXYData.project's does.
+      if (low == low) {
+        // The lowest and highest screen y in [i, end), each the first of
+        // equal ones: points one by one up to a block edge, then whole
+        // blocks and groups, then the points after the last whole block.
+        int lowAt = -1;
+        int highAt = -1;
+        double lowY = double.infinity;
+        double highY = double.negativeInfinity;
+        int k = i;
+        final int headEnd = math.min(
+          end,
+          ((k + block1 - 1) >> shift1) << shift1,
+        );
+        for (; k < headEnd; k++) {
+          final double y = bottom - (ys[k] - yStart) * sy;
+          if (y < lowY) {
+            lowY = y;
+            lowAt = k;
+          }
+          if (y > highY) {
+            highY = y;
+            highAt = k;
+          }
+        }
+        while (k + block1 <= end && (k & (block2 - 1)) != 0) {
+          final int e = k >> shift1;
+          final double l = bottom - (low1[e] - yStart) * sy;
+          if (l < lowY) {
+            lowY = l;
+            lowAt = lowAt1[e];
+          }
+          final double h = bottom - (high1[e] - yStart) * sy;
+          if (h > highY) {
+            highY = h;
+            highAt = highAt1[e];
+          }
+          k += block1;
+        }
+        while (k + block2 <= end) {
+          final int g = k >> shift2;
+          final double l = bottom - (low2[g] - yStart) * sy;
+          if (l < lowY) {
+            lowY = l;
+            lowAt = lowAt2[g];
+          }
+          final double h = bottom - (high2[g] - yStart) * sy;
+          if (h > highY) {
+            highY = h;
+            highAt = highAt2[g];
+          }
+          k += block2;
+        }
+        while (k + block1 <= end) {
+          final int e = k >> shift1;
+          final double l = bottom - (low1[e] - yStart) * sy;
+          if (l < lowY) {
+            lowY = l;
+            lowAt = lowAt1[e];
+          }
+          final double h = bottom - (high1[e] - yStart) * sy;
+          if (h > highY) {
+            highY = h;
+            highAt = highAt1[e];
+          }
+          k += block1;
+        }
+        for (; k < end; k++) {
+          final double y = bottom - (ys[k] - yStart) * sy;
+          if (y < lowY) {
+            lowY = y;
+            lowAt = k;
+          }
+          if (y > highY) {
+            highY = y;
+            highAt = k;
+          }
+        }
+        if (lowAt >= 0 && lowY < low) {
+          low = lowY;
+          lowIndex = lowAt;
+        }
+        if (highAt >= 0 && highY > high) {
+          high = highY;
+          highIndex = highAt;
+        }
+      }
+      i = end;
+      continue;
+    }
+    // The column ends: write it, then start the next at point i.
+    final double x = left + column;
+    out[w++] = x;
+    out[w++] = first;
+    if (lowIndex <= highIndex) {
+      out[w++] = x;
+      out[w++] = low;
+      out[w++] = x;
+      out[w++] = high;
+    } else {
+      out[w++] = x;
+      out[w++] = high;
+      out[w++] = x;
+      out[w++] = low;
+    }
+    out[w++] = x;
+    out[w++] = last;
+    if (i >= i1) break;
+    column = ((xs[i] - xStart) * sx).floor();
+    first = bottom - (ys[i] - yStart) * sy;
+    last = low = high = first;
+    lowIndex = highIndex = i;
+    i++;
+  }
+  return w >> 1;
+}
+
+/// The first index in [0, n) whose x is at least [value], as
+/// LvXYData.project finds it.
+int _lowerBound(Float64List xs, int n, double value) {
+  int low = 0;
+  int high = n;
+  while (low < high) {
+    final int mid = (low + high) >> 1;
+    if (xs[mid] < value) {
+      low = mid + 1;
+    } else {
+      high = mid;
+    }
+  }
+  return low;
+}
+
 /// Projects a line's visible points onto the screen through LTTB, keeping
 /// about one point per pixel column. Its index buffer follows the plot's
 /// width and is reused from frame to frame.

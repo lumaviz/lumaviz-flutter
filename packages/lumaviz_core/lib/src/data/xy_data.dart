@@ -221,8 +221,11 @@ sealed class LvXYData {
   }
 }
 
-/// Points held in two typed columns. Neither list is copied, so later
-/// changes to them show on the next paint.
+/// Points held in two typed columns. Neither list is copied.
+///
+/// Readers keep facts about the points, such as their [bounds], while the
+/// object stays the same (its [revision] is always 0). After changing
+/// values in the lists, make a new [LvXYColumns] over them.
 final class LvXYColumns extends LvXYData {
   /// Creates columns. [x] and [y] must have the same length.
   LvXYColumns({required this.x, required this.y, super.sortedByX})
