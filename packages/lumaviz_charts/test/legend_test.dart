@@ -27,10 +27,10 @@ List<LvCartesianSeries> _twoLines() => <LvCartesianSeries>[
 
 Widget _host(Widget chart, {TextDirection direction = TextDirection.ltr}) =>
     TapRegionSurface(
+      // The platform's own key bindings, as WidgetsApp installs them: on the
+      // web, Enter sends ButtonActivateIntent rather than ActivateIntent.
       child: Shortcuts(
-        shortcuts: const <ShortcutActivator, Intent>{
-          SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
-        },
+        shortcuts: WidgetsApp.defaultShortcuts,
         child: Directionality(
           textDirection: direction,
           child: Center(child: SizedBox(width: 400, height: 300, child: chart)),
