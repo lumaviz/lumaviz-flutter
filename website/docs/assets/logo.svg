@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#171D4A"/>
+      <stop offset="1" stop-color="#080B1E"/>
+    </linearGradient>
+    <linearGradient id="lit" gradientUnits="userSpaceOnUse" x1="220" y1="160" x2="860" y2="860">
+      <stop offset="0" stop-color="#2EE6F2"/>
+      <stop offset="0.42" stop-color="#7C83FF"/>
+      <stop offset="0.72" stop-color="#E46CF0"/>
+      <stop offset="1" stop-color="#FFB13D"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="34"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <g fill="#FFFFFF">
+    <rect x="412" y="168" width="200" height="200" rx="44" opacity="0.07"/>
+    <rect x="656" y="168" width="200" height="200" rx="44" opacity="0.04"/>
+    <rect x="412" y="412" width="200" height="200" rx="44" opacity="0.13"/>
+    <rect x="656" y="412" width="200" height="200" rx="44" opacity="0.08"/>
+  </g>
+  <g fill="url(#lit)" filter="url(#glow)" opacity="0.55">
+    <rect x="168" y="168" width="200" height="200" rx="44"/>
+    <rect x="168" y="412" width="200" height="200" rx="44"/>
+    <rect x="168" y="656" width="200" height="200" rx="44"/>
+    <rect x="412" y="656" width="200" height="200" rx="44"/>
+    <rect x="656" y="656" width="200" height="200" rx="44"/>
+  </g>
+  <g fill="url(#lit)">
+    <rect x="168" y="168" width="200" height="200" rx="44"/>
+    <rect x="168" y="412" width="200" height="200" rx="44"/>
+    <rect x="168" y="656" width="200" height="200" rx="44"/>
+    <rect x="412" y="656" width="200" height="200" rx="44"/>
+    <rect x="656" y="656" width="200" height="200" rx="44"/>
+  </g>
+</svg>

@@ -1,0 +1,100 @@
+site_name: Lumaviz
+site_url: https://lumaviz.github.io/lumaviz-flutter/
+site_description: >-
+  Free, fast Flutter charts and gauges for large datasets. Line, area, bar,
+  scatter and step charts over a million points, live streaming, sparklines,
+  and radial and linear gauges. BSD-3-Clause, no licence key.
+site_author: Lumaviz contributors
+repo_url: https://github.com/lumaviz/lumaviz-flutter
+repo_name: lumaviz/lumaviz-flutter
+edit_uri: edit/main/website/docs/
+copyright: Lumaviz is free and open source under the BSD-3-Clause licence.
+
+theme:
+  name: material
+  custom_dir: overrides
+  language: en
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: blue grey
+      accent: blue
+      toggle:
+        icon: material/weather-night
+        name: Dark theme
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: blue grey
+      accent: light blue
+      toggle:
+        icon: material/weather-sunny
+        name: Light theme
+  font:
+    text: Roboto
+    code: Roboto Mono
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.details
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/lumaviz/lumaviz-flutter
+    - icon: fontawesome/brands/dart-lang
+      link: https://pub.dev/packages/lumaviz_charts
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Live gallery: gallery.md
+  - Charts:
+      - Overview: charts/index.md
+      - Line, area, bar, scatter, step: charts/series.md
+      - Axes: charts/axes.md
+      - Zoom and pan: charts/zoom-and-pan.md
+      - Trackball and tooltip: charts/trackball-and-tooltip.md
+      - Legend: charts/legend.md
+      - Real-time data: charts/real-time.md
+      - Large datasets: charts/large-datasets.md
+      - Sparklines: charts/sparklines.md
+      - Custom renderers: charts/custom-renderers.md
+  - Gauges:
+      - Overview: gauges/index.md
+      - Radial gauge: gauges/radial-gauge.md
+      - Linear gauge: gauges/linear-gauge.md
+      - Pointers and dragging: gauges/pointers.md
+  - Theming: theming.md
+  - Accessibility: accessibility.md
+  - Performance: performance.md
+  - FAQ: faq.md
+  - API reference:
+      - lumaviz_charts: https://pub.dev/documentation/lumaviz_charts/latest/
+      - lumaviz_gauges: https://pub.dev/documentation/lumaviz_gauges/latest/
+      - lumaviz_core: https://pub.dev/documentation/lumaviz_core/latest/
+      - lumaviz_material: https://pub.dev/documentation/lumaviz_material/latest/
+      - lumaviz_cupertino: https://pub.dev/documentation/lumaviz_cupertino/latest/

@@ -8,6 +8,15 @@ Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-
 flutter pub add lumaviz_charts lumaviz_core
 ```
 
+**[Documentation](https://lumaviz.github.io/lumaviz-flutter/charts/)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)**
+
+![Zooming into a line chart of one million points](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/clips/zoom-pan.gif)
+
+| | |
+| --- | --- |
+| ![Line, area and step series with a trackball](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/line-area-step.png) | ![Bars on a category axis with a tooltip](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/bar.png) |
+| ![20,000 scatter points in any order](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/scatter.png) | ![Sparklines in KPI rows](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/sparklines.png) |
+
 ## Usage
 
 ```dart
@@ -259,6 +268,8 @@ The y range fits the data, the baseline and the reference line unless `yRange` i
 It reads every point once per data object, for the range and the markers. After that it draws like the line series: each pixel column keeps its first, lowest, highest and last points, so drawing cost follows the sparkline's width, not the point count. It makes no widget or object per point and adds no repaint boundary, so hundreds fit in a scrolling list. To show changed values, pass a new data object or list. A sparkline over an `LvSeriesController`'s data redraws by itself as points arrive.
 
 ## Streaming
+
+![Three sensors streaming 1,000 points a second each](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/clips/live-stream.gif)
 
 Live data goes into an `LvSeriesController`, which keeps the newest points in a ring buffer of fixed capacity:
 

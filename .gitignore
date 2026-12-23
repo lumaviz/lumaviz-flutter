@@ -16,3 +16,6 @@ coverage/
 # Run logs hold local paths; the JSON results are kept.
 spikes/*/results/*.log
 apps/bench/results/*.log
+
+# Docs site build output
+website/site/

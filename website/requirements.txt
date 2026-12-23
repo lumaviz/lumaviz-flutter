@@ -1,0 +1,4 @@
+# The docs site's build tools, pinned. Install with:
+#   python3 -m pip install -r website/requirements.txt
+mkdocs==1.6.1
+mkdocs-material==9.7.7

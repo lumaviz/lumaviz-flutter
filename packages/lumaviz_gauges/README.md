@@ -8,6 +8,14 @@ Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-
 flutter pub add lumaviz_gauges
 ```
 
+**[Documentation](https://lumaviz.github.io/lumaviz-flutter/gauges/)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)**
+
+![A speedometer needle and a fuel bar animating to new values](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/clips/gauges.gif)
+
+![A speedometer, a thermostat and a progress ring](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/radial-gauges.png)
+
+![A fuel gauge, a volume control and a vertical thermometer](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/linear-gauges.png)
+
 ## Usage
 
 ```dart
