@@ -11,6 +11,15 @@ flutter pub add lumaviz_charts lumaviz_core   # charts
 flutter pub add lumaviz_gauges                # gauges
 ```
 
+**[Documentation](https://lumaviz.github.io/lumaviz-flutter/)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)** · [pub.dev](https://pub.dev/packages/lumaviz_charts)
+
+![Zooming into a line chart of one million points](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/clips/zoom-pan.gif)
+
+| | |
+| --- | --- |
+| ![Line, area and step series with a trackball](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/line-area-step.png) | ![Bars on a category axis with a tooltip](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/bar.png) |
+| ![Three sensors streaming 1,000 points a second](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/live.png) | ![A speedometer, a thermostat and a progress ring](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/radial-gauges.png) |
+
 The [gallery](apps/gallery) shows every component: `cd apps/gallery && flutter run -d chrome`.
 
 ## Goals

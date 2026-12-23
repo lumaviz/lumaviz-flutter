@@ -1,0 +1,71 @@
+name: Docs
+
+# Builds the docs site (website/, MkDocs) and the gallery app for the web,
+# and publishes both to GitHub Pages: the site at /, the gallery at /demo/.
+# Pull requests build without publishing, so a broken page fails the PR.
+
+on:
+  pull_request:
+    paths:
+      - "website/**"
+      - "apps/gallery/**"
+      - ".github/workflows/docs.yml"
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - "apps/gallery/**"
+      - "packages/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Site
+        run: |
+          python -m pip install -r website/requirements.txt
+          mkdocs build --strict -f website/mkdocs.yml -d "$RUNNER_TEMP/site"
+      - name: Gallery for the web
+        working-directory: apps/gallery
+        run: |
+          flutter pub get
+          flutter build web --release --base-href /lumaviz-flutter/demo/
+          cp -R build/web "$RUNNER_TEMP/site/demo"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
