@@ -22,6 +22,8 @@ import 'interaction.dart';
 import 'lookup.dart';
 import 'series.dart';
 
+part 'series_renderer.dart';
+
 /// Lays out and paints an [LvCartesianChart]: axes, tick labels, grid lines
 /// and series, all in one render object, with no widget per point or label.
 ///
@@ -529,11 +531,12 @@ class RenderLvCartesianChart extends RenderBox
 
   bool _debugCheckSorted() {
     for (final LvCartesianSeries s in _series) {
-      if (s is! LvScatterSeries && !s.data.sortedByX) {
+      if (s is! LvScatterSeries && s is! LvCustomSeries && !s.data.sortedByX) {
         throw FlutterError(
           '${s.runtimeType} needs data sorted by x.\n'
           'Its data was created with sortedByX: false. Sort the data, or '
-          'draw it with LvScatterSeries, which takes points in any order.',
+          'draw it with LvScatterSeries or LvCustomSeries, which take points '
+          'in any order.',
         );
       }
     }
@@ -694,75 +697,153 @@ class RenderLvCartesianChart extends RenderBox
     for (int i = 0; i < _series.length; i++) {
       if (_controller.isSeriesHidden(i)) continue;
       final LvCartesianSeries s = _series[i];
-      final LvXYData data = _view(s.data);
       final Color color = s.color ?? _theme.seriesColor(i);
-      if (s is LvScatterSeries) {
-        canvas.drawRawPoints(
-          PointMode.points,
-          _scatter[i].project(data, window, s.size / 2),
-          Paint()
-            ..color = color
-            ..strokeWidth = s.size
-            ..strokeCap = s.shape == LvMarkerShape.circle
-                ? StrokeCap.round
-                : StrokeCap.square,
-        );
+      final LvSeriesRenderer? renderer = s.renderer;
+      if (renderer == null) {
+        _paintBuiltIn(canvas, i, s, color, window);
         continue;
       }
-      if (_buffers[i].length < window.capacity) {
-        _buffers[i] = Float32List(window.capacity);
-      }
-      final Float32List points = _buffers[i];
-      final int n = _usesLttb(s)
-          ? _lttb[i].project(data, window, points)
-          : data.project(window, points);
-      if (n == 0) continue;
-      if (_y.log) _placeMissing(points, n);
-      switch (s) {
-        case LvLineSeries():
-          if (n < 2) continue;
-          canvas.drawPath(
-            linePath(points, n),
-            _stroke(color, s.width ?? _theme.lineWidth),
-          );
-        case LvStepLineSeries():
-          if (n < 2) continue;
-          canvas.drawPath(
-            stepPath(points, n, s.mode),
-            _stroke(color, s.width ?? _theme.lineWidth),
-          );
-        case LvAreaSeries():
-          if (n < 2) continue;
-          canvas.drawPath(
-            areaPath(points, n, _baseY(s.baseline)),
-            Paint()
-              ..color = s.fillColor ?? color.withValues(alpha: color.a / 4),
-          );
-          final double lineWidth = s.lineWidth ?? _theme.lineWidth;
-          if (lineWidth > 0) {
-            canvas.drawPath(linePath(points, n), _stroke(color, lineWidth));
-          }
-        case LvBarSeries():
-          final double halfWidth = _barHalfWidth(s);
-          if (_segments.length < 4 * n) _segments = Float32List(4 * n);
-          final int bars = barSegments(
-            points,
-            n,
-            _baseY(s.baseline),
-            _segments,
-          );
-          canvas.drawRawPoints(
-            PointMode.lines,
-            Float32List.sublistView(_segments, 0, 4 * bars),
-            Paint()
-              ..color = color
-              ..strokeWidth = 2 * halfWidth
-              ..strokeCap = StrokeCap.butt,
-          );
-        case LvScatterSeries():
-      }
+      canvas.save();
+      assert(_debugKeepSaveCount(canvas));
+      renderer.paint(canvas, LvSeriesPaintContext._(this, i, s, color, window));
+      assert(_debugCheckSaveCount(canvas, renderer));
+      canvas.restore();
     }
     canvas.restore();
+  }
+
+  // The canvas's save count before a renderer paints, in debug builds.
+  int _debugSaveCount = 0;
+
+  bool _debugKeepSaveCount(Canvas canvas) {
+    _debugSaveCount = canvas.getSaveCount();
+    return true;
+  }
+
+  bool _debugCheckSaveCount(Canvas canvas, LvSeriesRenderer renderer) {
+    final int change = canvas.getSaveCount() - _debugSaveCount;
+    if (change == 0) return true;
+    final (String more, String fewer) = change > 0
+        ? ('save', 'restore')
+        : ('restore', 'save');
+    final int times = change.abs();
+    throw FlutterError.fromParts(<DiagnosticsNode>[
+      ErrorSummary(
+        'The series renderer $renderer called canvas.$more() $times more '
+        'time${times == 1 ? '' : 's'} than canvas.$fewer().',
+      ),
+      ErrorHint(
+        'Pair each save() or saveLayer() in LvSeriesRenderer.paint with a '
+        'restore() in the same call.',
+      ),
+    ]);
+  }
+
+  /// Paints series [i], [s], as its type draws it: one decimated path, or
+  /// one batch of points, onto the plot in [window].
+  void _paintBuiltIn(
+    Canvas canvas,
+    int i,
+    LvCartesianSeries s,
+    Color color,
+    LvXYWindow window,
+  ) {
+    if (s is LvCustomSeries) return;
+    final LvXYData data = _view(s.data);
+    if (s is LvScatterSeries) {
+      canvas.drawRawPoints(
+        PointMode.points,
+        _scatter[i].project(data, window, s.size / 2),
+        Paint()
+          ..color = color
+          ..strokeWidth = s.size
+          ..strokeCap = s.shape == LvMarkerShape.circle
+              ? StrokeCap.round
+              : StrokeCap.square,
+      );
+      return;
+    }
+    if (_buffers[i].length < window.capacity) {
+      _buffers[i] = Float32List(window.capacity);
+    }
+    final Float32List points = _buffers[i];
+    final int n = _usesLttb(s)
+        ? _lttb[i].project(data, window, points)
+        : data.project(window, points);
+    if (n == 0) return;
+    if (_y.log) _placeMissing(points, n);
+    switch (s) {
+      case LvLineSeries():
+        if (n < 2) return;
+        canvas.drawPath(
+          linePath(points, n),
+          _stroke(color, s.width ?? _theme.lineWidth),
+        );
+      case LvStepLineSeries():
+        if (n < 2) return;
+        canvas.drawPath(
+          stepPath(points, n, s.mode),
+          _stroke(color, s.width ?? _theme.lineWidth),
+        );
+      case LvAreaSeries():
+        if (n < 2) return;
+        canvas.drawPath(
+          areaPath(points, n, _baseY(s.baseline)),
+          Paint()..color = s.fillColor ?? color.withValues(alpha: color.a / 4),
+        );
+        final double lineWidth = s.lineWidth ?? _theme.lineWidth;
+        if (lineWidth > 0) {
+          canvas.drawPath(linePath(points, n), _stroke(color, lineWidth));
+        }
+      case LvBarSeries():
+        final double halfWidth = _barHalfWidth(s);
+        if (_segments.length < 4 * n) _segments = Float32List(4 * n);
+        final int bars = barSegments(points, n, _baseY(s.baseline), _segments);
+        canvas.drawRawPoints(
+          PointMode.lines,
+          Float32List.sublistView(_segments, 0, 4 * bars),
+          Paint()
+            ..color = color
+            ..strokeWidth = 2 * halfWidth
+            ..strokeCap = StrokeCap.butt,
+        );
+      case LvScatterSeries() || LvCustomSeries():
+    }
+  }
+
+  // Each renderer's projected points, apart from the built-in buffers so
+  // that a renderer's paintDefault leaves them alone. Made only for series
+  // whose renderer projects.
+  final List<Float32List> _rendererPoints = <Float32List>[];
+  final List<LttbProjector?> _rendererLttb = <LttbProjector?>[];
+
+  /// Series [i]'s visible points of [raw] in [window], projected and
+  /// reduced as a line series does, for its renderer.
+  Float32List _projectFor(
+    int i,
+    LvXYData raw,
+    LvXYWindow window,
+    LvDownsampling downsampling,
+  ) {
+    while (_rendererPoints.length <= i) {
+      _rendererPoints.add(Float32List(0));
+      _rendererLttb.add(null);
+    }
+    if (_rendererPoints[i].length < window.capacity) {
+      _rendererPoints[i] = Float32List(window.capacity);
+    }
+    final Float32List points = _rendererPoints[i];
+    final LvXYData data = _view(raw);
+    final int n = switch (downsampling) {
+      LvDownsampling.minMax => data.project(window, points),
+      LvDownsampling.lttb => (_rendererLttb[i] ??= LttbProjector()).project(
+        data,
+        window,
+        points,
+      ),
+    };
+    if (_y.log) _placeMissing(points, n);
+    return Float32List.sublistView(points, 0, 2 * n);
   }
 
   // On a log y-axis, values at or below zero project to infinity. They are

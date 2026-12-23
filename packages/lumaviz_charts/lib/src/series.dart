@@ -1,19 +1,28 @@
 import 'package:flutter/widgets.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
 
+import 'render_cartesian_chart.dart'
+    show LvSeriesPaintContext, LvSeriesRenderer;
+
 /// A series drawn in an [LvCartesianChart].
 ///
 /// Series hold no copy of their points: [data] reads them where the app
 /// keeps them (RFC-0001). Two series are equal when they read the same data
-/// object with the same options, so rebuilding a chart with an equal series
-/// costs nothing.
+/// object with the same options and an equal [renderer], so rebuilding a
+/// chart with an equal series costs nothing.
 ///
 /// The series types are [LvLineSeries], [LvStepLineSeries], [LvAreaSeries],
-/// [LvBarSeries] and [LvScatterSeries]. Custom series arrive with the
-/// renderer API.
+/// [LvBarSeries] and [LvScatterSeries]. Any of them can be drawn another
+/// way with a [renderer], and [LvCustomSeries] is a series that only its
+/// renderer draws.
 @immutable
 sealed class LvCartesianSeries {
-  const LvCartesianSeries({required this.data, this.name, this.color});
+  const LvCartesianSeries({
+    required this.data,
+    this.name,
+    this.color,
+    this.renderer,
+  });
 
   /// The points, read in place.
   final LvXYData data;
@@ -25,11 +34,24 @@ sealed class LvCartesianSeries {
   /// in the theme's palette.
   final Color? color;
 
+  /// Paints the series in place of its type's own drawing, or null (the
+  /// default) for that drawing.
+  ///
+  /// Everything else stays the series type's: how the axes fit it (a bar's
+  /// padding, an area's baseline), where the trackball and tooltip find its
+  /// points, and its legend swatch unless the renderer paints one. Give a
+  /// `const` renderer, or one with `==` and `hashCode`, so that series built
+  /// again with an equal renderer compare equal.
+  final LvSeriesRenderer? renderer;
+
   bool _sameAs(LvCartesianSeries other) =>
-      identical(other.data, data) && other.name == name && other.color == color;
+      identical(other.data, data) &&
+      other.name == name &&
+      other.color == color &&
+      other.renderer == renderer;
 
   int get _baseHash =>
-      Object.hash(runtimeType, identityHashCode(data), name, color);
+      Object.hash(runtimeType, identityHashCode(data), name, color, renderer);
 }
 
 /// How a line or area series draws more points than the plot has pixel
@@ -63,6 +85,7 @@ final class LvLineSeries extends LvCartesianSeries {
     required super.data,
     super.name,
     super.color,
+    super.renderer,
     this.width,
     this.downsampling = LvDownsampling.minMax,
   }) : assert(width == null || width > 0, 'width must be positive');
@@ -106,6 +129,7 @@ final class LvStepLineSeries extends LvCartesianSeries {
     required super.data,
     super.name,
     super.color,
+    super.renderer,
     this.width,
     this.mode = LvStepMode.after,
   }) : assert(width == null || width > 0, 'width must be positive');
@@ -137,6 +161,7 @@ final class LvAreaSeries extends LvCartesianSeries {
     required super.data,
     super.name,
     super.color,
+    super.renderer,
     this.fillColor,
     this.lineWidth,
     this.baseline = 0,
@@ -183,6 +208,7 @@ final class LvBarSeries extends LvCartesianSeries {
     required super.data,
     super.name,
     super.color,
+    super.renderer,
     this.widthFactor = 0.7,
     this.baseline = 0,
   }) : assert(
@@ -227,6 +253,7 @@ final class LvScatterSeries extends LvCartesianSeries {
     required super.data,
     super.name,
     super.color,
+    super.renderer,
     this.size = 6,
     this.shape = LvMarkerShape.circle,
   }) : assert(size > 0, 'size must be positive');
@@ -246,4 +273,45 @@ final class LvScatterSeries extends LvCartesianSeries {
 
   @override
   int get hashCode => Object.hash(_baseHash, size, shape);
+}
+
+/// A series that its [renderer] draws, for a kind of chart the built-in
+/// types don't cover, such as error bars, a band or candles.
+///
+/// ```dart
+/// LvCustomSeries(
+///   name: 'Readings',
+///   data: readings,
+///   renderer: const DotRenderer(), // an LvSeriesRenderer of the app's
+/// )
+/// ```
+///
+/// It is treated like a line series without a line:
+///
+/// * the axes fit its points;
+/// * the trackball and tooltip find its points where [data] puts them;
+/// * the legend shows the swatch the renderer paints
+///   ([LvSeriesRenderer.paintSwatch]), or a filled square in the series
+///   colour.
+///
+/// [data] may be in any order (`sortedByX: false`). The chart then gives
+/// the renderer every point as visible, and the renderer can't use
+/// [LvSeriesPaintContext.project], which needs sorted data.
+final class LvCustomSeries extends LvCartesianSeries {
+  /// Creates a series drawn by [renderer].
+  const LvCustomSeries({
+    required super.data,
+    required LvSeriesRenderer super.renderer,
+    super.name,
+    super.color,
+  });
+
+  @override
+  LvSeriesRenderer get renderer => super.renderer!;
+
+  @override
+  bool operator ==(Object other) => other is LvCustomSeries && _sameAs(other);
+
+  @override
+  int get hashCode => _baseHash;
 }
