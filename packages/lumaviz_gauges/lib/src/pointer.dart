@@ -17,6 +17,35 @@ import 'package:flutter/widgets.dart';
 /// ```
 typedef LvPointerPainter = void Function(Canvas canvas, Size size, Color color);
 
+/// Paints an [LvGaugeBar] in place of its built-in stroke.
+///
+/// [path] runs along the middle of the bar, from its origin to its value:
+/// an arc on a radial gauge, and a straight line on a linear one. The
+/// built-in bar strokes it [thickness] wide in [color], with the bar's
+/// [LvGaugeBar.strokeCap]. A painter can stroke it with a gradient, cut it
+/// into segments with [Path.computeMetrics], or draw something else along
+/// it. It is called only while the bar has a length.
+///
+/// ```dart
+/// void dashed(Canvas canvas, Path path, double thickness, Color color) {
+///   final Paint paint = Paint()
+///     ..style = PaintingStyle.stroke
+///     ..strokeWidth = thickness
+///     ..color = color;
+///   for (final PathMetric metric in path.computeMetrics()) {
+///     for (double d = 0; d < metric.length; d += 12) {
+///       canvas.drawPath(metric.extractPath(d, d + 8), paint);
+///     }
+///   }
+/// }
+/// ```
+typedef LvGaugeBarPainter = void Function(
+  Canvas canvas,
+  Path path,
+  double thickness,
+  Color color,
+);
+
 /// Shows a value on a gauge axis: an [LvGaugeNeedle], [LvGaugeMarker] or
 /// [LvGaugeBar].
 ///
@@ -231,6 +260,7 @@ final class LvGaugeBar extends LvPointer {
     this.thickness,
     this.offset = 0,
     this.strokeCap = StrokeCap.butt,
+    this.painter,
   });
 
   /// The value the bar starts from. When null, the axis's minimum.
@@ -246,8 +276,11 @@ final class LvGaugeBar extends LvPointer {
   final double offset;
 
   /// How the bar's ends are drawn. [StrokeCap.round] reaches half the
-  /// thickness past each end.
+  /// thickness past each end, and the gauge leaves room for it.
   final StrokeCap strokeCap;
+
+  /// Paints the bar in place of the built-in stroke.
+  final LvGaugeBarPainter? painter;
 
   @override
   bool operator ==(Object other) =>
@@ -256,8 +289,10 @@ final class LvGaugeBar extends LvPointer {
       other.origin == origin &&
       other.thickness == thickness &&
       other.offset == offset &&
-      other.strokeCap == strokeCap;
+      other.strokeCap == strokeCap &&
+      other.painter == painter;
 
   @override
-  int get hashCode => Object.hash(_hash, origin, thickness, offset, strokeCap);
+  int get hashCode =>
+      Object.hash(_hash, origin, thickness, offset, strokeCap, painter);
 }

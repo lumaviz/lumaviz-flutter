@@ -166,18 +166,36 @@ class RenderGaugePointers extends RenderGaugePointerBox {
     final double angle = scale.angleOf(valueOf(i));
     switch (pointer) {
       case LvGaugeBar():
-        drawArc(
-          canvas,
-          _frame.center,
-          _track(axis) - pointer.offset,
-          scale.angleOf(pointer.origin ?? axis.min),
-          angle,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = pointer.thickness ?? _lineOf(axis)
-            ..strokeCap = pointer.strokeCap
-            ..color = pointer.color ?? theme.barColor,
-        );
+        final double radius = _track(axis) - pointer.offset;
+        final double from = scale.angleOf(pointer.origin ?? axis.min);
+        final double thickness = pointer.thickness ?? _lineOf(axis);
+        final Color color = pointer.color ?? theme.barColor;
+        final LvGaugeBarPainter? painter = pointer.painter;
+        if (painter == null) {
+          drawArc(
+            canvas,
+            _frame.center,
+            radius,
+            from,
+            angle,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = thickness
+              ..strokeCap = pointer.strokeCap
+              ..color = color,
+          );
+        } else if (radius > 0 && from != angle) {
+          painter(
+            canvas,
+            Path()..addArc(
+              Rect.fromCircle(center: _frame.center, radius: radius),
+              canvasRadians(from),
+              radians(angle - from),
+            ),
+            thickness,
+            color,
+          );
+        }
       case LvGaugeMarker():
         _turn(
           canvas,

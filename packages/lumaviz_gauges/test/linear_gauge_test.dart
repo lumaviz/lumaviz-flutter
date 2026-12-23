@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show PathMetric;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -742,6 +743,41 @@ void main() {
       );
       // The bar at its origin has no length, so draws nothing.
       expect(linearPointersOf(tester), paintsExactlyCountTimes(#drawLine, 2));
+    });
+
+    testWidgets('a painter replaces a bar, along the line it would stroke', (
+      WidgetTester tester,
+    ) async {
+      final List<(Path, double, Color)> calls = <(Path, double, Color)>[];
+      void record(Canvas canvas, Path path, double thickness, Color color) =>
+          calls.add((path, thickness, color));
+      await tester.pumpWidget(
+        host(
+          LvLinearGauge(
+            orientation: Axis.vertical,
+            pointers: <LvPointer>[
+              LvGaugeBar(
+                value: 75,
+                origin: 25,
+                color: const Color(0xFF00AA00),
+                painter: record,
+              ),
+              LvGaugeBar(value: 0, painter: record),
+            ],
+          ),
+        ),
+      );
+      final (Path path, double thickness, Color color) = calls.single;
+      expect(thickness, 6);
+      expect(color, const Color(0xFF00AA00));
+      final PathMetric metric = path.computeMetrics().single;
+      final Offset start = metric.getTangentForOffset(0)!.position;
+      final Offset end = metric.getTangentForOffset(metric.length)!.position;
+      final double x = _line(tester);
+      // A vertical bar grows upwards, from its origin to its value.
+      expect(start, Offset(x, _along(tester, 0.25, reversed: true)));
+      expect(end, Offset(x, _along(tester, 0.75, reversed: true)));
+      expect(linearPointersOf(tester), paintsExactlyCountTimes(#drawLine, 0));
     });
 
     testWidgets('markers draw each shape, the right way round', (

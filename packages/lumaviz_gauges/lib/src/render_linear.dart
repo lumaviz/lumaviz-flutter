@@ -450,13 +450,28 @@ class RenderLinearGaugePointers extends RenderGaugePointerBox {
         final double end = _mainOf(axis, valueOf(i));
         final double width = pointer.thickness ?? _lineOf(axis);
         if (origin == end || width <= 0) return;
+        final Offset p1 = _frame.point(origin, cross + pointer.offset);
+        final Offset p2 = _frame.point(end, cross + pointer.offset);
+        final Color color = pointer.color ?? theme.barColor;
+        final LvGaugeBarPainter? painter = pointer.painter;
+        if (painter != null) {
+          painter(
+            canvas,
+            Path()
+              ..moveTo(p1.dx, p1.dy)
+              ..lineTo(p2.dx, p2.dy),
+            width,
+            color,
+          );
+          return;
+        }
         canvas.drawLine(
-          _frame.point(origin, cross + pointer.offset),
-          _frame.point(end, cross + pointer.offset),
+          p1,
+          p2,
           Paint()
             ..strokeWidth = width
             ..strokeCap = pointer.strokeCap
-            ..color = pointer.color ?? theme.barColor,
+            ..color = color,
         );
       case LvGaugeMarker():
         final Offset at = _frame.point(

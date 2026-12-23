@@ -17,6 +17,8 @@ void _painter(Canvas canvas, Size size, Color color) {}
 
 void _onChanged(double value) {}
 
+void _barPainter(Canvas canvas, Path path, double thickness, Color color) {}
+
 void main() {
   test('LvRangeBand has value equality', () {
     _expectValueEquality(
@@ -109,6 +111,7 @@ void main() {
         LvGaugeBar(value: 1, thickness: 3),
         LvGaugeBar(value: 1, offset: 3),
         LvGaugeBar(value: 1, strokeCap: StrokeCap.round),
+        LvGaugeBar(value: 1, painter: _barPainter),
         LvGaugeNeedle(value: 1),
       ],
     );

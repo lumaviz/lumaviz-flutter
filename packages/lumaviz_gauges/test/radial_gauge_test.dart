@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show PathMetric;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -760,6 +761,41 @@ void main() {
       );
       // The bar at its origin has no length, so draws nothing.
       expect(pointersOf(tester), paintsExactlyCountTimes(#drawArc, 2));
+    });
+
+    testWidgets('a painter replaces a bar, along the arc it would stroke', (
+      WidgetTester tester,
+    ) async {
+      final List<(Path, double, Color)> calls = <(Path, double, Color)>[];
+      void record(Canvas canvas, Path path, double thickness, Color color) =>
+          calls.add((path, thickness, color));
+      await tester.pumpWidget(
+        host(
+          LvRadialGauge(
+            pointers: <LvPointer>[
+              LvGaugeBar(value: 50, thickness: 8, painter: record),
+              LvGaugeBar(value: 0, painter: record),
+            ],
+          ),
+        ),
+      );
+      // The bar at its origin has no length, so its painter is not called.
+      final (Path path, double thickness, Color color) = calls.single;
+      expect(thickness, 8);
+      expect(color, _theme.barColor);
+      // 8 px on a 6 px line reaches 1 px past it: the radius is 149, and the
+      // bar's middle is 3 px in from the outer edge, at 146.
+      final double radius = gaugeRadius(tester) - 3;
+      expect(radius, 146);
+      final PathMetric metric = path.computeMetrics().single;
+      // Path metrics measure arcs as curves in single precision.
+      expect(metric.length, closeTo(radius * radians(135), 0.5));
+      final Offset start = metric.getTangentForOffset(0)!.position;
+      final Offset end = metric.getTangentForOffset(metric.length)!.position;
+      final RenderGaugeFace face = faceOf(tester);
+      expect((start - face.frame.point(-135, radius)).distance, lessThan(0.01));
+      expect((end - face.frame.point(0, radius)).distance, lessThan(0.01));
+      expect(pointersOf(tester), paintsExactlyCountTimes(#drawArc, 0));
     });
 
     testWidgets('a pointer shows its value on its own axis', (
