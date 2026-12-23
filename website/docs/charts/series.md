@@ -6,6 +6,9 @@ image: line-area-step.png
 
 # Line, area, bar, scatter and step charts
 
+!!! tip "Try it live"
+    Change every option of each series type and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart).
+
 A chart takes a list of series. Each series reads its points from an `LvXYData` (see [Getting started](../getting-started.md#data-in-any-shape)) and takes the theme's next palette colour unless given a `color`.
 
 | Series | Draws | Notes |

@@ -6,6 +6,9 @@ image: sparklines.png
 
 # Sparklines
 
+!!! tip "Try it live"
+    Change every option of the sparkline and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/sparkline).
+
 ![Three KPI rows with a line, an area and a bar sparkline](../assets/images/sparklines.png)
 
 ```dart

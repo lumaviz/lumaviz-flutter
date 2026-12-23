@@ -6,6 +6,9 @@ image: radial-gauges.png
 
 # Pointers and dragging
 
+!!! tip "Try it live"
+    Change every option of needles, markers and bars and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/radial-gauge).
+
 | Pointer | Draws | Options |
 | --- | --- | --- |
 | `LvGaugeNeedle` | A needle from the centre, with a hub (radial gauge only) | `length`, `width`, `tailLength`, `hubRadius` |

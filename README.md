@@ -11,7 +11,7 @@ flutter pub add lumaviz_charts lumaviz_core   # charts
 flutter pub add lumaviz_gauges                # gauges
 ```
 
-**[Documentation](https://lumaviz.github.io/lumaviz-flutter/)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)** · [pub.dev](https://pub.dev/packages/lumaviz_charts)
+**[Documentation](https://lumaviz.github.io/lumaviz-flutter/)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)** · **[Playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart)** · [pub.dev](https://pub.dev/packages/lumaviz_charts)
 
 [![Zooming into a line chart of one million points](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/clips/zoom-pan.gif)](https://lumaviz.github.io/lumaviz-flutter/charts/zoom-and-pan/)
 

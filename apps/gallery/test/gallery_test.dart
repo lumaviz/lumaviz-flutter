@@ -36,14 +36,17 @@ void main() {
   testWidgets('the menu switches pages and the theme', (
     WidgetTester tester,
   ) async {
+    final Demo linearGauge = demos.firstWhere(
+      (Demo d) => d.title == 'Linear gauge',
+    );
     sizeView(tester, const Size(1280, 900));
     await tester.pumpWidget(const GalleryApp());
     await tester.tap(find.text('Linear gauge'));
     await tester.pump();
-    expect(find.text(demos.last.summary), findsOneWidget);
+    expect(find.text(linearGauge.summary), findsOneWidget);
 
     final GalleryColors before = GalleryTheme.of(
-      tester.element(find.text(demos.last.summary)),
+      tester.element(find.text(linearGauge.summary)),
     );
     await tester.tap(
       find.text(
@@ -52,7 +55,7 @@ void main() {
     );
     await tester.pump();
     final GalleryColors after = GalleryTheme.of(
-      tester.element(find.text(demos.last.summary)),
+      tester.element(find.text(linearGauge.summary)),
     );
     expect(after.brightness, isNot(before.brightness));
   });

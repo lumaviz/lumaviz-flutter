@@ -6,6 +6,9 @@ image: linear-gauges.png
 
 # Linear gauge
 
+!!! tip "Try it live"
+    Change every option of the linear gauge and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/linear-gauge).
+
 ![A fuel gauge, a volume control and a vertical thermometer](../assets/images/linear-gauges.png)
 
 ```dart

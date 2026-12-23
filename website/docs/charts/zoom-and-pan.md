@@ -6,6 +6,9 @@ image: line-million.png
 
 # Zoom and pan
 
+!!! tip "Try it live"
+    Change every option of zoom and pan and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart).
+
 <video autoplay muted loop playsinline width="800" poster="../../assets/images/line-million.png" aria-label="Zooming into one million points, panning, and zooming out">
   <source src="../../assets/clips/zoom-pan.mp4" type="video/mp4">
 </video>

@@ -6,6 +6,9 @@ image: line-area-step-dark.png
 
 # Theming
 
+!!! tip "Try it live"
+    Change every option of the chart, palettes included, and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart).
+
 Every chart and gauge takes its colours, line widths and text styles from the nearest `LvTheme`. Without one, they use light defaults whose text has at least 4.5:1 contrast on white, and whose value-carrying marks have at least 3:1.
 
 ```dart

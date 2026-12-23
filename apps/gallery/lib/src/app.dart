@@ -6,6 +6,7 @@ import 'demos/gauges.dart';
 import 'demos/live.dart';
 import 'demos/renderers.dart';
 import 'demos/sparklines.dart';
+import 'playground/playground.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -61,22 +62,48 @@ final List<Demo> demos = <Demo>[
     'Horizontal and vertical axes, bars, markers, drag and annotations.',
     (BuildContext context) => const LinearGaugeDemo(),
   ),
+  Demo(
+    'Playground',
+    'Every option of every component, live, with the code to copy.',
+    (BuildContext context) => const PlaygroundDemo(),
+  ),
 ];
+
+/// The page a link opens, such as `/playground/radial-gauge` from
+/// `#/playground/radial-gauge`, and the playground component it names.
+({int demo, String? component}) parseRoute(String route) {
+  final List<String> parts = route
+      .split('/')
+      .where((String p) => p.isNotEmpty)
+      .toList();
+  if (parts.isNotEmpty && parts.first == 'playground') {
+    return (
+      demo: demos.indexWhere((Demo d) => d.title == 'Playground'),
+      component: parts.length > 1 ? parts[1] : null,
+    );
+  }
+  return (demo: 0, component: null);
+}
 
 /// The gallery: a menu of demos and the selected one, on the widgets layer
 /// only, in a light or dark theme.
 class GalleryApp extends StatefulWidget {
-  const GalleryApp({super.key, this.initialDemo = 0});
+  const GalleryApp({super.key, this.initialDemo = 0, this.initialRoute});
 
-  /// The page shown first.
+  /// The page shown first, unless [initialRoute] names one.
   final int initialDemo;
+
+  /// A link's route, such as `/playground/chart`, that picks the first page.
+  final String? initialRoute;
 
   @override
   State<GalleryApp> createState() => _GalleryAppState();
 }
 
 class _GalleryAppState extends State<GalleryApp> {
-  late int _selected = widget.initialDemo;
+  late final ({int demo, String? component})? _route =
+      widget.initialRoute == null ? null : parseRoute(widget.initialRoute!);
+  late int _selected = _route?.demo ?? widget.initialDemo;
   Brightness? _brightness;
 
   @override
@@ -97,13 +124,16 @@ class _GalleryAppState extends State<GalleryApp> {
             child: ColoredBox(
               color: colors.background,
               child: SafeArea(
-                child: _Shell(
-                  selected: _selected,
-                  onSelect: (int i) => setState(() => _selected = i),
-                  onToggleTheme: () => setState(
-                    () => _brightness = colors.brightness == Brightness.dark
-                        ? Brightness.light
-                        : Brightness.dark,
+                child: PlaygroundRoute(
+                  slug: _route?.component,
+                  child: _Shell(
+                    selected: _selected,
+                    onSelect: (int i) => setState(() => _selected = i),
+                    onToggleTheme: () => setState(
+                      () => _brightness = colors.brightness == Brightness.dark
+                          ? Brightness.light
+                          : Brightness.dark,
+                    ),
                   ),
                 ),
               ),

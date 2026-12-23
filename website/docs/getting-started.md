@@ -113,6 +113,6 @@ Change `speed` and the needle animates to it. See [Radial gauge](gauges/radial-g
 
 ## Next
 
-- Browse every component in the [live gallery](gallery.md).
+- Browse every component in the [live gallery](gallery.md), and change every option, with the code to copy, in its [playground](gallery.md#playground).
 - Match your app's look with [Theming](theming.md), including dark mode and Material or Cupertino themes.
 - Working with big data? Read [Large datasets](charts/large-datasets.md).
