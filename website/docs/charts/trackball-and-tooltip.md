@@ -6,6 +6,9 @@ image: line-area-step.png
 
 # Trackball and tooltip
 
+!!! tip "Try it live"
+    Change every option of the trackball and tooltip and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart).
+
 <video autoplay muted loop playsinline width="800" poster="../../assets/images/line-area-step.png" aria-label="A trackball moving across a line, an area and a step series">
   <source src="../../assets/clips/trackball.mp4" type="video/mp4">
 </video>

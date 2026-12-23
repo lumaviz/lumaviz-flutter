@@ -5,6 +5,9 @@ description: Flutter line, area, bar, scatter and step charts that stay fast wit
 
 # Charts
 
+!!! tip "Try it live"
+    Change every option of the chart and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart).
+
 `lumaviz_charts` draws Cartesian charts (x and y axes) for small and very large datasets. One `LvCartesianChart` holds any mix of series:
 
 ```sh

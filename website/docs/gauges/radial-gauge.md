@@ -6,6 +6,9 @@ image: radial-gauges.png
 
 # Radial gauge
 
+!!! tip "Try it live"
+    Change every option of the radial gauge and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/radial-gauge).
+
 ![A speedometer, a thermostat and a progress ring](../assets/images/radial-gauges.png)
 
 ## A speedometer

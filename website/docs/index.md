@@ -16,7 +16,7 @@ flutter pub add lumaviz_charts lumaviz_core   # charts
 flutter pub add lumaviz_gauges                # gauges
 ```
 
-[Get started](getting-started.md){ .md-button .md-button--primary } [Open the live gallery](gallery.md){ .md-button }
+[Get started](getting-started.md){ .md-button .md-button--primary } [Open the live gallery](gallery.md){ .md-button } [Try the playground](gallery.md#playground){ .md-button }
 
 ## Why Lumaviz
 

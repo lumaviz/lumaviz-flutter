@@ -21,3 +21,9 @@ dev_dependencies:
     sdk: flutter
 
 flutter:
+  # Roboto Mono (SIL Open Font License 1.1, fonts/OFL.txt), for the
+  # playground's code.
+  fonts:
+    - family: RobotoMono
+      fonts:
+        - asset: fonts/RobotoMono-Regular.ttf

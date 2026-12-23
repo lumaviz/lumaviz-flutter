@@ -6,6 +6,9 @@ image: radial-gauges.png
 
 # Gauges
 
+!!! tip "Try it live"
+    Change every option of both gauges and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/radial-gauge).
+
 `lumaviz_gauges` draws radial and linear gauges: speedometers, dials, progress rings, thermometers, fuel and battery levels, and sliders.
 
 ```sh

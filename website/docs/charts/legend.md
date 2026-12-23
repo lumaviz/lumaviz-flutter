@@ -5,6 +5,9 @@ description: Add a legend to a Flutter chart with Lumaviz. Tap an item to hide o
 
 # Legend
 
+!!! tip "Try it live"
+    Change every option of the legend and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart).
+
 ```dart
 LvCartesianChart(
   legend: const LvLegend(), // below the chart by default

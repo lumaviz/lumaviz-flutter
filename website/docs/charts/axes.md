@@ -6,6 +6,9 @@ image: time-axis.png
 
 # Axes
 
+!!! tip "Try it live"
+    Change every option of the axes and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart).
+
 | Axis | For | x | y |
 | --- | --- | --- | --- |
 | `LvNumericAxis` | Numbers, with round ticks | ✓ | ✓ |
