@@ -3,6 +3,12 @@ description: "Cartesian charts for large datasets, built on Flutter's widgets la
 version: 0.1.0-dev.1
 repository: https://github.com/lumaviz/lumaviz-flutter/tree/main/packages/lumaviz_charts
 issue_tracker: https://github.com/lumaviz/lumaviz-flutter/issues
+topics:
+  - charts
+  - chart
+  - data-visualization
+  - graph
+  - widgets
 # Nothing goes to pub.dev before 0.1.0: empty placeholder packages count as
 # name-squatting there.
 publish_to: none

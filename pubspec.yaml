@@ -11,6 +11,11 @@ workspace:
   - packages/lumaviz_gauges
   - packages/lumaviz_material
   - packages/lumaviz_cupertino
+  - packages/lumaviz_core/example
+  - packages/lumaviz_charts/example
+  - packages/lumaviz_gauges/example
+  - packages/lumaviz_material/example
+  - packages/lumaviz_cupertino/example
   - apps/bench
   - apps/gallery
 

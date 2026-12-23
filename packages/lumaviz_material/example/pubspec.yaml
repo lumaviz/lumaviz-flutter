@@ -1,0 +1,22 @@
+name: lumaviz_material_example
+description: "A Material app whose Lumaviz chart and gauge follow its colour scheme, in light and dark, through lumaviz_material."
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  lumaviz_charts: ^0.1.0-dev.1
+  lumaviz_core: ^0.1.0-dev.1
+  lumaviz_gauges: ^0.1.0-dev.1
+  lumaviz_material: ^0.1.0-dev.1
+  material_ui: '>=1.0.0 <3.0.0'
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

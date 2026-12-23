@@ -1,0 +1,19 @@
+name: lumaviz_charts_example
+description: "Line, bar and sparkline charts from lumaviz_charts, with zoom, pan, a trackball, a tooltip and a legend."
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  lumaviz_charts: ^0.1.0-dev.1
+  lumaviz_core: ^0.1.0-dev.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
