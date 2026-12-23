@@ -33,6 +33,10 @@ typedef LvLegendItemBuilder = Widget Function(
 /// Tapping an item, or pressing Enter or Space on it, hides its series and
 /// shows it again, unless [toggleSeries] is false. Which series are hidden
 /// is kept in the chart's [LvChartController].
+///
+/// An item that toggles is at least as large as the platform's minimum
+/// touch target: 48 by 48 on Android, 44 by 44 on iOS, and 24 by 24 on
+/// desktops. The item is drawn at its own size in the middle of that area.
 @immutable
 final class LvLegend {
   /// Creates a legend.
