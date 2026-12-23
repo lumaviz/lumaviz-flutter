@@ -106,6 +106,13 @@ class GalleryButton extends StatelessWidget {
               return null;
             },
           ),
+          // On the web, Enter sends this one rather than ActivateIntent.
+          ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+            onInvoke: (ButtonActivateIntent _) {
+              onPressed();
+              return null;
+            },
+          ),
         },
         mouseCursor: SystemMouseCursors.click,
         child: Builder(
