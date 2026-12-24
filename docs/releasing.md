@@ -27,9 +27,13 @@ git tag -a v0.1.2 -m "Lumaviz 0.1.2" <release-commit>
 for p in lumaviz_core lumaviz_charts lumaviz_gauges lumaviz_material lumaviz_cupertino; do
   git tag -a "$p-v0.1.2" -m "$p 0.1.2" <release-commit>
 done
-git push origin v0.1.2 lumaviz_core-v0.1.2 lumaviz_charts-v0.1.2 \
-  lumaviz_gauges-v0.1.2 lumaviz_material-v0.1.2 lumaviz_cupertino-v0.1.2
+git push origin v0.1.2
+for p in lumaviz_core lumaviz_charts lumaviz_gauges lumaviz_material lumaviz_cupertino; do
+  git push origin "$p-v0.1.2"
+done
 ```
+
+Push the tags one at a time: GitHub starts no workflow for tags when more than three are pushed at once, so a single push of all six would publish nothing.
 
 Leave out the tag of a package whose version didn't change. `lumaviz_grid` stays `publish_to: none`, with no tag, until its own 0.1.0.
 

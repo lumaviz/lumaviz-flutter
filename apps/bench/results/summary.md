@@ -271,3 +271,27 @@ Mac (M4 Pro), frame p95, ms, the median of 4 interleaved rounds:
 7. **In landscape (891 × 411):** the phone turned during one batch of runs, which had 2.2 times as many pixel columns. Pan and zoom stayed under 8 ms at 600 steps, 3.1 to 6.2 ms with the summary and 5.3 to 5.9 ms without, so there was no clear difference at p95. The area runs in that batch were raster-bound on both builds, at about 10 ms, so they don't compare. Those runs aren't in the tables.
 8. **The scatter tooltip has not regressed since 7c836e7.** Hover UI p95 at 1M on the Mac, interleaved: 4.38 ms at 7c836e7 (4 runs), 4.20 ms on `main` (3 runs). The 3.1 ms in "Trackball and tooltip" came from an earlier session. On the phone, the tooltip still scans all 1M unsorted points on every move.
 9. **Android viewport:** the bench's `meta` line now waits for the view's size, so it shows 411 × 891 at 2.625x, not 0 × 0.
+
+## Grid (Dec 24, 2026)
+
+The first run of `lumaviz_grid`, on the Mac only: `tool/run_bench.sh macos mac-1m-grid lumaviz_grid`, then `dart run tool/compare.dart mac-1m-grid`. `LvDataGrid.indexed` shows 1M rows × 20 columns (an id, pinned; a name; 18 numbers), every cell computed from the series and the row index, so nothing is stored per row or cell.
+
+Scenarios, 120 frames each: `scroll` jumps through all the rows, top to bottom, so every frame shows only rows that are new, harder than any fling; `fling` moves 160 px a frame (9,600 px/s at 60 Hz); `scroll_x` goes across every column and back. The sorts tap nothing: they call `LvGridController.sortBy` from inside a frame while a frame is asked for on every vsync, and record the wall time until the frame that shows the new first row, and the longest gap between frames.
+
+| Scenario | Gate | Mac (M4 Pro) |
+| --- | --- | --- |
+| 1M rows × 20 columns, fling | p95 under 8 ms | 2.7 ms |
+| 1M rows, jump through every row | (no gate) | 8.2 ms p95, all of it UI thread |
+| 1M rows, across every column | (no gate) | 5.2 ms p95 |
+| Sort 100,000 rows, numbers | under 100 ms, off the UI isolate | 33 ms; longest gap one vsync (8.3 ms) |
+| Sort 100,000 rows, text | under 100 ms, off the UI isolate | 80 ms; longest gap one vsync |
+| Sort 1M rows, numbers | (no gate) | 83 ms; longest gap 25 ms |
+| Sort 1M rows, text | (no gate) | 738 ms; longest gap 42 ms |
+| First paint | (no gate) | 16–33 ms over two runs |
+
+### What it shows
+
+- Numbers sort with a radix sort on their 64-bit keys in a background isolate. It replaced a comparison sort, which took 65 ms at 100,000 rows and 304 ms at 1M (with a 50 ms gap at 1M, from reading the values in one go; they are now read in chunks of 32,768 between frames).
+- Text sorts by comparison, without case. Up to 5,000 rows it runs on the UI isolate, so a small grid shows its order on the next frame. Above that it runs in a background isolate. An AOT microbenchmark on the same Mac found the copy to the isolate cheap: 0.3 ms of UI time for 50,000 strings and 5 ms for 1M, against 16 ms to sort 50,000 on the UI isolate (RFC-0001, open question 3).
+- At 1M rows the UI thread still stalls once, for 25–42 ms, while the keys are built and sent. That's outside the gate, and worth a look before 0.1.0.
+- Text at 100,000 rows (80 ms) leaves little room for a phone. The reference phones are measured before `lumaviz_grid` 0.1.0.
