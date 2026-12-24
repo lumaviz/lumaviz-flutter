@@ -345,14 +345,121 @@ final class LvGaugeThemeData {
   );
 }
 
-/// All of Lumaviz's visual tokens. Grid tokens join [chart] and [gauge]
-/// when that package arrives.
+/// Visual tokens for data grids.
+///
+/// The defaults suit a light background. On white, header and cell text
+/// have at least 4.5:1 contrast, as WCAG 2.2 asks of text. Stripes and
+/// grid lines stay faint: they guide the eye along a row but carry no value
+/// of their own. Rows have no background of their own, so the grid shows
+/// what is behind it. The `lumaviz_material` and `lumaviz_cupertino`
+/// adapters will fill these from the app's design system.
+@immutable
+final class LvGridThemeData {
+  /// Creates grid tokens.
+  const LvGridThemeData({
+    this.headerColor = const Color(0xFFF3F4F6),
+    this.headerTextStyle = const TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: Color(0xFF111827),
+    ),
+    this.cellTextStyle = const TextStyle(
+      fontSize: 13,
+      color: Color(0xFF1F2937),
+    ),
+    this.stripeColor = const Color(0x0A111827),
+    this.gridLineColor = const Color(0x00000000),
+    this.dividerColor = const Color(0xFFD1D5DB),
+    this.cellPadding = const EdgeInsetsDirectional.symmetric(horizontal: 12),
+  });
+
+  /// The background of the header row.
+  final Color headerColor;
+
+  /// The style of column labels in the header row.
+  final TextStyle headerTextStyle;
+
+  /// The style of text in data cells.
+  final TextStyle cellTextStyle;
+
+  /// The background of every second row. Transparent turns stripes off.
+  final Color stripeColor;
+
+  /// The colour of the lines between rows and between columns. The default
+  /// is transparent: stripes separate the rows.
+  final Color gridLineColor;
+
+  /// The colour of the line under the header row and the line after the
+  /// pinned columns.
+  final Color dividerColor;
+
+  /// The space around the content of a header or data cell.
+  final EdgeInsetsGeometry cellPadding;
+
+  /// A copy with the given fields replaced.
+  LvGridThemeData copyWith({
+    Color? headerColor,
+    TextStyle? headerTextStyle,
+    TextStyle? cellTextStyle,
+    Color? stripeColor,
+    Color? gridLineColor,
+    Color? dividerColor,
+    EdgeInsetsGeometry? cellPadding,
+  }) => LvGridThemeData(
+    headerColor: headerColor ?? this.headerColor,
+    headerTextStyle: headerTextStyle ?? this.headerTextStyle,
+    cellTextStyle: cellTextStyle ?? this.cellTextStyle,
+    stripeColor: stripeColor ?? this.stripeColor,
+    gridLineColor: gridLineColor ?? this.gridLineColor,
+    dividerColor: dividerColor ?? this.dividerColor,
+    cellPadding: cellPadding ?? this.cellPadding,
+  );
+
+  /// Interpolates between [a] and [b], for animated theme changes.
+  static LvGridThemeData lerp(LvGridThemeData a, LvGridThemeData b, double t) {
+    if (identical(a, b)) return a;
+    return LvGridThemeData(
+      headerColor: Color.lerp(a.headerColor, b.headerColor, t)!,
+      headerTextStyle: TextStyle.lerp(a.headerTextStyle, b.headerTextStyle, t)!,
+      cellTextStyle: TextStyle.lerp(a.cellTextStyle, b.cellTextStyle, t)!,
+      stripeColor: Color.lerp(a.stripeColor, b.stripeColor, t)!,
+      gridLineColor: Color.lerp(a.gridLineColor, b.gridLineColor, t)!,
+      dividerColor: Color.lerp(a.dividerColor, b.dividerColor, t)!,
+      cellPadding: EdgeInsetsGeometry.lerp(a.cellPadding, b.cellPadding, t)!,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is LvGridThemeData &&
+      other.headerColor == headerColor &&
+      other.headerTextStyle == headerTextStyle &&
+      other.cellTextStyle == cellTextStyle &&
+      other.stripeColor == stripeColor &&
+      other.gridLineColor == gridLineColor &&
+      other.dividerColor == dividerColor &&
+      other.cellPadding == cellPadding;
+
+  @override
+  int get hashCode => Object.hash(
+    headerColor,
+    headerTextStyle,
+    cellTextStyle,
+    stripeColor,
+    gridLineColor,
+    dividerColor,
+    cellPadding,
+  );
+}
+
+/// All of Lumaviz's visual tokens: [chart], [gauge] and [grid].
 @immutable
 final class LvThemeData {
   /// Creates theme data.
   const LvThemeData({
     this.chart = const LvChartThemeData(),
     this.gauge = const LvGaugeThemeData(),
+    this.grid = const LvGridThemeData(),
   });
 
   /// The tokens used when no [LvTheme] is above a component.
@@ -364,23 +471,37 @@ final class LvThemeData {
   /// Gauge tokens.
   final LvGaugeThemeData gauge;
 
+  /// Data grid tokens.
+  final LvGridThemeData grid;
+
   /// A copy with the given fields replaced.
-  LvThemeData copyWith({LvChartThemeData? chart, LvGaugeThemeData? gauge}) =>
-      LvThemeData(chart: chart ?? this.chart, gauge: gauge ?? this.gauge);
+  LvThemeData copyWith({
+    LvChartThemeData? chart,
+    LvGaugeThemeData? gauge,
+    LvGridThemeData? grid,
+  }) => LvThemeData(
+    chart: chart ?? this.chart,
+    gauge: gauge ?? this.gauge,
+    grid: grid ?? this.grid,
+  );
 
   /// Interpolates between [a] and [b].
   static LvThemeData lerp(LvThemeData a, LvThemeData b, double t) =>
       LvThemeData(
         chart: LvChartThemeData.lerp(a.chart, b.chart, t),
         gauge: LvGaugeThemeData.lerp(a.gauge, b.gauge, t),
+        grid: LvGridThemeData.lerp(a.grid, b.grid, t),
       );
 
   @override
   bool operator ==(Object other) =>
-      other is LvThemeData && other.chart == chart && other.gauge == gauge;
+      other is LvThemeData &&
+      other.chart == chart &&
+      other.gauge == gauge &&
+      other.grid == grid;
 
   @override
-  int get hashCode => Object.hash(chart, gauge);
+  int get hashCode => Object.hash(chart, gauge, grid);
 }
 
 /// Provides [LvThemeData] to the Lumaviz components below it.
