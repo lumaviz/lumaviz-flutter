@@ -11,7 +11,7 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  lumaviz_core: ^0.1.1
+  lumaviz_core: ^0.1.2
 
 dev_dependencies:
   flutter_test:

@@ -1,6 +1,6 @@
 name: lumaviz_charts
 description: "Fast Flutter charts for large datasets: line, area, bar, scatter and step charts with zoom, pan, trackball, legend, real-time streaming and sparklines."
-version: 0.1.1
+version: 0.1.2
 repository: https://github.com/lumaviz/lumaviz-flutter/tree/main/packages/lumaviz_charts
 issue_tracker: https://github.com/lumaviz/lumaviz-flutter/issues
 homepage: https://lumaviz.github.io/lumaviz-flutter/
@@ -40,7 +40,7 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  lumaviz_core: ^0.1.1
+  lumaviz_core: ^0.1.2
 
 dev_dependencies:
   flutter_test:

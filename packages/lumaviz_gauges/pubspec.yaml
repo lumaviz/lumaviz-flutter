@@ -1,6 +1,6 @@
 name: lumaviz_gauges
 description: "Flutter radial and linear gauges: speedometers, dials, progress rings and thermometers, with range bands, animated needles and draggable pointers."
-version: 0.1.1
+version: 0.1.2
 repository: https://github.com/lumaviz/lumaviz-flutter/tree/main/packages/lumaviz_gauges
 issue_tracker: https://github.com/lumaviz/lumaviz-flutter/issues
 homepage: https://lumaviz.github.io/lumaviz-flutter/
@@ -26,7 +26,7 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  lumaviz_core: ^0.1.1
+  lumaviz_core: ^0.1.2
 
 dev_dependencies:
   flutter_test:

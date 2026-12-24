@@ -1,6 +1,6 @@
 name: lumaviz_material
 description: "Lumaviz charts and gauges in Material apps: colours and text from your material_ui ColorScheme and TextTheme, in light and dark mode."
-version: 0.1.1
+version: 0.1.2
 repository: https://github.com/lumaviz/lumaviz-flutter/tree/main/packages/lumaviz_material
 issue_tracker: https://github.com/lumaviz/lumaviz-flutter/issues
 homepage: https://lumaviz.github.io/lumaviz-flutter/
@@ -21,7 +21,7 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  lumaviz_core: ^0.1.1
+  lumaviz_core: ^0.1.2
   material_ui: '>=1.0.0 <3.0.0'
 
 dev_dependencies:
