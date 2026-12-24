@@ -1,3 +1,7 @@
+## 0.1.2
+
+- Docs: the README links to the live playground, where every option can be tried and its code copied.
+
 ## 0.1.1
 
 - Docs: screenshots on pub.dev, and images and clips in the README that link to their pages in the documentation.

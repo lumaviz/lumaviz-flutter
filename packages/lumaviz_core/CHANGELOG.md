@@ -2,6 +2,10 @@
 
 - `LvGridThemeData`, the data grid's tokens: header colour and text style, cell text style, stripes, grid lines, dividers and cell padding. `LvThemeData` holds it as `grid`.
 
+## 0.1.2
+
+- Docs: the README links to the live playground, where every option can be tried and its code copied.
+
 ## 0.1.1
 
 - Links to the documentation site and its live gallery, and a description that says what the package is for.
