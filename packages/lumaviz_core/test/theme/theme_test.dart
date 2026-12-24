@@ -231,6 +231,98 @@ void main() {
     });
   });
 
+  group('LvGridThemeData', () {
+    const LvGridThemeData base = LvGridThemeData();
+    const LvGridThemeData night = LvGridThemeData(
+      headerColor: Color(0xFF1F2937),
+      headerTextStyle: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        color: Color(0xFFF9FAFB),
+      ),
+      cellTextStyle: TextStyle(fontSize: 14, color: Color(0xFFE5E7EB)),
+      stripeColor: Color(0x14FFFFFF),
+      gridLineColor: Color(0x33FFFFFF),
+      dividerColor: Color(0xFF4B5563),
+      cellPadding: EdgeInsetsDirectional.symmetric(horizontal: 8),
+    );
+
+    test('copyWith replaces only what it is given', () {
+      expect(base.copyWith(), base);
+      expect(base.copyWith().hashCode, base.hashCode);
+      final LvGridThemeData striped = base.copyWith(
+        stripeColor: night.stripeColor,
+      );
+      expect(striped.stripeColor, night.stripeColor);
+      expect(striped.headerColor, base.headerColor);
+      expect(striped, isNot(base));
+      expect(
+        base.copyWith(
+          headerColor: night.headerColor,
+          headerTextStyle: night.headerTextStyle,
+          cellTextStyle: night.cellTextStyle,
+          stripeColor: night.stripeColor,
+          gridLineColor: night.gridLineColor,
+          dividerColor: night.dividerColor,
+          cellPadding: night.cellPadding,
+        ),
+        night,
+      );
+    });
+
+    test('lerp blends every token', () {
+      final LvGridThemeData mid = LvGridThemeData.lerp(base, night, 0.5);
+      expect(
+        mid.headerColor,
+        Color.lerp(base.headerColor, night.headerColor, 0.5),
+      );
+      expect(
+        mid.headerTextStyle,
+        TextStyle.lerp(base.headerTextStyle, night.headerTextStyle, 0.5),
+      );
+      expect(
+        mid.cellTextStyle,
+        TextStyle.lerp(base.cellTextStyle, night.cellTextStyle, 0.5),
+      );
+      expect(
+        mid.stripeColor,
+        Color.lerp(base.stripeColor, night.stripeColor, 0.5),
+      );
+      expect(
+        mid.gridLineColor,
+        Color.lerp(base.gridLineColor, night.gridLineColor, 0.5),
+      );
+      expect(
+        mid.dividerColor,
+        Color.lerp(base.dividerColor, night.dividerColor, 0.5),
+      );
+      expect(
+        mid.cellPadding,
+        EdgeInsetsGeometry.lerp(base.cellPadding, night.cellPadding, 0.5),
+      );
+      expect(LvGridThemeData.lerp(base, night, 0), base);
+      expect(LvGridThemeData.lerp(base, night, 1), night);
+      expect(LvGridThemeData.lerp(night, night, 0.3), same(night));
+    });
+
+    test('hangs off LvThemeData', () {
+      const LvThemeData data = LvThemeData();
+      expect(data.grid, base);
+      expect(data.copyWith(grid: night).grid, night);
+      expect(data.copyWith(grid: night).gauge, data.gauge);
+      expect(data.copyWith().grid, base);
+      expect(data.copyWith(grid: night), isNot(data));
+      expect(
+        data.copyWith(grid: night).hashCode,
+        const LvThemeData(grid: night).hashCode,
+      );
+      expect(
+        LvThemeData.lerp(data, data.copyWith(grid: night), 0.5).grid,
+        LvGridThemeData.lerp(base, night, 0.5),
+      );
+    });
+  });
+
   testWidgets('LvTheme.of finds the nearest theme, or the fallback', (
     WidgetTester tester,
   ) async {
@@ -341,6 +433,26 @@ void main() {
       ]) {
         expect(onWhite(c), greaterThanOrEqualTo(3), reason: '$c');
       }
+    });
+
+    test('grid text has 4.5:1, on white and on the header', () {
+      const LvGridThemeData grid = LvGridThemeData();
+      expect(onWhite(grid.cellTextStyle.color!), greaterThanOrEqualTo(4.5));
+      expect(onWhite(grid.headerTextStyle.color!), greaterThanOrEqualTo(4.5));
+      // Header text sits on the header colour, and cell text on a stripe.
+      double ratio(Color a, Color b) {
+        final double la = luminance(a), lb = luminance(b);
+        return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+      }
+
+      expect(
+        ratio(grid.headerTextStyle.color!, grid.headerColor),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        ratio(grid.cellTextStyle.color!, grid.stripeColor),
+        greaterThanOrEqualTo(4.5),
+      );
     });
   });
 }

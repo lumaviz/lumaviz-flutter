@@ -17,3 +17,7 @@ dependencies:
   flutter:
     sdk: flutter
   lumaviz_core: ^0.1.2-dev.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
