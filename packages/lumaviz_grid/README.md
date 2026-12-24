@@ -14,6 +14,7 @@ LvDataGrid<Order>(
   pinnedColumns: 1,
   columns: [
     LvGridColumn<Order, String>(id: 'id', label: 'Order', value: (o) => o.id),
+    // A tap on a header sorts by it; LvGridController.sortBy does it in code.
     LvGridColumn<Order, double>(
       id: 'total',
       label: 'Total',
@@ -39,9 +40,10 @@ LvDataGrid<int>.indexed(
 
 - **Columns:** typed values, `LvFormatter`s from `lumaviz_core`, alignment, widths, and a `cellBuilder` for any cell content.
 - **Pinned:** the header row stays on top, and `pinnedColumns` stay at the start while the others scroll sideways.
-- **Changes in place:** `LvGridController` takes `rowsInserted`, `rowsRemoved`, `rowChanged` and `reset`. Rows inserted or removed above the first row on screen don't move it.
+- **Sort:** a tap on a header sorts by its column: ascending, then descending, then the data's own order. The order is an `Int32List` of row indices; the app's list is never copied or reordered. Numbers, dates and booleans sort in a background isolate, as do text columns over 5,000 rows; smaller text columns sort on the UI isolate, so the order shows on the next frame. Text compares without case, ties keep the data's order, and empty values go last. `sortable: false` turns a column's sort off, and `compare` gives it its own order (run on the UI isolate).
+- **Changes in place:** `LvGridController` takes `rowsInserted`, `rowsRemoved`, `rowChanged` and `reset`, and holds the sort (`sortBy`, `clearSort`). Unsorted, rows inserted or removed above the first row on screen don't move it. Sorted, the grid sorts again; until the new order arrives, inserted rows show at the end.
 - **Theme:** `LvGridThemeData` in `lumaviz_core` (header, text styles, stripes, grid lines, dividers, padding), through `LvTheme`.
 
 ## Next
 
-Sort, filter and group as index arrays computed off the UI isolate; content-sized rows; selection and keyboard navigation; column resize and reorder; right-to-left layout and semantics; the Material and Cupertino tokens; and the grid's benchmarks on the reference phones.
+Filter and group as index arrays computed off the UI isolate; content-sized rows; selection and keyboard navigation; column resize and reorder; right-to-left layout and semantics; the Material and Cupertino tokens; and the grid's benchmarks on the reference phones.
