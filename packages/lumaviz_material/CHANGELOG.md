@@ -1,3 +1,7 @@
+## 0.1.2
+
+- Docs: the README links to the live playground, where every option can be tried and its code copied.
+
 ## 0.1.1
 
 - Links to the documentation site and its live gallery, and a description that says what the package is for.

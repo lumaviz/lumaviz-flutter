@@ -1,6 +1,6 @@
 name: lumaviz_cupertino
 description: "Lumaviz charts and gauges in iOS-style apps: colours from your Cupertino theme and Apple's system colours, in light, dark and increased contrast."
-version: 0.1.1
+version: 0.1.2
 repository: https://github.com/lumaviz/lumaviz-flutter/tree/main/packages/lumaviz_cupertino
 issue_tracker: https://github.com/lumaviz/lumaviz-flutter/issues
 homepage: https://lumaviz.github.io/lumaviz-flutter/
@@ -21,7 +21,7 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
-  lumaviz_core: ^0.1.1
+  lumaviz_core: ^0.1.2
   cupertino_ui: '>=1.0.0 <3.0.0'
 
 dev_dependencies:
