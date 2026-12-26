@@ -4,9 +4,10 @@ part of 'data_grid.dart';
 /// (ADR-0003).
 ///
 /// A layout pass touches only the rows and columns inside the viewport and
-/// its cache area. With fixed row heights, row geometry is arithmetic, so a
-/// 1M-row grid costs the same per frame as a 100-row one. Column edges are
-/// prefix sums, searched by bisection.
+/// its cache area. With fixed row heights, row geometry is arithmetic; with
+/// content-sized rows it comes from [_RowHeights], whose queries are
+/// O(log n). Either way a 1M-row grid costs about the same per frame as a
+/// 100-row one. Column edges are prefix sums, searched by bisection.
 ///
 /// Children are addressed by [ChildVicinity]: `xIndex` is the column,
 /// `yIndex` is 0 for the header row and `row + 1` for data rows.
@@ -27,6 +28,10 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     required this._pinnedColumns,
     required this._theme,
     required this._anchor,
+    required this._rowSizing,
+    required this._sizesRow,
+    required this._heights,
+    required this._order,
   }) {
     _computeOffsets();
   }
@@ -87,7 +92,62 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
   _GridAnchor _anchor;
   set anchor(_GridAnchor value) {
     _anchor = value;
-    if (value.pending != 0) markNeedsLayout();
+    if (value.pending.isNotEmpty) markNeedsLayout();
+  }
+
+  LvGridRowSizing get rowSizing => _rowSizing;
+  LvGridRowSizing _rowSizing;
+  set rowSizing(LvGridRowSizing value) {
+    if (value == _rowSizing) return;
+    _rowSizing = value;
+    markNeedsLayout();
+  }
+
+  /// Per column: whether its cells count toward a content-sized row.
+  List<bool> get sizesRow => _sizesRow;
+  List<bool> _sizesRow;
+  set sizesRow(List<bool> value) {
+    if (listEquals(value, _sizesRow)) return;
+    _sizesRow = value;
+    if (_content) markNeedsLayout();
+  }
+
+  _RowHeights get heights => _heights;
+  _RowHeights _heights;
+  set heights(_RowHeights value) {
+    if (identical(value, _heights) && value.version == _heightsVersion) return;
+    _heights = value;
+    if (_content) markNeedsLayout();
+  }
+
+  /// The [_RowHeights.version] the last layout saw.
+  int _heightsVersion = -1;
+
+  /// The data row shown at each position, or `null` for the data's order.
+  /// Content-sized rows keep their heights by data row.
+  Int32List? get order => _order;
+  Int32List? _order;
+  set order(Int32List? value) {
+    if (identical(value, _order)) return;
+    _order = value;
+    if (_content) markNeedsLayout();
+  }
+
+  bool get _content => _rowSizing == LvGridRowSizing.content;
+
+  /// The height of every data row together.
+  double get _rowsExtent => _content ? _heights.total : _rowCount * _rowHeight;
+
+  /// The top of the row at display [position], from the top of row 0.
+  double _rowTop(int position) =>
+      _content ? _heights.offsetOf(position) : position * _rowHeight;
+
+  /// The row that holds [offset], from the top of row 0, clamped to the
+  /// rows.
+  int _rowAt(double offset) {
+    if (_rowCount == 0 || offset <= 0) return 0;
+    if (_content) return _heights.positionAt(offset);
+    return math.min(_rowCount - 1, (offset / _rowHeight).floor());
   }
 
   /// Column start edges from the start of the content; `_offsets[n]` is the
@@ -114,6 +174,26 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
   int _rowEnd = 0;
   int _firstColumn = 0;
   int _lastColumn = -1;
+
+  /// With content-sized rows: the tops of rows [_firstRow] to [_rowEnd]
+  /// from the top of row 0, and the bottom of the last.
+  List<double> _tops = const <double>[0];
+
+  // The first row on screen at the end of the last layout, how far into it
+  // the position was, and the position: rows inserted or removed above it
+  // keep it in place.
+  int _anchorRow = 0;
+  double _anchorInto = 0;
+  double _anchorPixels = 0;
+
+  /// Content space top of the row at display [row], as last laid out.
+  double _laidOutTop(int row) =>
+      _content ? _tops[row - _firstRow] : row * _rowHeight;
+
+  /// Height of the row at display [row], as last laid out.
+  double _laidOutHeight(int row) => _content
+      ? _tops[row - _firstRow + 1] - _tops[row - _firstRow]
+      : _rowHeight;
 
   /// The first column at or after [from] whose end edge is past [x].
   int _firstColumnEndingAfter(double x, int from) {
@@ -148,23 +228,43 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
   @override
   void layoutChildSequence() {
     final Size viewport = viewportDimension;
-
-    final double maxVertical = math.max(
-      0.0,
-      _rowCount * _rowHeight + _headerHeight - viewport.height,
-    );
+    final bool content = _content;
+    if (content) {
+      _heights.sync(_rowCount, _order, _rowHeight);
+      _heightsVersion = _heights.version;
+    }
 
     // Rows inserted or removed above the first row on screen move it; the
-    // controller asked to keep it in place. When the data shrinks, a
-    // position past the new end jumps to it, rather than springing back as
-    // after an overscroll.
-    final double shift = _anchor.take();
-    double correction = shift;
-    if (shift != 0 || _rowCount < _laidOutRowCount) {
-      final double pixels = verticalOffset.pixels;
-      correction = (pixels + shift).clamp(0.0, maxVertical) - pixels;
+    // controller asked to keep it in place. At the very top, new rows come
+    // into view. When the data shrinks, a position past the new end jumps
+    // to it, rather than springing back as after an overscroll.
+    final List<_RowChange> changes = _anchor.take();
+    final double pixels = verticalOffset.pixels;
+    double target = pixels;
+    if (changes.isNotEmpty && pixels > 0 && _rowCount > 0) {
+      int first = _anchorRow;
+      for (final _RowChange change in changes) {
+        switch (change.kind) {
+          case _ChangeKind.insert:
+            if (change.index <= first) first += change.count;
+          case _ChangeKind.remove:
+            first -= (first - change.index).clamp(0, change.count);
+          case _ChangeKind.change:
+          case _ChangeKind.reset:
+            break;
+        }
+      }
+      first = first.clamp(0, _rowCount - 1);
+      target = _rowTop(first) + _anchorInto + (pixels - _anchorPixels);
     }
-    if (correction != 0) verticalOffset.correctBy(correction);
+    double maxVertical = math.max(
+      0.0,
+      _rowsExtent + _headerHeight - viewport.height,
+    );
+    if (target != pixels || _rowCount < _laidOutRowCount) {
+      target = target.clamp(0.0, maxVertical);
+    }
+    if (target != pixels) verticalOffset.correctBy(target - pixels);
     _laidOutRowCount = _rowCount;
 
     // Content dimensions before the rows are chosen, so the position has
@@ -173,22 +273,11 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
       0.0,
       _offsets[_columnCount] - viewport.width,
     );
-    for (int pass = 0; pass < 3; pass++) {
-      final bool vertical = verticalOffset.applyContentDimensions(
-        0,
-        maxVertical,
-      );
-      final bool horizontal = horizontalOffset.applyContentDimensions(
-        0,
-        maxHorizontal,
-      );
-      if (vertical && horizontal) break;
-    }
+    _applyDimensions(maxVertical, maxHorizontal);
 
     final int pinned = _pinned;
     final double pinnedWidth = _offsets[pinned];
     final double hPixels = horizontalOffset.pixels;
-    final double vPixels = verticalOffset.pixels;
     final double bodyHeight = math.max(0.0, viewport.height - _headerHeight);
 
     // Scrolling columns that reach into the viewport or the cache area.
@@ -207,7 +296,57 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     _firstColumn = firstColumn;
     _lastColumn = lastColumn;
 
-    // Rows that reach into the viewport or the cache area.
+    if (content) {
+      // Scrolled to the end, the grid stays there as the last rows grow.
+      final double pixelsNow = verticalOffset.pixels;
+      _layoutContentRows(
+        hPixels,
+        bodyHeight,
+        stickToEnd: pixelsNow > 0 && pixelsNow >= maxVertical - 0.5,
+      );
+      // Measuring may have made the rows taller.
+      maxVertical = math.max(
+        0.0,
+        _rowsExtent + _headerHeight - viewport.height,
+      );
+      _applyDimensions(maxVertical, maxHorizontal);
+    } else {
+      _layoutFixedRows(hPixels, bodyHeight);
+    }
+
+    if (_headerHeight > 0) {
+      for (int c = firstColumn; c <= lastColumn; c++) {
+        _place(c, 0, _offsets[c] - hPixels, 0, _headerHeight);
+      }
+      for (int c = 0; c < pinned; c++) {
+        _place(c, 0, _offsets[c], 0, _headerHeight);
+      }
+    }
+
+    final double v = verticalOffset.pixels;
+    _anchorRow = _rowAt(v);
+    _anchorInto = v - _rowTop(_anchorRow);
+    _anchorPixels = v;
+  }
+
+  void _applyDimensions(double maxVertical, double maxHorizontal) {
+    for (int pass = 0; pass < 3; pass++) {
+      final bool vertical = verticalOffset.applyContentDimensions(
+        0,
+        maxVertical,
+      );
+      final bool horizontal = horizontalOffset.applyContentDimensions(
+        0,
+        maxHorizontal,
+      );
+      if (vertical && horizontal) break;
+    }
+  }
+
+  /// Rows that reach into the viewport or the cache area, all
+  /// [_rowHeight] tall.
+  void _layoutFixedRows(double hPixels, double bodyHeight) {
+    final double vPixels = verticalOffset.pixels;
     int firstRow = 0;
     int rowEnd = 0;
     if (_rowCount > 0 && _columnCount > 0) {
@@ -223,23 +362,166 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     _firstRow = firstRow;
     _rowEnd = rowEnd;
 
+    final int pinned = _pinned;
     for (int row = firstRow; row < rowEnd; row++) {
       final double y = _headerHeight + row * _rowHeight - vPixels;
-      for (int c = firstColumn; c <= lastColumn; c++) {
+      for (int c = _firstColumn; c <= _lastColumn; c++) {
         _place(c, row + 1, _offsets[c] - hPixels, y, _rowHeight);
       }
       for (int c = 0; c < pinned; c++) {
         _place(c, row + 1, _offsets[c], y, _rowHeight);
       }
     }
-    if (_headerHeight > 0) {
-      for (int c = firstColumn; c <= lastColumn; c++) {
-        _place(c, 0, _offsets[c] - hPixels, 0, _headerHeight);
+  }
+
+  // Scratch lists for a content-sized layout pass.
+  final List<RenderBox> _measured = <RenderBox>[];
+  final List<(RenderBox, int, int)> _placed = <(RenderBox, int, int)>[];
+
+  /// Rows that reach into the viewport or the cache area, each as tall as
+  /// its tallest cell in the columns that size rows.
+  ///
+  /// Rows above the first one on screen that change height move the
+  /// position by as much, so what's on screen stays put. Scrolled to the
+  /// end, rows are laid out from the last one up, and the grid stays at
+  /// the end as they grow.
+  void _layoutContentRows(
+    double hPixels,
+    double bodyHeight, {
+    required bool stickToEnd,
+  }) {
+    final _RowHeights heights = _heights;
+    final int pinned = _pinned;
+    _placed.clear();
+    if (_rowCount == 0 || _columnCount == 0) {
+      _firstRow = 0;
+      _rowEnd = 0;
+      _tops = const <double>[0];
+      return;
+    }
+    final List<bool> sizes = _sizesRow;
+    // The columns in view, then the measuring columns out of view.
+    final List<int> columns = <int>[
+      for (int c = 0; c < pinned; c++) c,
+      for (int c = _firstColumn; c <= _lastColumn; c++) c,
+    ];
+    final List<int> outOfView = <int>[
+      for (int c = pinned; c < _columnCount; c++)
+        if (c < sizes.length &&
+            sizes[c] &&
+            (c < _firstColumn || c > _lastColumn))
+          c,
+    ];
+
+    if (stickToEnd) {
+      int position = _rowCount - 1;
+      double filled = 0;
+      while (position >= 0 && filled < bodyHeight + _cacheExtent) {
+        final double height = _layoutRow(position, columns, outOfView);
+        heights.setHeight(position, height);
+        filled += height;
+        position--;
       }
-      for (int c = 0; c < pinned; c++) {
-        _place(c, 0, _offsets[c], 0, _headerHeight);
+      _firstRow = position + 1;
+      _rowEnd = _rowCount;
+      final double end = math.max(0.0, heights.total - bodyHeight);
+      verticalOffset.correctBy(end - verticalOffset.pixels);
+    } else {
+      final double vPixels = verticalOffset.pixels;
+      int position = heights.positionAt(math.max(0.0, vPixels - _cacheExtent));
+      final int anchor = heights.positionAt(math.max(0.0, vPixels));
+      double top = heights.offsetOf(position);
+      double correction = 0;
+      _firstRow = position;
+      while (position < _rowCount &&
+          top < vPixels + correction + bodyHeight + _cacheExtent) {
+        final double height = _layoutRow(position, columns, outOfView);
+        final double delta = heights.setHeight(position, height);
+        if (position < anchor) correction += delta;
+        top += height;
+        position++;
+      }
+      _rowEnd = position;
+      if (correction != 0) verticalOffset.correctBy(correction);
+    }
+
+    // Row tops, now that the heights are known.
+    final List<double> tops = <double>[heights.offsetOf(_firstRow)];
+    for (int p = _firstRow; p < _rowEnd; p++) {
+      tops.add(tops.last + heights.heightAt(p));
+    }
+    _tops = tops;
+    final double vPixels = verticalOffset.pixels;
+    for (final (RenderBox child, int c, int p) in _placed) {
+      parentDataOf(child).layoutOffset = Offset(
+        c < pinned ? _offsets[c] : _offsets[c] - hPixels,
+        _headerHeight + tops[p - _firstRow] - vPixels,
+      );
+    }
+    _placed.clear();
+  }
+
+  /// Lays out the cells of the row at display [position] and returns its
+  /// height.
+  ///
+  /// Cells of the columns that size rows get the row's known height as
+  /// their least height, so a row laid out before gets the same
+  /// constraints and its cells keep their layout. A cell taller than that
+  /// makes the row taller, and the row's other measuring cells are laid out
+  /// again to fill it. Measuring cells are built even when their column is
+  /// scrolled out of view ([outOfView]), so a row keeps its height as the
+  /// grid scrolls sideways. The other cells take the row's height.
+  double _layoutRow(int position, List<int> columns, List<int> outOfView) {
+    final List<bool> sizes = _sizesRow;
+    bool measures(int c) => c < sizes.length && sizes[c];
+    final int yIndex = position + 1;
+    final double known = _heights.heightAt(position);
+    double height = known;
+    _measured.clear();
+
+    void measure(int c) {
+      final RenderBox? child = buildOrObtainChildFor(
+        ChildVicinity(xIndex: c, yIndex: yIndex),
+      );
+      if (child == null) return;
+      final double w = _columnWidths[c];
+      child.layout(
+        BoxConstraints(minWidth: w, maxWidth: w, minHeight: known),
+        parentUsesSize: true,
+      );
+      height = math.max(height, child.size.height);
+      _measured.add(child);
+      _placed.add((child, c, position));
+    }
+
+    for (final int c in columns) {
+      if (measures(c)) measure(c);
+    }
+    outOfView.forEach(measure);
+    if (height > known) {
+      for (final RenderBox child in _measured) {
+        if (child.size.height < height) {
+          final double w = child.constraints.maxWidth;
+          child.layout(
+            BoxConstraints(minWidth: w, maxWidth: w, minHeight: height),
+            parentUsesSize: true,
+          );
+        }
       }
     }
+    for (final int c in columns) {
+      if (measures(c)) continue;
+      final RenderBox? child = buildOrObtainChildFor(
+        ChildVicinity(xIndex: c, yIndex: yIndex),
+      );
+      if (child == null) continue;
+      child.layout(
+        BoxConstraints.tightFor(width: _columnWidths[c], height: height),
+      );
+      _placed.add((child, c, position));
+    }
+    _measured.clear();
+    return height;
   }
 
   void _place(int column, int yIndex, double x, double y, double height) {
@@ -303,7 +585,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     );
     final double rowsBottom = math.min(
       header + bodyHeight,
-      header + _rowCount * _rowHeight - vPixels,
+      header + _rowsExtent - vPixels,
     );
     final LvGridThemeData theme = _theme;
 
@@ -319,9 +601,9 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
             canvas.drawRect(
               Rect.fromLTWH(
                 offset.dx,
-                offset.dy + header + row * _rowHeight - vPixels,
+                offset.dy + header + _laidOutTop(row) - vPixels,
                 contentRight,
-                _rowHeight,
+                _laidOutHeight(row),
               ),
               _fill,
             );
@@ -357,7 +639,11 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
           _fill.color = theme.gridLineColor;
           for (int row = _firstRow; row < _rowEnd; row++) {
             final double bottom =
-                header + (row + 1) * _rowHeight - vPixels + offset.dy;
+                header +
+                _laidOutTop(row) +
+                _laidOutHeight(row) -
+                vPixels +
+                offset.dy;
             canvas.drawRect(
               Rect.fromLTWH(offset.dx, bottom - 1, contentRight, 1),
               _fill,

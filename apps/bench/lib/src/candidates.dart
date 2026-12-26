@@ -55,6 +55,11 @@ enum Candidate {
     'lumaviz_grid LvDataGrid.indexed, $kGridColumns columns, the id pinned, '
         'cells read in place',
   ),
+  lumavizGridContent(
+    'lumaviz_grid_content',
+    'lumaviz_grid as lumaviz_grid, rows as tall as their content (names wrap '
+        'to two lines), every column sizing rows',
+  ),
   naive('naive', 'Naive CustomPainter (one Path through every point)'),
   flChart('fl_chart', 'fl_chart 1.3.2 LineChart'),
   columns('columns', 'Prototype: min-max over typed columns'),
@@ -96,6 +101,10 @@ class PreparedData {
           sparklines: SparklineListFeed(series),
         ),
         Candidate.lumavizGrid => PreparedData._(series, grid: GridFeed(series)),
+        Candidate.lumavizGridContent => PreparedData._(
+          series,
+          grid: GridFeed(series, contentRows: true),
+        ),
         Candidate.lumaviz ||
         Candidate.lumavizBar ||
         Candidate.lumavizArea ||
@@ -198,7 +207,8 @@ Widget buildChart(
     Candidate.lumavizStream => StreamChart(feed: data.feed!),
     Candidate.lumavizSparkline => SparklineChart(series: s, range: range),
     Candidate.lumavizSparklines => SparklineList(feed: data.sparklines!),
-    Candidate.lumavizGrid => BenchGrid(feed: data.grid!),
+    Candidate.lumavizGrid ||
+    Candidate.lumavizGridContent => BenchGrid(feed: data.grid!),
     Candidate.naive => CustomPaint(
       painter: NaivePainter(s, range),
       size: Size.infinite,

@@ -10,6 +10,7 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 part 'column.dart';
 part 'controller.dart';
 part 'render_grid.dart';
+part 'row_heights.dart';
 part 'sort.dart';
 
 /// Reads the value of the cell at [row] and [column] in the
@@ -28,7 +29,9 @@ typedef LvGridCellValue = Object? Function(int row, int column);
 ///
 /// The header row stays on top while the rows scroll, and the first
 /// [pinnedColumns] columns stay at the start while the others scroll
-/// sideways. Rows have a fixed height.
+/// sideways. Rows are [rowHeight] tall, or, with [LvGridRowSizing.content],
+/// as tall as their content: heights are kept per data row, so a sort keeps
+/// them, and every lookup stays O(log n) at a million rows.
 ///
 /// A tap on a column's header sorts by it: ascending, then descending, then
 /// the data's own order. The sorted order is an index array, computed off
@@ -68,6 +71,7 @@ class LvDataGrid<R> extends StatefulWidget {
     this.rowHeight = 36,
     this.headerHeight = 40,
     this.pinnedColumns = 0,
+    this.rowSizing = LvGridRowSizing.fixed,
     this.verticalController,
     this.horizontalController,
   }) : rowCount = null,
@@ -87,6 +91,7 @@ class LvDataGrid<R> extends StatefulWidget {
     this.rowHeight = 36,
     this.headerHeight = 40,
     this.pinnedColumns = 0,
+    this.rowSizing = LvGridRowSizing.fixed,
     this.verticalController,
     this.horizontalController,
   }) : rows = null,
@@ -113,8 +118,21 @@ class LvDataGrid<R> extends StatefulWidget {
   /// changed in place. The grid keeps its own when this is `null`.
   final LvGridController? controller;
 
-  /// The height of every data row.
+  /// The height of every data row; with [LvGridRowSizing.content], the
+  /// least height of a row, and the height a row counts for until it has
+  /// been laid out.
   final double rowHeight;
+
+  /// Whether rows are all [rowHeight] tall or as tall as their content.
+  ///
+  /// With [LvGridRowSizing.content], a row is as tall as the tallest of its
+  /// cells in the columns with [LvGridColumn.sizesRow], and cells get an
+  /// unbounded height to size themselves in, as in a list: a cell that
+  /// expands to fill its height must be given one. A row is measured when
+  /// it first comes into view and again after
+  /// [LvGridController.rowChanged], a reset, new rows, new column widths or
+  /// a new text scale.
+  final LvGridRowSizing rowSizing;
 
   /// The height of the header row. Zero hides it.
   final double headerHeight;
@@ -140,6 +158,10 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   ScrollController? _ownHorizontal;
   LvGridController? _ownController;
   final _GridAnchor _anchor = _GridAnchor();
+  final _RowHeights _heights = _RowHeights();
+
+  /// What the measured heights depend on besides the data, as last built.
+  Object? _measuredFor;
 
   /// While sorted: the data row shown at each position.
   Int32List? _order;
@@ -186,6 +208,13 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       // New data: sort it again.
       _scheduleResort();
     }
+    if (widget.rowSizing == LvGridRowSizing.content &&
+        (oldWidget.rowSizing != widget.rowSizing ||
+            !identical(oldWidget.rows, widget.rows) ||
+            !identical(oldWidget.cellValue, widget.cellValue) ||
+            !listEquals(_columnShape(oldWidget), _columnShape(widget)))) {
+      _heights.forgetAll();
+    }
     if (widget.verticalController != null && _ownVertical != null) {
       _ownVertical!.dispose();
       _ownVertical = null;
@@ -205,8 +234,32 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     super.dispose();
   }
 
+  /// What of the columns decides how tall their cells are.
+  static List<Object?> _columnShape<T>(LvDataGrid<T> grid) => <Object?>[
+    for (final LvGridColumn<T, Object?> c in grid.columns) ...<Object?>[
+      c.id,
+      c.width,
+      c.maxLines,
+      c.sizesRow,
+    ],
+  ];
+
   void _onControllerChanged() {
     final List<_RowChange> changes = _controller._takePending();
+    if (widget.rowSizing == LvGridRowSizing.content) {
+      for (final _RowChange change in changes) {
+        switch (change.kind) {
+          case _ChangeKind.insert:
+            _heights.rowsInserted(change.index, change.count);
+          case _ChangeKind.remove:
+            _heights.rowsRemoved(change.index, change.count);
+          case _ChangeKind.change:
+            _heights.forget(change.index);
+          case _ChangeKind.reset:
+            _heights.forgetAll();
+        }
+      }
+    }
     final bool sorted = _controller.sort != null;
     if (changes.isNotEmpty) {
       if (sorted || _order != null) {
@@ -226,31 +279,10 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     setState(() {});
   }
 
-  /// At the very top, new rows come into view; below it, the first row on
-  /// screen stays where it is.
+  /// Layout keeps the first row on screen in place when rows are inserted
+  /// or removed above it.
   void _keepFirstRow(List<_RowChange> changes) {
-    if (!_vertical.hasClients) return;
-    final double pixels = _vertical.position.pixels;
-    if (pixels <= 0) return;
-    int first = (pixels / widget.rowHeight).floor();
-    int shift = 0;
-    for (final _RowChange change in changes) {
-      switch (change.kind) {
-        case _ChangeKind.insert:
-          if (change.index <= first) {
-            shift += change.count;
-            first += change.count;
-          }
-        case _ChangeKind.remove:
-          final int above = (first - change.index).clamp(0, change.count);
-          shift -= above;
-          first -= above;
-        case _ChangeKind.change:
-        case _ChangeKind.reset:
-          break;
-      }
-    }
-    _anchor.pending += shift * widget.rowHeight;
+    _anchor.pending.addAll(changes);
   }
 
   /// Sorts again after the current event, once however many changes came.
@@ -319,6 +351,19 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     // An order of another length is out of date (a sort is on its way).
     final Int32List? order = _order?.length == rowCount ? _order : null;
     final LvGridSort? sort = _controller.sort;
+    final bool content = widget.rowSizing == LvGridRowSizing.content;
+    if (content) {
+      // Text of another size or style lays out to other heights.
+      final Object measuredFor = Object.hash(
+        MediaQuery.maybeTextScalerOf(context),
+        theme.cellTextStyle,
+        theme.cellPadding,
+      );
+      if (_measuredFor != null && _measuredFor != measuredFor) {
+        _heights.forgetAll();
+      }
+      _measuredFor = measuredFor;
+    }
 
     return _GridScrollView(
       vertical: _vertical,
@@ -354,19 +399,26 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       pinnedColumns: widget.pinnedColumns,
       theme: theme,
       anchor: _anchor,
+      rowSizing: widget.rowSizing,
+      sizesRow: <bool>[
+        for (final LvGridColumn<R, Object?> c in columns) c.sizesRow,
+      ],
+      heights: _heights,
+      order: order,
     );
   }
 }
 
-/// A scroll correction the grid owes the vertical position, in pixels, from
-/// rows inserted or removed above the first row on screen. Layout takes it.
+/// Rows inserted or removed since the last layout while unsorted. Layout
+/// takes them, and keeps the first row on screen where it was.
 class _GridAnchor {
-  double pending = 0;
+  final List<_RowChange> pending = <_RowChange>[];
 
-  double take() {
-    final double value = pending;
-    pending = 0;
-    return value;
+  List<_RowChange> take() {
+    if (pending.isEmpty) return const <_RowChange>[];
+    final List<_RowChange> changes = List<_RowChange>.of(pending);
+    pending.clear();
+    return changes;
   }
 }
 
@@ -382,6 +434,10 @@ class _GridScrollView extends TwoDimensionalScrollView {
     required this.pinnedColumns,
     required this.theme,
     required this.anchor,
+    required this.rowSizing,
+    required this.sizesRow,
+    required this.heights,
+    required this.order,
   }) : super(
          verticalDetails: ScrollableDetails.vertical(controller: vertical),
          horizontalDetails: ScrollableDetails.horizontal(
@@ -396,6 +452,10 @@ class _GridScrollView extends TwoDimensionalScrollView {
   final int pinnedColumns;
   final LvGridThemeData theme;
   final _GridAnchor anchor;
+  final LvGridRowSizing rowSizing;
+  final List<bool> sizesRow;
+  final _RowHeights heights;
+  final Int32List? order;
 
   @override
   Widget buildViewport(
@@ -418,6 +478,10 @@ class _GridScrollView extends TwoDimensionalScrollView {
       pinnedColumns: pinnedColumns,
       theme: theme,
       anchor: anchor,
+      rowSizing: rowSizing,
+      sizesRow: sizesRow,
+      heights: heights,
+      order: order,
     );
   }
 }
@@ -438,6 +502,10 @@ class _GridViewport extends TwoDimensionalViewport {
     required this.pinnedColumns,
     required this.theme,
     required this.anchor,
+    required this.rowSizing,
+    required this.sizesRow,
+    required this.heights,
+    required this.order,
   });
 
   final List<double> columnWidths;
@@ -447,6 +515,10 @@ class _GridViewport extends TwoDimensionalViewport {
   final int pinnedColumns;
   final LvGridThemeData theme;
   final _GridAnchor anchor;
+  final LvGridRowSizing rowSizing;
+  final List<bool> sizesRow;
+  final _RowHeights heights;
+  final Int32List? order;
 
   @override
   RenderTwoDimensionalViewport createRenderObject(BuildContext context) {
@@ -466,6 +538,10 @@ class _GridViewport extends TwoDimensionalViewport {
       pinnedColumns: pinnedColumns,
       theme: theme,
       anchor: anchor,
+      rowSizing: rowSizing,
+      sizesRow: sizesRow,
+      heights: heights,
+      order: order,
     );
   }
 
@@ -488,6 +564,10 @@ class _GridViewport extends TwoDimensionalViewport {
       ..headerHeight = headerHeight
       ..pinnedColumns = pinnedColumns
       ..theme = theme
-      ..anchor = anchor;
+      ..anchor = anchor
+      ..rowSizing = rowSizing
+      ..sizesRow = sizesRow
+      ..heights = heights
+      ..order = order;
   }
 }
