@@ -17,4 +17,6 @@ export 'src/data_grid.dart'
         LvGridColumn,
         LvGridController,
         LvGridRowSizing,
+        LvGridSelectionBehavior,
+        LvGridSelectionMode,
         LvGridSort;

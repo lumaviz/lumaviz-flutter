@@ -3,14 +3,18 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show compute, listEquals;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
 
 part 'column.dart';
 part 'controller.dart';
+part 'keys.dart';
 part 'render_grid.dart';
 part 'row_heights.dart';
+part 'selection.dart';
 part 'sort.dart';
 
 /// Reads the value of the cell at [row] and [column] in the
@@ -37,9 +41,15 @@ typedef LvGridCellValue = Object? Function(int row, int column);
 /// the data's own order. The sorted order is an index array, computed off
 /// the UI isolate for numbers and dates; the app's list is never reordered.
 ///
+/// With a [selection] behaviour, taps and keys select rows. The grid takes
+/// keyboard focus on a tap or through Tab: arrow keys move from cell to
+/// cell, and from the first row up to the header, where Space or Enter
+/// sorts; Home, End, Page Up and Page Down jump, and the cell with focus
+/// scrolls into view with a ring around it.
+///
 /// When the rows change in place, tell the grid through an
-/// [LvGridController], which also holds the sort. A new list, or new
-/// columns, only need a rebuild.
+/// [LvGridController], which also holds the sort and the selection. A new
+/// list, or new columns, only need a rebuild.
 ///
 /// Colours, text styles and padding come from [LvGridThemeData], through
 /// the nearest [LvTheme].
@@ -72,6 +82,7 @@ class LvDataGrid<R> extends StatefulWidget {
     this.headerHeight = 40,
     this.pinnedColumns = 0,
     this.rowSizing = LvGridRowSizing.fixed,
+    this.selection,
     this.verticalController,
     this.horizontalController,
   }) : rowCount = null,
@@ -92,6 +103,7 @@ class LvDataGrid<R> extends StatefulWidget {
     this.headerHeight = 40,
     this.pinnedColumns = 0,
     this.rowSizing = LvGridRowSizing.fixed,
+    this.selection,
     this.verticalController,
     this.horizontalController,
   }) : rows = null,
@@ -134,6 +146,10 @@ class LvDataGrid<R> extends StatefulWidget {
   /// a new text scale.
   final LvGridRowSizing rowSizing;
 
+  /// How taps and keys select rows; `null` selects none. The selection
+  /// lives in [controller], so it can also be set in code.
+  final LvGridSelectionBehavior? selection;
+
   /// The height of the header row. Zero hides it.
   final double headerHeight;
 
@@ -163,6 +179,23 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   /// What the measured heights depend on besides the data, as last built.
   Object? _measuredFor;
 
+  final FocusNode _focusNode = FocusNode(debugLabel: 'LvDataGrid');
+
+  /// The data row with keyboard focus, -1 for the header, or `null` before
+  /// the grid has had focus.
+  int? _focusRow;
+  int _focusColumn = 0;
+
+  /// The data row a Shift selection reaches back to.
+  int? _rangeAnchor;
+
+  /// Whether the focus ring shows: the grid has focus, from the keyboard.
+  bool _ringShown = false;
+
+  // The display position of each data row, for the order it was made from.
+  Int32List? _reverseFor;
+  Int32List? _reverse;
+
   /// While sorted: the data row shown at each position.
   Int32List? _order;
 
@@ -187,6 +220,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     super.initState();
     _controller.addListener(_onControllerChanged);
     if (_controller.sort != null) _scheduleResort();
+    FocusManager.instance.addHighlightModeListener(_onHighlightMode);
   }
 
   @override
@@ -227,6 +261,8 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
 
   @override
   void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onHighlightMode);
+    _focusNode.dispose();
     _controller.removeListener(_onControllerChanged);
     _ownController?.dispose();
     _ownVertical?.dispose();
@@ -246,6 +282,10 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
 
   void _onControllerChanged() {
     final List<_RowChange> changes = _controller._takePending();
+    for (final _RowChange change in changes) {
+      _focusRow = _shiftRow(_focusRow, change);
+      _rangeAnchor = _shiftRow(_rangeAnchor, change);
+    }
     if (widget.rowSizing == LvGridRowSizing.content) {
       for (final _RowChange change in changes) {
         switch (change.kind) {
@@ -277,6 +317,21 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     }
     if (_controller.sort != _appliedSort) _scheduleResort();
     setState(() {});
+  }
+
+  /// Where data row [row] is after [change]. When it is removed, the row
+  /// that takes its place takes over.
+  static int? _shiftRow(int? row, _RowChange change) {
+    if (row == null || row < 0) return row;
+    switch (change.kind) {
+      case _ChangeKind.insert:
+        return row >= change.index ? row + change.count : row;
+      case _ChangeKind.remove:
+        if (row >= change.index + change.count) return row - change.count;
+        return math.min(row, change.index);
+      case _ChangeKind.change || _ChangeKind.reset:
+        return row;
+    }
   }
 
   /// Layout keeps the first row on screen in place when rows are inserted
@@ -336,6 +391,282 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     }
   }
 
+  // ---- Focus, keys and selection ----
+
+  void _onHighlightMode(FocusHighlightMode mode) => _updateRing();
+
+  // Like other focusable controls, the ring shows for keyboard users only.
+  void _updateRing() {
+    final bool shown =
+        _focusNode.hasFocus &&
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    if (shown && _focusRow == null) {
+      _focusRow = _rowCount > 0 ? _rowAt(0) : -1;
+      _focusColumn = 0;
+    }
+    if (shown != _ringShown) setState(() => _ringShown = shown);
+  }
+
+  /// The order rows are shown in, or `null` for the data's own.
+  Int32List? get _shownOrder => _order?.length == _rowCount ? _order : null;
+
+  int _rowAt(int position) {
+    final Int32List? order = _shownOrder;
+    return order == null ? position : order[position];
+  }
+
+  int _positionOf(int row) {
+    final Int32List? order = _shownOrder;
+    if (order == null) return row;
+    if (!identical(order, _reverseFor)) {
+      final Int32List reverse = Int32List(order.length);
+      for (int i = 0; i < order.length; i++) {
+        reverse[order[i]] = i;
+      }
+      _reverse = reverse;
+      _reverseFor = order;
+    }
+    return _reverse![row];
+  }
+
+  /// The display position with focus: -1 for the header, or `null`.
+  int? get _focusPosition {
+    final int? row = _focusRow;
+    if (row == null) return null;
+    if (row < 0 || _rowCount == 0) return -1;
+    return _positionOf(math.min(row, _rowCount - 1));
+  }
+
+  bool get _contentRows => widget.rowSizing == LvGridRowSizing.content;
+
+  /// Top of the row at [position], from the top of the first row.
+  double _rowTop(int position) => _contentRows && position <= _heights.count
+      ? _heights.offsetOf(position)
+      : position * widget.rowHeight;
+
+  double _rowSpan(int position) => _contentRows && position < _heights.count
+      ? _heights.heightAt(position)
+      : widget.rowHeight;
+
+  double get _rowsTotal => _contentRows && _heights.count == _rowCount
+      ? _heights.total
+      : _rowCount * widget.rowHeight;
+
+  int _rowAtOffset(double y) {
+    if (_rowCount == 0 || y <= 0) return 0;
+    if (_contentRows && _heights.count == _rowCount) {
+      return _heights.positionAt(y);
+    }
+    return math.min(_rowCount - 1, (y / widget.rowHeight).floor());
+  }
+
+  List<double> get _columnEdges {
+    final List<double> edges = <double>[0];
+    for (final LvGridColumn<R, Object?> c in widget.columns) {
+      edges.add(edges.last + c.width);
+    }
+    return edges;
+  }
+
+  int get _pinned => math.min(widget.pinnedColumns, widget.columns.length);
+
+  /// Scrolls so the cell at [position] and [column] is in view; -1 is the
+  /// header, which always is.
+  void _reveal(int position, int column, {bool again = true}) {
+    if (position >= 0 && _vertical.hasClients) {
+      final ScrollPosition v = _vertical.position;
+      final double body = math.max(
+        0.0,
+        v.viewportDimension - widget.headerHeight,
+      );
+      final double top = _rowTop(position);
+      final double hi = top;
+      final double lo = top + _rowSpan(position) - body;
+      double target = v.pixels;
+      if (target > hi) {
+        target = hi;
+      } else if (target < lo) {
+        target = math.min(lo, hi);
+      }
+      target = target.clamp(0.0, math.max(0.0, _rowsTotal - body));
+      if (target != v.pixels) v.jumpTo(target);
+    }
+    final int pinned = _pinned;
+    if (column >= pinned && _horizontal.hasClients) {
+      final ScrollPosition h = _horizontal.position;
+      final List<double> edges = _columnEdges;
+      final double hi = edges[column] - edges[pinned];
+      final double lo = edges[column + 1] - h.viewportDimension;
+      double target = h.pixels;
+      if (target > hi) {
+        target = hi;
+      } else if (target < lo) {
+        target = math.min(lo, hi);
+      }
+      target = target.clamp(0.0, math.max(0.0, h.maxScrollExtent));
+      if (target != h.pixels) h.jumpTo(target);
+    }
+    // A content-sized row measured for the first time may grow: look again
+    // once it has been laid out.
+    if (again && _contentRows && position >= 0) {
+      WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+        if (mounted && _focusPosition == position) {
+          _reveal(position, column, again: false);
+        }
+      });
+    }
+  }
+
+  /// Moves focus to [position] (-1 for the header) and [column].
+  void _focusAt(int position, int column, {bool extend = false}) {
+    final int columns = widget.columns.length;
+    if (columns == 0) return;
+    final int lowest = widget.headerHeight > 0 || _rowCount == 0 ? -1 : 0;
+    position = position.clamp(lowest, _rowCount - 1);
+    column = column.clamp(0, columns - 1);
+    setState(() {
+      _focusRow = position < 0 ? -1 : _rowAt(position);
+      _focusColumn = column;
+    });
+    if (extend && position >= 0) _extendTo(position);
+    _reveal(position, column);
+  }
+
+  void _onMove(_MoveIntent intent) {
+    final int? position = _focusPosition;
+    if (position == null) return _focusAt(0, 0);
+    _focusAt(
+      position + intent.rows,
+      _focusColumn + intent.columns,
+      extend: intent.extend,
+    );
+  }
+
+  void _onPage(_PageIntent intent) {
+    final int position = math.max(0, _focusPosition ?? 0);
+    final double body = _vertical.hasClients
+        ? math.max(
+            0.0,
+            _vertical.position.viewportDimension - widget.headerHeight,
+          )
+        : 0;
+    final double y = _rowTop(position) + intent.pages * body;
+    int target = _rowAtOffset(y);
+    if (target == position) target += intent.pages.sign;
+    _focusAt(target, _focusColumn);
+  }
+
+  void _onEdge(_EdgeIntent intent) {
+    final int position = _focusPosition ?? 0;
+    final int last = widget.columns.length - 1;
+    switch (intent.edge) {
+      case _Edge.rowStart:
+        _focusAt(position, 0);
+      case _Edge.rowEnd:
+        _focusAt(position, last);
+      case _Edge.gridStart:
+        _focusAt(0, 0);
+      case _Edge.gridEnd:
+        _focusAt(_rowCount - 1, last);
+    }
+  }
+
+  void _onSelect(_SelectIntent intent) {
+    final int? position = _focusPosition;
+    if (position == null) return;
+    if (position < 0) return _sortByFocused();
+    final LvGridSelectionBehavior? selection = widget.selection;
+    if (selection == null) return;
+    final int row = _rowAt(position);
+    if (selection.mode == LvGridSelectionMode.single) {
+      _controller.selectRows(<int>[row]);
+    } else {
+      _controller.setSelected(row, !_controller.isSelected(row));
+    }
+    _rangeAnchor = row;
+  }
+
+  void _sortByFocused() {
+    if (widget.columns.isEmpty) return;
+    final LvGridColumn<R, Object?> column =
+        widget.columns[_focusColumn.clamp(0, widget.columns.length - 1)];
+    if (column.sortable) _toggleSort(column.id);
+  }
+
+  /// Selects the rows from the Shift anchor to [position], in the order
+  /// they are shown.
+  void _extendTo(int position) {
+    final LvGridSelectionBehavior? selection = widget.selection;
+    if (selection == null) return;
+    final int row = _rowAt(position);
+    if (selection.mode == LvGridSelectionMode.single) {
+      _controller.selectRows(<int>[row]);
+      _rangeAnchor = row;
+      return;
+    }
+    final int anchor = _rangeAnchor ?? row;
+    _rangeAnchor = anchor;
+    final int from = _positionOf(math.min(anchor, _rowCount - 1));
+    final int start = math.min(from, position);
+    final int end = math.max(from, position);
+    if (_shownOrder == null) {
+      _controller.selectRange(start, end + 1);
+    } else {
+      _controller.selectRows(<int>[
+        for (int p = start; p <= end; p++) _rowAt(p),
+      ]);
+    }
+  }
+
+  /// The display position and column under [local], a point in the grid,
+  /// or `null` over the header or past the rows and columns.
+  (int, int)? _cellAt(Offset local) {
+    if (!_vertical.hasClients || !_horizontal.hasClients) return null;
+    if (local.dy < widget.headerHeight || _rowCount == 0) return null;
+    final double y = local.dy - widget.headerHeight + _vertical.position.pixels;
+    if (y >= _rowsTotal) return null;
+    final List<double> edges = _columnEdges;
+    final int pinned = _pinned;
+    final double x = local.dx < edges[pinned]
+        ? local.dx
+        : local.dx + _horizontal.position.pixels;
+    if (x < 0 || x >= edges.last) return null;
+    int column = 0;
+    while (column < edges.length - 2 && edges[column + 1] <= x) {
+      column++;
+    }
+    return (_rowAtOffset(y), column);
+  }
+
+  void _onTapUp(TapUpDetails details) {
+    final (int, int)? cell = _cellAt(details.localPosition);
+    if (cell == null) return;
+    final (int position, int column) = cell;
+    _focusNode.requestFocus();
+    final int row = _rowAt(position);
+    setState(() {
+      _focusRow = row;
+      _focusColumn = column;
+    });
+    final LvGridSelectionBehavior? selection = widget.selection;
+    if (selection == null) return;
+    final HardwareKeyboard keys = HardwareKeyboard.instance;
+    if (selection.mode == LvGridSelectionMode.single) {
+      _controller.selectRows(<int>[row]);
+      _rangeAnchor = row;
+    } else if (keys.isShiftPressed && _rangeAnchor != null) {
+      _extendTo(position);
+    } else if (keys.isControlPressed ||
+        keys.isMetaPressed ||
+        details.kind == PointerDeviceKind.touch) {
+      _controller.setSelected(row, !_controller.isSelected(row));
+      _rangeAnchor = row;
+    } else {
+      _controller.selectRows(<int>[row]);
+      _rangeAnchor = row;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final LvGridThemeData theme = LvTheme.of(context).grid;
@@ -351,6 +682,8 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     // An order of another length is out of date (a sort is on its way).
     final Int32List? order = _order?.length == rowCount ? _order : null;
     final LvGridSort? sort = _controller.sort;
+    final LvGridSelectionBehavior? selection = widget.selection;
+    final LvGridController controller = _controller;
     final bool content = widget.rowSizing == LvGridRowSizing.content;
     if (content) {
       // Text of another size or style lays out to other heights.
@@ -365,7 +698,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       _measuredFor = measuredFor;
     }
 
-    return _GridScrollView(
+    final Widget grid = _GridScrollView(
       vertical: _vertical,
       horizontal: _horizontal,
       delegate: TwoDimensionalChildBuilderDelegate(
@@ -387,7 +720,9 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
           final Object? value = rows != null
               ? column._valueOf(rows[row])
               : cellValue!(row, vicinity.xIndex);
-          return column._buildCell(context, value, row, theme);
+          final Widget cell = column._buildCell(context, value, row, theme);
+          if (selection == null) return cell;
+          return Semantics(selected: controller.isSelected(row), child: cell);
         },
       ),
       columnWidths: <double>[
@@ -405,6 +740,49 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       ],
       heights: _heights,
       order: order,
+      selectedAt: selection == null
+          ? null
+          : (int p) => controller.isSelected(order == null ? p : order[p]),
+      focusPosition: _ringShown ? _focusPosition : null,
+      focusColumn: _focusColumn,
+    );
+
+    return Shortcuts(
+      shortcuts: _gridShortcuts,
+      child: Actions(
+        actions: <Type, Action<Intent>>{
+          _MoveIntent: _GridAction<_MoveIntent>(_onMove),
+          _PageIntent: _GridAction<_PageIntent>(_onPage),
+          _EdgeIntent: _GridAction<_EdgeIntent>(_onEdge),
+          _SelectIntent: _GridAction<_SelectIntent>(
+            _onSelect,
+            enabled: () =>
+                _focusPosition == -1 ||
+                (selection != null && _focusPosition != null),
+          ),
+          _ActivateIntent: _GridAction<_ActivateIntent>(
+            (_ActivateIntent _) => _sortByFocused(),
+            enabled: () => _focusPosition == -1,
+          ),
+          _SelectAllIntent: _GridAction<_SelectAllIntent>(
+            (_SelectAllIntent _) => controller.selectRange(0, _rowCount),
+            enabled: () => selection?.mode == LvGridSelectionMode.multiple,
+          ),
+          _ClearSelectionIntent: _GridAction<_ClearSelectionIntent>(
+            (_ClearSelectionIntent _) => controller.clearSelection(),
+            enabled: () => selection != null && controller.selectedCount > 0,
+          ),
+        },
+        child: Focus(
+          focusNode: _focusNode,
+          onFocusChange: (bool _) => _updateRing(),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: _onTapUp,
+            child: grid,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -438,6 +816,9 @@ class _GridScrollView extends TwoDimensionalScrollView {
     required this.sizesRow,
     required this.heights,
     required this.order,
+    required this.selectedAt,
+    required this.focusPosition,
+    required this.focusColumn,
   }) : super(
          verticalDetails: ScrollableDetails.vertical(controller: vertical),
          horizontalDetails: ScrollableDetails.horizontal(
@@ -456,6 +837,9 @@ class _GridScrollView extends TwoDimensionalScrollView {
   final List<bool> sizesRow;
   final _RowHeights heights;
   final Int32List? order;
+  final bool Function(int position)? selectedAt;
+  final int? focusPosition;
+  final int focusColumn;
 
   @override
   Widget buildViewport(
@@ -482,6 +866,9 @@ class _GridScrollView extends TwoDimensionalScrollView {
       sizesRow: sizesRow,
       heights: heights,
       order: order,
+      selectedAt: selectedAt,
+      focusPosition: focusPosition,
+      focusColumn: focusColumn,
     );
   }
 }
@@ -506,6 +893,9 @@ class _GridViewport extends TwoDimensionalViewport {
     required this.sizesRow,
     required this.heights,
     required this.order,
+    required this.selectedAt,
+    required this.focusPosition,
+    required this.focusColumn,
   });
 
   final List<double> columnWidths;
@@ -519,6 +909,9 @@ class _GridViewport extends TwoDimensionalViewport {
   final List<bool> sizesRow;
   final _RowHeights heights;
   final Int32List? order;
+  final bool Function(int position)? selectedAt;
+  final int? focusPosition;
+  final int focusColumn;
 
   @override
   RenderTwoDimensionalViewport createRenderObject(BuildContext context) {
@@ -542,6 +935,9 @@ class _GridViewport extends TwoDimensionalViewport {
       sizesRow: sizesRow,
       heights: heights,
       order: order,
+      selectedAt: selectedAt,
+      focusPosition: focusPosition,
+      focusColumn: focusColumn,
     );
   }
 
@@ -568,6 +964,9 @@ class _GridViewport extends TwoDimensionalViewport {
       ..rowSizing = rowSizing
       ..sizesRow = sizesRow
       ..heights = heights
-      ..order = order;
+      ..order = order
+      ..selectedAt = selectedAt
+      ..focusPosition = focusPosition
+      ..focusColumn = focusColumn;
   }
 }

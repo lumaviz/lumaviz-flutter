@@ -143,7 +143,7 @@ What stays open: a leaf render object that keeps its boundary was not measured. 
 
 ### 6. Behaviours
 
-- Interaction is configured by small immutable objects, such as `LvZoomBehavior`, `LvPanBehavior`, `LvTrackballBehavior`, `LvTooltipBehavior` and `LvFollowBehavior`, and later the grid's selection.
+- Interaction is configured by small immutable objects, such as `LvZoomBehavior`, `LvPanBehavior`, `LvTrackballBehavior`, `LvTooltipBehavior` and `LvFollowBehavior`, and the grid's `LvGridSelectionBehavior`.
 - These objects turn gestures and keys into intents. State lives in controllers, such as `LvChartController` (visible range, selection) and `LvGridController` (scroll position, selection, sort), so apps can drive and listen to it without a state-management package.
 
 ### 7. Formatting
