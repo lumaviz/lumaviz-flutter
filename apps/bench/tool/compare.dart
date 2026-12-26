@@ -16,6 +16,7 @@ const List<String> _candidates = <String>[
   'lumaviz_stream',
   'lumaviz_sparkline',
   'lumaviz_sparklines',
+  'lumaviz_grid',
   'columns',
   'mapped',
   'naive',
@@ -28,8 +29,17 @@ const List<String> _scenarios = <String>[
   'full_redraw',
   'stream',
   'scroll',
+  'fling',
+  'scroll_x',
   'refresh',
   'hover',
+];
+
+const List<String> _sorts = <String>[
+  'sort_number_100k',
+  'sort_text_100k',
+  'sort_number',
+  'sort_text',
 ];
 
 Map<String, Map<String, dynamic>> _load(File file) {
@@ -107,6 +117,26 @@ void main(List<String> args) {
         )
         .join(' | ');
     print('| $s | $cells |');
+  }
+
+  if (names.any((String c) => _sorts.any((String s) => runs[c]![s] != null))) {
+    print(
+      '\nSort, from sortBy to the frame that shows it: wall ms / longest '
+      'gap between frames ms (vsync period in brackets):\n',
+    );
+    print('| Scenario | $header |\n| --- | $rule |');
+    for (final String s in _sorts) {
+      final String cells = names
+          .map((String c) {
+            final Map<String, dynamic>? r = runs[c]![s];
+            if (r == null) return '–';
+            final String note = r['reliable'] == false ? ' (unreliable)' : '';
+            return '${_ms(r['wallMs'])} / ${_ms(r['maxGapMs'])} '
+                '[${_ms(r['vsyncMs'])}], ${r['rows']} rows$note';
+          })
+          .join(' | ');
+      print('| $s | $cells |');
+    }
   }
 
   print('\nFirst paint and memory:\n');

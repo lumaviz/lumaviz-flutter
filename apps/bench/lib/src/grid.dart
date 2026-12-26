@@ -1,0 +1,135 @@
+import 'package:flutter/widgets.dart';
+import 'package:lumaviz_core/lumaviz_core.dart';
+import 'package:lumaviz_grid/lumaviz_grid.dart';
+
+import 'series.dart';
+
+/// Columns in the grid: an id, a name and 18 numbers.
+const int kGridColumns = 20;
+
+/// The columns the sort scenarios sort by.
+const int kGridTextColumn = 1;
+const int kGridNumberColumn = 2;
+
+const List<String> _words = <String>[
+  'alpha',
+  'Bravo',
+  'charlie',
+  'Delta',
+  'echo',
+  'Foxtrot',
+  'golf',
+  'Hotel',
+  'india',
+  'Juliet',
+  'kilo',
+  'Lima',
+];
+
+/// What the grid scenarios move: the scroll positions, the number of rows
+/// shown and the sort. Every cell is computed from the series' y column and
+/// the row's index, read in place: nothing is stored per row or per cell,
+/// as an app reading its own columns would.
+class GridFeed {
+  GridFeed(this.series) : rows = ValueNotifier<int>(series.length);
+
+  final BenchSeries series;
+
+  /// How many of the series' rows the grid shows: all of them, or fewer
+  /// for a sort at the gate's size.
+  final ValueNotifier<int> rows;
+
+  final ScrollController vertical = ScrollController();
+  final ScrollController horizontal = ScrollController();
+  final LvGridController controller = LvGridController();
+
+  /// The data row the sort scenarios wait for: the one the sort puts first.
+  int? watchRow;
+
+  /// Whether the grid has read [watchRow] since the scenario started.
+  bool seen = false;
+
+  late final List<LvGridColumn<int, Object?>> columns =
+      <LvGridColumn<int, Object?>>[
+        const LvGridColumn<int, int>(id: 'id', label: 'Id', width: 90),
+        const LvGridColumn<int, String>(id: 'name', label: 'Name', width: 170),
+        for (int c = 2; c < kGridColumns; c++)
+          LvGridColumn<int, double>(
+            id: 'c$c',
+            label: 'Value $c',
+            width: 110,
+            alignment: AlignmentDirectional.centerEnd,
+            formatter: const LvNumberFormatter(decimals: 2),
+          ),
+      ];
+
+  String columnId(int column) => columns[column].id;
+
+  /// A name per row, in no particular order, with mixed case. The smallest
+  /// is far from the top, so the sort scenarios can see it arrive.
+  static String nameOf(int row) =>
+      '${_words[(row * 7 + row ~/ 13 + 5) % _words.length]} '
+      '${((row + 40503) * 2654435761) & 0xFFFFF}';
+
+  /// Column [column]'s value at [row]: the y column, read at an offset.
+  double numberOf(int row, int column) =>
+      series.ys[(row + column * 104729) % series.length];
+
+  Object? cellValue(int row, int column) {
+    if (column == 0 && row == watchRow) seen = true;
+    return switch (column) {
+      0 => row,
+      kGridTextColumn => nameOf(row),
+      _ => numberOf(row, column),
+    };
+  }
+
+  /// The data row an ascending sort by [column] shows first, among the
+  /// first [count] rows: the smallest value, the earliest row on a tie. Text
+  /// is compared without case, as the grid does.
+  int firstAfterSort(int column, int count) {
+    int best = 0;
+    if (column == kGridTextColumn) {
+      String low = nameOf(0).toLowerCase();
+      for (int row = 1; row < count; row++) {
+        final String key = nameOf(row).toLowerCase();
+        if (key.compareTo(low) < 0) {
+          low = key;
+          best = row;
+        }
+      }
+    } else {
+      double low = numberOf(0, column);
+      for (int row = 1; row < count; row++) {
+        final double v = numberOf(row, column);
+        if (v < low) {
+          low = v;
+          best = row;
+        }
+      }
+    }
+    return best;
+  }
+}
+
+/// `LvDataGrid.indexed` over [GridFeed], with the id column pinned.
+class BenchGrid extends StatelessWidget {
+  const BenchGrid({super.key, required this.feed});
+
+  final GridFeed feed;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: feed.rows,
+    builder: (BuildContext context, int rows, Widget? _) =>
+        LvDataGrid<int>.indexed(
+          rowCount: rows,
+          columns: feed.columns,
+          cellValue: feed.cellValue,
+          controller: feed.controller,
+          verticalController: feed.vertical,
+          horizontalController: feed.horizontal,
+          pinnedColumns: 1,
+        ),
+  );
+}

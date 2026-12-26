@@ -8,6 +8,7 @@ import 'package:lumaviz_charts/lumaviz_charts.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
 
 import 'decimate.dart';
+import 'grid.dart';
 import 'series.dart';
 import 'sparklines.dart';
 import 'stream.dart';
@@ -49,6 +50,11 @@ enum Candidate {
     'lumaviz_charts: $kSparklineRows LvSparkline.values rows in a ListView, '
         'the points split between them',
   ),
+  lumavizGrid(
+    'lumaviz_grid',
+    'lumaviz_grid LvDataGrid.indexed, $kGridColumns columns, the id pinned, '
+        'cells read in place',
+  ),
   naive('naive', 'Naive CustomPainter (one Path through every point)'),
   flChart('fl_chart', 'fl_chart 1.3.2 LineChart'),
   columns('columns', 'Prototype: min-max over typed columns'),
@@ -77,6 +83,7 @@ class PreparedData {
     this.xy,
     this.feed,
     this.sparklines,
+    this.grid,
   });
 
   factory PreparedData.of(Candidate candidate, BenchSeries series) =>
@@ -88,6 +95,7 @@ class PreparedData {
           series,
           sparklines: SparklineListFeed(series),
         ),
+        Candidate.lumavizGrid => PreparedData._(series, grid: GridFeed(series)),
         Candidate.lumaviz ||
         Candidate.lumavizBar ||
         Candidate.lumavizArea ||
@@ -132,6 +140,10 @@ class PreparedData {
   /// The sparkline list's scroll position and data, for the list candidate;
   /// it ignores the visible range.
   final SparklineListFeed? sparklines;
+
+  /// The grid's scroll positions, rows and sort, for the grid candidate; it
+  /// ignores the visible range.
+  final GridFeed? grid;
 }
 
 /// Builds the chart for [candidate], following [range].
@@ -186,6 +198,7 @@ Widget buildChart(
     Candidate.lumavizStream => StreamChart(feed: data.feed!),
     Candidate.lumavizSparkline => SparklineChart(series: s, range: range),
     Candidate.lumavizSparklines => SparklineList(feed: data.sparklines!),
+    Candidate.lumavizGrid => BenchGrid(feed: data.grid!),
     Candidate.naive => CustomPaint(
       painter: NaivePainter(s, range),
       size: Size.infinite,

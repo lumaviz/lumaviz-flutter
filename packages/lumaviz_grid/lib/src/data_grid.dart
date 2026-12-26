@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show compute, listEquals;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
@@ -8,6 +10,7 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 part 'column.dart';
 part 'controller.dart';
 part 'render_grid.dart';
+part 'sort.dart';
 
 /// Reads the value of the cell at [row] and [column] in the
 /// [LvDataGrid.indexed] form.
@@ -27,8 +30,13 @@ typedef LvGridCellValue = Object? Function(int row, int column);
 /// [pinnedColumns] columns stay at the start while the others scroll
 /// sideways. Rows have a fixed height.
 ///
+/// A tap on a column's header sorts by it: ascending, then descending, then
+/// the data's own order. The sorted order is an index array, computed off
+/// the UI isolate for numbers and dates; the app's list is never reordered.
+///
 /// When the rows change in place, tell the grid through an
-/// [LvGridController]. A new list, or new columns, only need a rebuild.
+/// [LvGridController], which also holds the sort. A new list, or new
+/// columns, only need a rebuild.
 ///
 /// Colours, text styles and padding come from [LvGridThemeData], through
 /// the nearest [LvTheme].
@@ -101,7 +109,8 @@ class LvDataGrid<R> extends StatefulWidget {
   /// The columns, from the start edge.
   final List<LvGridColumn<R, Object?>> columns;
 
-  /// Tells the grid about rows inserted, removed or changed in place.
+  /// Holds the sort, and tells the grid about rows inserted, removed or
+  /// changed in place. The grid keeps its own when this is `null`.
   final LvGridController? controller;
 
   /// The height of every data row.
@@ -129,25 +138,53 @@ class LvDataGrid<R> extends StatefulWidget {
 class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   ScrollController? _ownVertical;
   ScrollController? _ownHorizontal;
+  LvGridController? _ownController;
   final _GridAnchor _anchor = _GridAnchor();
+
+  /// While sorted: the data row shown at each position.
+  Int32List? _order;
+
+  /// The sort [_order] was, or is being, computed for.
+  LvGridSort? _appliedSort;
+
+  /// Counts sorts started, so a late result for an older one is dropped.
+  int _generation = 0;
+  bool _resortScheduled = false;
 
   ScrollController get _vertical =>
       widget.verticalController ?? (_ownVertical ??= ScrollController());
   ScrollController get _horizontal =>
       widget.horizontalController ?? (_ownHorizontal ??= ScrollController());
+  LvGridController get _controller =>
+      widget.controller ?? (_ownController ??= LvGridController());
+
+  int get _rowCount => widget.rows?.length ?? widget.rowCount!;
 
   @override
   void initState() {
     super.initState();
-    widget.controller?.addListener(_onRowsChanged);
+    _controller.addListener(_onControllerChanged);
+    if (_controller.sort != null) _scheduleResort();
   }
 
   @override
   void didUpdateWidget(LvDataGrid<R> oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
-      oldWidget.controller?.removeListener(_onRowsChanged);
-      widget.controller?.addListener(_onRowsChanged);
+      (oldWidget.controller ?? _ownController)?.removeListener(
+        _onControllerChanged,
+      );
+      if (widget.controller != null) {
+        _ownController?.dispose();
+        _ownController = null;
+      }
+      _controller.addListener(_onControllerChanged);
+      _scheduleResort();
+    } else if (_controller.sort != null &&
+        (!identical(oldWidget.rows, widget.rows) ||
+            oldWidget.rowCount != widget.rowCount)) {
+      // New data: sort it again.
+      _scheduleResort();
     }
     if (widget.verticalController != null && _ownVertical != null) {
       _ownVertical!.dispose();
@@ -161,37 +198,110 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
 
   @override
   void dispose() {
-    widget.controller?.removeListener(_onRowsChanged);
+    _controller.removeListener(_onControllerChanged);
+    _ownController?.dispose();
     _ownVertical?.dispose();
     _ownHorizontal?.dispose();
     super.dispose();
   }
 
-  void _onRowsChanged() {
-    final List<_RowChange> changes = widget.controller!._takePending();
-    if (changes.isNotEmpty && _vertical.hasClients) {
-      final double pixels = _vertical.position.pixels;
-      // At the very top, new rows come into view; below it, the first row
-      // on screen stays where it is.
-      if (pixels > 0) {
-        int first = (pixels / widget.rowHeight).floor();
-        int shift = 0;
-        for (final _RowChange change in changes) {
-          if (change.count > 0) {
-            if (change.index <= first) {
-              shift += change.count;
-              first += change.count;
-            }
-          } else {
-            final int above = (first - change.index).clamp(0, -change.count);
-            shift -= above;
-            first -= above;
-          }
+  void _onControllerChanged() {
+    final List<_RowChange> changes = _controller._takePending();
+    final bool sorted = _controller.sort != null;
+    if (changes.isNotEmpty) {
+      if (sorted || _order != null) {
+        // Keep the order in step with the data until the new sort arrives.
+        // After a reset the old order stays while its length still matches
+        // the rows, so the grid doesn't flash the data's own order.
+        final Int32List? order = _order;
+        if (order != null) {
+          _order = changes.fold<Int32List>(order, _patchOrder);
         }
-        _anchor.pending += shift * widget.rowHeight;
+        _scheduleResort();
+      } else {
+        _keepFirstRow(changes);
       }
     }
+    if (_controller.sort != _appliedSort) _scheduleResort();
     setState(() {});
+  }
+
+  /// At the very top, new rows come into view; below it, the first row on
+  /// screen stays where it is.
+  void _keepFirstRow(List<_RowChange> changes) {
+    if (!_vertical.hasClients) return;
+    final double pixels = _vertical.position.pixels;
+    if (pixels <= 0) return;
+    int first = (pixels / widget.rowHeight).floor();
+    int shift = 0;
+    for (final _RowChange change in changes) {
+      switch (change.kind) {
+        case _ChangeKind.insert:
+          if (change.index <= first) {
+            shift += change.count;
+            first += change.count;
+          }
+        case _ChangeKind.remove:
+          final int above = (first - change.index).clamp(0, change.count);
+          shift -= above;
+          first -= above;
+        case _ChangeKind.change:
+        case _ChangeKind.reset:
+          break;
+      }
+    }
+    _anchor.pending += shift * widget.rowHeight;
+  }
+
+  /// Sorts again after the current event, once however many changes came.
+  void _scheduleResort() {
+    if (_resortScheduled) return;
+    _resortScheduled = true;
+    scheduleMicrotask(() {
+      _resortScheduled = false;
+      if (mounted) unawaited(_resort());
+    });
+  }
+
+  Future<void> _resort() async {
+    final LvGridSort? sort = _controller.sort;
+    final int generation = ++_generation;
+    _appliedSort = sort;
+    final int column = sort == null
+        ? -1
+        : widget.columns.indexWhere(
+            (LvGridColumn<R, Object?> c) => c.id == sort.columnId,
+          );
+    if (column < 0) {
+      if (_order != null) setState(() => _order = null);
+      return;
+    }
+    final LvGridColumn<R, Object?> col = widget.columns[column];
+    final List<R>? rows = widget.rows;
+    final LvGridCellValue? cellValue = widget.cellValue;
+    final Int32List? order = await _sortOrder(
+      rowCount: _rowCount,
+      valueAt: rows != null
+          ? (int row) => col._valueOf(rows[row])
+          : (int row) => cellValue!(row, column),
+      ascending: sort!.ascending,
+      cancelled: () => !mounted || generation != _generation,
+      compare: col._comparator,
+    );
+    if (order == null || !mounted || generation != _generation) return;
+    setState(() => _order = order);
+  }
+
+  /// A tap on a sortable header: ascending, then descending, then none.
+  void _toggleSort(String columnId) {
+    final LvGridSort? sort = _controller.sort;
+    if (sort == null || sort.columnId != columnId) {
+      _controller.sortBy(columnId);
+    } else if (sort.ascending) {
+      _controller.sortBy(columnId, ascending: false);
+    } else {
+      _controller.clearSort();
+    }
   }
 
   @override
@@ -200,12 +310,15 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     final List<LvGridColumn<R, Object?>> columns = widget.columns;
     final List<R>? rows = widget.rows;
     final LvGridCellValue? cellValue = widget.cellValue;
-    final int rowCount = rows?.length ?? widget.rowCount!;
+    final int rowCount = _rowCount;
     assert(
       rows == null ||
           columns.every((LvGridColumn<R, Object?> c) => c.value != null),
       'Every column of an LvDataGrid over rows needs a value function.',
     );
+    // An order of another length is out of date (a sort is on its way).
+    final Int32List? order = _order?.length == rowCount ? _order : null;
+    final LvGridSort? sort = _controller.sort;
 
     return _GridScrollView(
       vertical: _vertical,
@@ -215,8 +328,17 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         maxYIndex: rowCount,
         builder: (BuildContext context, ChildVicinity vicinity) {
           final LvGridColumn<R, Object?> column = columns[vicinity.xIndex];
-          if (vicinity.yIndex == 0) return column._buildHeader(theme);
-          final int row = vicinity.yIndex - 1;
+          if (vicinity.yIndex == 0) {
+            return column._buildHeader(
+              theme,
+              ascending: sort != null && sort.columnId == column.id
+                  ? sort.ascending
+                  : null,
+              onTap: column.sortable ? () => _toggleSort(column.id) : null,
+            );
+          }
+          final int position = vicinity.yIndex - 1;
+          final int row = order == null ? position : order[position];
           final Object? value = rows != null
               ? column._valueOf(rows[row])
               : cellValue!(row, vicinity.xIndex);

@@ -8,7 +8,8 @@
 // CAP_SECONDS (wall-time cap per scenario, default 20), STEPS (frames per
 // scenario, default 120; full_redraw takes half) and AUTO_EXIT. The
 // lumaviz_stream candidate runs the stream scenario in place of pan, zoom
-// and full_redraw, and lumaviz_sparklines runs scroll and refresh.
+// and full_redraw, lumaviz_sparklines runs scroll and refresh, and
+// lumaviz_grid (POINTS rows) runs scroll, fling, scroll_x and the sorts.
 // ignore_for_file: avoid_print
 
 import 'dart:async';
@@ -24,6 +25,7 @@ import 'package:flutter/widgets.dart';
 
 import 'src/app.dart';
 import 'src/candidates.dart';
+import 'src/grid.dart';
 import 'src/series.dart';
 import 'src/sparklines.dart';
 import 'src/stream.dart';
@@ -121,8 +123,11 @@ Future<void> main() async {
   final XRange full = series.fullRange;
   final StreamFeed? feed = data.feed;
   final SparklineListFeed? list = data.sparklines;
+  final GridFeed? grid = data.grid;
 
-  if (feed != null) {
+  if (grid != null) {
+    await _grid(recorder, grid);
+  } else if (feed != null) {
     // Live data in real time, the chart following the newest points.
     await _stream(recorder, feed);
   } else if (list != null) {
@@ -180,6 +185,127 @@ Future<void> main() async {
   });
   _emit(<String, Object?>{'type': 'done'});
   if (_autoExit) exit(0);
+}
+
+/// The grid's scenarios: scrolling, then sorting.
+Future<void> _grid(FrameRecorder recorder, GridFeed grid) async {
+  final ScrollPosition vertical = grid.vertical.position;
+  final ScrollPosition horizontal = grid.horizontal.position;
+
+  // Jump through every row, top to bottom: each frame shows only rows that
+  // are new, harder than any fling.
+  final double extent = vertical.maxScrollExtent;
+  await _frames('scroll', recorder, _steps, (int i) {
+    vertical.jumpTo(extent * i / (_steps - 1));
+  });
+
+  // A fast fling: 160 px a frame, 9,600 px/s at 60 Hz, from the middle.
+  vertical.jumpTo(extent / 2);
+  await _frames('fling', recorder, _steps, (int i) {
+    vertical.jumpTo(extent / 2 + 160.0 * i);
+  });
+
+  // Across every column and back, half way down.
+  final double width = horizontal.maxScrollExtent;
+  await _frames('scroll_x', recorder, _steps, (int i) {
+    final double t = i / (_steps - 1);
+    horizontal.jumpTo(width * (t < 0.5 ? t * 2 : 2 - t * 2));
+  });
+  horizontal.jumpTo(0);
+
+  // Sort at the gate's size (100,000 rows), then at every row.
+  final int all = grid.series.length;
+  final int gate = math.min(100000, all);
+  await _sort('sort_number_100k', recorder, grid, kGridNumberColumn, gate);
+  await _sort('sort_text_100k', recorder, grid, kGridTextColumn, gate);
+  if (all > gate) {
+    await _sort('sort_number', recorder, grid, kGridNumberColumn, all);
+    await _sort('sort_text', recorder, grid, kGridTextColumn, all);
+  }
+  grid.controller.clearSort();
+  grid.rows.value = all;
+}
+
+/// Sorts the first [rows] rows of [grid] by [column], ascending, while a
+/// frame is asked for on every vsync, as an animation would. Records the
+/// wall time from `sortBy` to the end of the frame that shows the new first
+/// row, and the longest gap between frames: what the sort cost the UI
+/// thread.
+Future<void> _sort(
+  String name,
+  FrameRecorder recorder,
+  GridFeed grid,
+  int column,
+  int rows,
+) async {
+  grid.controller.clearSort();
+  grid.rows.value = rows;
+  grid.vertical.jumpTo(0);
+  await SchedulerBinding.instance.endOfFrame;
+  final int watch = grid.firstAfterSort(column, rows);
+  grid.watchRow = watch;
+  grid.seen = false;
+
+  const int lead = 10;
+  double wallMs = 0;
+  double maxGapMs = 0;
+  final List<double> gaps = <double>[];
+  bool capped = false;
+  final List<FrameTiming> frames = await recorder.record(() {
+    final Completer<void> finished = Completer<void>();
+    final Stopwatch wall = Stopwatch();
+    int ticks = 0;
+    Duration? last;
+    void tick(Duration stamp) {
+      if (finished.isCompleted) return;
+      if (last != null) {
+        final double gap = durationMs(stamp - last!);
+        gaps.add(gap);
+        if (ticks > lead) maxGapMs = math.max(maxGapMs, gap);
+      }
+      last = stamp;
+      ticks++;
+      if (ticks == lead) {
+        // Sort from inside a frame, so its work on the UI thread shows in
+        // this frame's build time and in the gap before the next.
+        wall.start();
+        grid.seen = false;
+        grid.controller.sortBy(grid.columnId(column));
+      }
+      if (wall.isRunning && wall.elapsed.inSeconds >= _capSeconds) {
+        capped = true;
+        finished.complete();
+        return;
+      }
+      SchedulerBinding.instance
+        ..scheduleFrameCallback(tick)
+        ..addPostFrameCallback((Duration _) {
+          if (wall.isRunning && grid.seen && !finished.isCompleted) {
+            wallMs = durationMs(wall.elapsed);
+            finished.complete();
+          }
+        });
+    }
+
+    SchedulerBinding.instance
+      ..scheduleFrameCallback(tick)
+      ..scheduleFrame();
+    return finished.future;
+  });
+  grid.watchRow = null;
+  final List<double> sorted = List<double>.of(gaps)..sort();
+  _emit(
+    summarize(name, frames, <String, Object?>{
+      'rows': rows,
+      'column': grid.columnId(column),
+      'wallMs': wallMs,
+      'maxGapMs': maxGapMs,
+      'vsyncMs': sorted.isEmpty ? null : sorted[sorted.length ~/ 2],
+      'capped': capped,
+      // A first row already on screen would end the wait before the sort.
+      'reliable': watch > 64,
+    }),
+  );
 }
 
 /// Sends a hover event per frame, moving across the window, and records the

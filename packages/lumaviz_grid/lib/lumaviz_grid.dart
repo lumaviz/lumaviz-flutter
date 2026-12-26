@@ -4,8 +4,9 @@
 /// columns with formatters and cell builders, a pinned header row and
 /// pinned leading columns, row stripes and grid lines from
 /// `LvGridThemeData`, and an `LvGridController` for rows that change in
-/// place. Sort, filter, group, content-sized rows, selection and keyboard
-/// navigation come next.
+/// place, which also holds the sort: a header tap sorts by its column, off
+/// the UI isolate for numbers and dates. Filter, group, content-sized rows,
+/// selection and keyboard navigation come next.
 library;
 
 export 'src/data_grid.dart'
@@ -14,4 +15,5 @@ export 'src/data_grid.dart'
         LvGridCellBuilder,
         LvGridCellValue,
         LvGridColumn,
-        LvGridController;
+        LvGridController,
+        LvGridSort;

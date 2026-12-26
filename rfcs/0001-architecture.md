@@ -77,7 +77,7 @@ LvDataGrid.indexed(
 ```
 
 - **Changes** go through an `LvGridController`: `rowsInserted(index, count)`, `rowsRemoved(index, count)`, `rowChanged(index)` and `reset()`. The grid never diffs whole lists.
-- **Sort, filter and group** return a view order as an `Int32List`, computed off the UI isolate. The app's list is never copied or reordered. For numeric keys, only the key column is sent to the isolate, as transferable typed data. String keys are an open question.
+- **Sort, filter and group** return a view order as an `Int32List`, computed off the UI isolate. The app's list is never copied or reordered. For numeric keys, only the key column is sent to the isolate, as transferable typed data. String keys are sent as strings above a size threshold (open question 3).
 - **Measured row heights** follow the data row, not the screen position, so a sort keeps them (ADR-0003).
 
 #### Charts
@@ -170,6 +170,6 @@ What stays open: a leaf render object that keeps its boundary was not measured. 
 2. **Unsorted x in mapped series:** answered. Data says it is unsorted with `sortedByX: false`, and only scatter series accept it (section 2). Debug builds check sorted data when the data object is made. A live scatter plot in any order still needs a ring buffer that takes unsorted points, which would come through its own RFC.
 Questions 3 to 5 belong to the grid. They are settled, with measurements on the reference phones, before `lumaviz_grid` 0.1.0; accepting this RFC doesn't decide them.
 
-3. **Sorting string keys off the UI isolate:** sending them copies the strings. Options are to sort on the UI isolate below a size threshold, or to send precomputed collation keys.
+3. **Sorting string keys off the UI isolate:** answered on the Mac (Dec 24, 2026): on the UI isolate up to 5,000 rows, in a background isolate above that. Copying the strings costs far less than sorting them: on an M4 Pro (AOT), sending 1M strings blocked the UI isolate for 5 ms, while sorting 50,000 on it took 16 ms. No collation keys are needed. Still to confirm the threshold on the reference phones with the grid benchmark (`lumaviz_grid` in apps/bench).
 4. **Measured row heights:** is a `Float32List` (4 MB at 1M rows) precise enough?
 5. **Grid cells:** does a leaf render object with a repaint boundary beat a plain widget cell on the reference phones? See section 4.
