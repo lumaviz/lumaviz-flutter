@@ -371,6 +371,8 @@ final class LvGridThemeData {
     this.gridLineColor = const Color(0x00000000),
     this.dividerColor = const Color(0xFFD1D5DB),
     this.cellPadding = const EdgeInsetsDirectional.symmetric(horizontal: 12),
+    this.selectionColor = const Color(0x260072B2),
+    this.focusColor = const Color(0xFF0072B2),
   });
 
   /// The background of the header row.
@@ -396,6 +398,13 @@ final class LvGridThemeData {
   /// The space around the content of a header or data cell.
   final EdgeInsetsGeometry cellPadding;
 
+  /// The background of selected rows, over the stripes. Keep it light
+  /// enough that cell text still reads.
+  final Color selectionColor;
+
+  /// The colour of the ring around the cell that has keyboard focus.
+  final Color focusColor;
+
   /// A copy with the given fields replaced.
   LvGridThemeData copyWith({
     Color? headerColor,
@@ -405,6 +414,8 @@ final class LvGridThemeData {
     Color? gridLineColor,
     Color? dividerColor,
     EdgeInsetsGeometry? cellPadding,
+    Color? selectionColor,
+    Color? focusColor,
   }) => LvGridThemeData(
     headerColor: headerColor ?? this.headerColor,
     headerTextStyle: headerTextStyle ?? this.headerTextStyle,
@@ -413,6 +424,8 @@ final class LvGridThemeData {
     gridLineColor: gridLineColor ?? this.gridLineColor,
     dividerColor: dividerColor ?? this.dividerColor,
     cellPadding: cellPadding ?? this.cellPadding,
+    selectionColor: selectionColor ?? this.selectionColor,
+    focusColor: focusColor ?? this.focusColor,
   );
 
   /// Interpolates between [a] and [b], for animated theme changes.
@@ -426,6 +439,8 @@ final class LvGridThemeData {
       gridLineColor: Color.lerp(a.gridLineColor, b.gridLineColor, t)!,
       dividerColor: Color.lerp(a.dividerColor, b.dividerColor, t)!,
       cellPadding: EdgeInsetsGeometry.lerp(a.cellPadding, b.cellPadding, t)!,
+      selectionColor: Color.lerp(a.selectionColor, b.selectionColor, t)!,
+      focusColor: Color.lerp(a.focusColor, b.focusColor, t)!,
     );
   }
 
@@ -438,7 +453,9 @@ final class LvGridThemeData {
       other.stripeColor == stripeColor &&
       other.gridLineColor == gridLineColor &&
       other.dividerColor == dividerColor &&
-      other.cellPadding == cellPadding;
+      other.cellPadding == cellPadding &&
+      other.selectionColor == selectionColor &&
+      other.focusColor == focusColor;
 
   @override
   int get hashCode => Object.hash(
@@ -449,6 +466,8 @@ final class LvGridThemeData {
     gridLineColor,
     dividerColor,
     cellPadding,
+    selectionColor,
+    focusColor,
   );
 }
 

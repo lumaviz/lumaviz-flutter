@@ -32,6 +32,9 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     required this._sizesRow,
     required this._heights,
     required this._order,
+    required this._selectedAt,
+    required this._focusPosition,
+    required this._focusColumn,
   }) {
     _computeOffsets();
   }
@@ -131,6 +134,34 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     if (identical(value, _order)) return;
     _order = value;
     if (_content) markNeedsLayout();
+  }
+
+  /// Whether the row at a display position is selected; `null` when the
+  /// grid has no selection.
+  bool Function(int position)? get selectedAt => _selectedAt;
+  bool Function(int position)? _selectedAt;
+  set selectedAt(bool Function(int position)? value) {
+    if (identical(value, _selectedAt)) return;
+    _selectedAt = value;
+    markNeedsPaint();
+  }
+
+  /// The display position of the cell with the focus ring, -1 for the
+  /// header, or `null` for no ring.
+  int? get focusPosition => _focusPosition;
+  int? _focusPosition;
+  set focusPosition(int? value) {
+    if (value == _focusPosition) return;
+    _focusPosition = value;
+    markNeedsPaint();
+  }
+
+  int get focusColumn => _focusColumn;
+  int _focusColumn;
+  set focusColumn(int value) {
+    if (value == _focusColumn) return;
+    _focusColumn = value;
+    markNeedsPaint();
   }
 
   bool get _content => _rowSizing == LvGridRowSizing.content;
@@ -609,6 +640,23 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
             );
           }
         }
+        final bool Function(int position)? selectedAt = _selectedAt;
+        if (selectedAt != null && theme.selectionColor.a > 0) {
+          _fill.color = theme.selectionColor;
+          final Canvas canvas = context.canvas;
+          for (int row = _firstRow; row < _rowEnd; row++) {
+            if (!selectedAt(row)) continue;
+            canvas.drawRect(
+              Rect.fromLTWH(
+                offset.dx,
+                offset.dy + header + _laidOutTop(row) - vPixels,
+                contentRight,
+                _laidOutHeight(row),
+              ),
+              _fill,
+            );
+          }
+        }
         _scrollingBodyClip.layer = context.pushClipRect(
           needsCompositing,
           offset,
@@ -622,6 +670,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
               top: header,
               bottom: rowsBottom,
             );
+            _paintFocus(context.canvas, offset, header: false, pinned: false);
           },
           oldLayer: _scrollingBodyClip.layer,
         );
@@ -662,6 +711,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
             _fill,
           );
         }
+        _paintFocus(canvas, offset, header: false, pinned: true);
       },
       oldLayer: _bodyClip.layer,
     );
@@ -694,6 +744,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
               top: 0,
               bottom: header,
             );
+            _paintFocus(context.canvas, offset, header: true, pinned: false);
           },
           oldLayer: _scrollingHeaderClip.layer,
         );
@@ -713,8 +764,50 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
             );
           }
         }
+        _paintFocus(canvas, offset, header: true, pinned: true);
       },
       oldLayer: _headerClip.layer,
+    );
+  }
+
+  static final Paint _ring = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2;
+
+  /// The ring around the cell with keyboard focus, when that cell is in the
+  /// region being painted: header or body, pinned or scrolling.
+  void _paintFocus(
+    Canvas canvas,
+    Offset offset, {
+    required bool header,
+    required bool pinned,
+  }) {
+    final int? position = _focusPosition;
+    final int column = _focusColumn;
+    if (position == null || column < 0 || column >= _columnCount) return;
+    if ((position < 0) != header || (column < _pinned) != pinned) return;
+    final double x = pinned
+        ? _offsets[column]
+        : _offsets[column] - horizontalOffset.pixels;
+    final double top;
+    final double height;
+    if (header) {
+      top = 0;
+      height = _headerHeight;
+    } else {
+      if (position < _firstRow || position >= _rowEnd) return;
+      top = _headerHeight + _laidOutTop(position) - verticalOffset.pixels;
+      height = _laidOutHeight(position);
+    }
+    _ring.color = _theme.focusColor;
+    canvas.drawRect(
+      Rect.fromLTWH(
+        offset.dx + x + 1,
+        offset.dy + top + 1,
+        _columnWidths[column] - 2,
+        height - 2,
+      ),
+      _ring,
     );
   }
 

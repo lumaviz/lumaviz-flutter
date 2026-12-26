@@ -27,12 +27,18 @@ final class LvGridSort {
 }
 
 /// The state of an [LvDataGrid] that the app can read and drive: the sort,
-/// and how the data it shows has changed.
+/// the selected rows, and how the data it shows has changed.
 ///
 /// **Sort.** [sortBy] and [clearSort] set the order; a tap on a sortable
 /// header goes from ascending to descending to no sort. The grid computes
 /// the new order as an index array, off the UI isolate for numbers and
 /// dates and for large string columns, and keeps the app's list as it is.
+///
+/// **Selection.** [selectedRows] holds data rows, so a sort keeps them.
+/// The grid selects through taps and keys when it has an
+/// [LvGridSelectionBehavior]; [selectRows], [selectRange], [setSelected]
+/// and [clearSelection] do it in code, with or without one. Rows inserted
+/// or removed move the selection with them, and [reset] clears it.
 ///
 /// **Changes.** The grid reads the app's rows in place and never diffs
 /// whole lists. After changing the list (or whatever answers `cellValue`),
@@ -49,6 +55,7 @@ class LvGridController extends ChangeNotifier {
   LvGridController({this._sort});
 
   final List<_RowChange> _pending = <_RowChange>[];
+  final _RowBits _selected = _RowBits();
 
   /// The current sort, or `null` for the data's own order.
   LvGridSort? get sort => _sort;
@@ -69,10 +76,50 @@ class LvGridController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Whether data row [row] is selected.
+  bool isSelected(int row) => _selected[row];
+
+  /// The selected data rows, in ascending order.
+  Iterable<int> get selectedRows => _selected.rows;
+
+  /// How many rows are selected.
+  int get selectedCount => _selected.count;
+
+  /// Selects exactly [rows], data rows, and deselects the rest.
+  void selectRows(Iterable<int> rows) {
+    _selected.clear();
+    for (final int row in rows) {
+      _selected.set(row, true);
+    }
+    notifyListeners();
+  }
+
+  /// Selects exactly data rows [start] (inclusive) to [end] (exclusive),
+  /// such as every row with `selectRange(0, rows.length)`.
+  void selectRange(int start, int end) {
+    assert(start >= 0 && end >= start);
+    _selected
+      ..clear()
+      ..addRange(start, end);
+    notifyListeners();
+  }
+
+  /// Selects or deselects data row [row], and leaves the others as they are.
+  void setSelected(int row, bool selected) {
+    assert(row >= 0);
+    if (_selected.set(row, selected)) notifyListeners();
+  }
+
+  /// Deselects every row.
+  void clearSelection() {
+    if (_selected.clear()) notifyListeners();
+  }
+
   /// [count] rows were inserted, the first of them at [index].
   void rowsInserted(int index, int count) {
     assert(index >= 0 && count >= 0);
     if (count == 0) return;
+    _selected.insert(index, count);
     _pending.add(_RowChange(_ChangeKind.insert, index, count));
     notifyListeners();
   }
@@ -81,6 +128,7 @@ class LvGridController extends ChangeNotifier {
   void rowsRemoved(int index, int count) {
     assert(index >= 0 && count >= 0);
     if (count == 0) return;
+    _selected.remove(index, count);
     _pending.add(_RowChange(_ChangeKind.remove, index, count));
     notifyListeners();
   }
@@ -92,8 +140,10 @@ class LvGridController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Anything may have changed: the grid reads its rows again.
+  /// Anything may have changed: the grid reads its rows again, and the
+  /// selection is cleared.
   void reset() {
+    _selected.clear();
     _pending
       ..clear()
       ..add(const _RowChange(_ChangeKind.reset, 0, 0));

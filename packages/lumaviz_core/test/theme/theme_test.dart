@@ -245,6 +245,8 @@ void main() {
       gridLineColor: Color(0x33FFFFFF),
       dividerColor: Color(0xFF4B5563),
       cellPadding: EdgeInsetsDirectional.symmetric(horizontal: 8),
+      selectionColor: Color(0x3356B4E9),
+      focusColor: Color(0xFF56B4E9),
     );
 
     test('copyWith replaces only what it is given', () {
@@ -265,6 +267,8 @@ void main() {
           gridLineColor: night.gridLineColor,
           dividerColor: night.dividerColor,
           cellPadding: night.cellPadding,
+          selectionColor: night.selectionColor,
+          focusColor: night.focusColor,
         ),
         night,
       );
@@ -299,6 +303,14 @@ void main() {
       expect(
         mid.cellPadding,
         EdgeInsetsGeometry.lerp(base.cellPadding, night.cellPadding, 0.5),
+      );
+      expect(
+        mid.selectionColor,
+        Color.lerp(base.selectionColor, night.selectionColor, 0.5),
+      );
+      expect(
+        mid.focusColor,
+        Color.lerp(base.focusColor, night.focusColor, 0.5),
       );
       expect(LvGridThemeData.lerp(base, night, 0), base);
       expect(LvGridThemeData.lerp(base, night, 1), night);
@@ -453,6 +465,42 @@ void main() {
         ratio(grid.cellTextStyle.color!, grid.stripeColor),
         greaterThanOrEqualTo(4.5),
       );
+    });
+
+    test('grid text reads on a selected row, and the focus ring shows', () {
+      const LvGridThemeData grid = LvGridThemeData();
+      // A translucent colour over an opaque one, as it is seen.
+      Color over(Color top, Color bottom) => Color.from(
+        alpha: 1,
+        red: top.r * top.a + bottom.r * (1 - top.a),
+        green: top.g * top.a + bottom.g * (1 - top.a),
+        blue: top.b * top.a + bottom.b * (1 - top.a),
+      );
+      double ratio(Color a, Color b) {
+        final double la = luminance(a), lb = luminance(b);
+        return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+      }
+
+      const Color white = Color(0xFFFFFFFF);
+      final Color selected = over(grid.selectionColor, white);
+      final Color selectedStripe = over(
+        grid.selectionColor,
+        over(grid.stripeColor, white),
+      );
+      for (final Color background in <Color>[selected, selectedStripe]) {
+        expect(
+          ratio(grid.cellTextStyle.color!, background),
+          greaterThanOrEqualTo(4.5),
+          reason: '$background',
+        );
+        // The ring is a non-text mark: 3:1 against what it sits on.
+        expect(
+          ratio(grid.focusColor, background),
+          greaterThanOrEqualTo(3),
+          reason: '$background',
+        );
+      }
+      expect(onWhite(grid.focusColor), greaterThanOrEqualTo(3));
     });
   });
 }
