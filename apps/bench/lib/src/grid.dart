@@ -31,9 +31,15 @@ const List<String> _words = <String>[
 /// the row's index, read in place: nothing is stored per row or per cell,
 /// as an app reading its own columns would.
 class GridFeed {
-  GridFeed(this.series) : rows = ValueNotifier<int>(series.length);
+  GridFeed(this.series, {this.contentRows = false})
+    : rows = ValueNotifier<int>(series.length);
 
   final BenchSeries series;
+
+  /// Rows as tall as their content: the name column wraps to two lines
+  /// where a name is too long for it, and every column sizes rows, as they
+  /// do by default.
+  final bool contentRows;
 
   /// How many of the series' rows the grid shows: all of them, or fewer
   /// for a sort at the gate's size.
@@ -52,7 +58,12 @@ class GridFeed {
   late final List<LvGridColumn<int, Object?>> columns =
       <LvGridColumn<int, Object?>>[
         const LvGridColumn<int, int>(id: 'id', label: 'Id', width: 90),
-        const LvGridColumn<int, String>(id: 'name', label: 'Name', width: 170),
+        LvGridColumn<int, String>(
+          id: 'name',
+          label: 'Name',
+          width: contentRows ? 110 : 170,
+          maxLines: contentRows ? 2 : 1,
+        ),
         for (int c = 2; c < kGridColumns; c++)
           LvGridColumn<int, double>(
             id: 'c$c',
@@ -130,6 +141,9 @@ class BenchGrid extends StatelessWidget {
           verticalController: feed.vertical,
           horizontalController: feed.horizontal,
           pinnedColumns: 1,
+          rowSizing: feed.contentRows
+              ? LvGridRowSizing.content
+              : LvGridRowSizing.fixed,
         ),
   );
 }

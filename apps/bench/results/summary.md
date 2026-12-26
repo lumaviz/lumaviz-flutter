@@ -287,7 +287,21 @@ Scenarios, 120 frames each: `scroll` jumps through all the rows, top to bottom, 
 | Sort 100,000 rows, text | under 100 ms, off the UI isolate | 80 ms; longest gap one vsync |
 | Sort 1M rows, numbers | (no gate) | 83 ms; longest gap 25 ms |
 | Sort 1M rows, text | (no gate) | 738 ms; longest gap 42 ms |
-| First paint | (no gate) | 16–33 ms over two runs |
+| First paint | (no gate) | 16–34 ms over three runs |
+
+### Content-sized rows (Dec 26, 2026)
+
+`lumaviz_grid_content` is the same grid with `LvGridRowSizing.content`: the name column is narrower and wraps to two lines where a name doesn't fit, and every column sizes rows, as they do by default, so all 20 cells of a row are built and measured even while scrolled sideways out of view. Same run, next to fixed rows:
+
+| Scenario | Gate | Fixed rows | Content-sized rows |
+| --- | --- | --- | --- |
+| Fling, p95 | under 8 ms | 2.5 ms | 3.8 ms |
+| Jump through every row, p95 | (no gate) | 8.4 ms | 15.9 ms |
+| Across every column, p95 | (no gate) | 4.5 ms | 3.3 ms |
+| Sort 100,000 rows, numbers / text | under 100 ms | 33 / 88 ms | 38 / 92 ms |
+| RSS added by the end | (no gate) | 62 MB | 70 MB |
+
+A fling keeps measuring only the few rows that come into view each frame, so it stays well inside the budget. A jump lands every frame on rows never laid out, and measures 20 cells for each: twice the cost of fixed rows, which only build the columns in view. Columns that never wrap can set `sizesRow: false` to skip that. Re-running the fixed grid after the change to its viewport showed no slowdown (fling 2.5 against 2.7 ms, jump 8.4 against 8.2 ms).
 
 ### What it shows
 

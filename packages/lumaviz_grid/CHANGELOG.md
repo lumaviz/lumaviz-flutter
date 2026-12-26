@@ -5,6 +5,7 @@
 - A pinned header row and `pinnedColumns` leading columns. Taps go to the pinned cell or header, never to a cell scrolled under it.
 - `LvGridController`: `rowsInserted`, `rowsRemoved`, `rowChanged` and `reset`. Rows inserted or removed above the first row on screen keep it in place.
 - Row stripes, grid lines and dividers from `LvGridThemeData`.
+- Content-sized rows: `LvDataGrid.rowSizing` (`LvGridRowSizing.fixed` or `.content`), `LvGridColumn.maxLines` for wrapping text and `LvGridColumn.sizesRow`. Heights are kept by data row (a `Float32List`) with a Fenwick tree for offsets (a `Float64List`), so a sort keeps them and lookups are O(log n). Measuring columns are built out of view too, so rows keep their height as the grid scrolls sideways. Rows that grow above the screen don't move it; a grid at its end stays there. Rows inserted or removed above the first row on screen keep it in place with either sizing.
 - Sort: a header tap sorts ascending, descending, then not; `LvGridController.sortBy`, `clearSort` and `sort` (`LvGridSort`). The order is an `Int32List` computed in a background isolate for numbers, dates and booleans and for text over 5,000 rows; text compares without case, ties keep the data order, nulls go last. `LvGridColumn.sortable` and `compare`. The header shows an arrow and tells screen readers the sort.
 
 ## 0.1.0-dev.1

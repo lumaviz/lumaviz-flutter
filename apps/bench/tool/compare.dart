@@ -17,6 +17,7 @@ const List<String> _candidates = <String>[
   'lumaviz_sparkline',
   'lumaviz_sparklines',
   'lumaviz_grid',
+  'lumaviz_grid_content',
   'columns',
   'mapped',
   'naive',

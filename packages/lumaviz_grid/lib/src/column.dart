@@ -31,7 +31,10 @@ final class LvGridColumn<R, V> {
     this.cellBuilder,
     this.sortable = true,
     this.compare,
-  }) : assert(width > 0, 'A column must have a positive width.');
+    this.maxLines = 1,
+    this.sizesRow = true,
+  }) : assert(width > 0, 'A column must have a positive width.'),
+       assert(maxLines == null || maxLines > 0);
 
   /// A stable name for the column, unique in its grid.
   final String id;
@@ -66,6 +69,22 @@ final class LvGridColumn<R, V> {
   /// UI isolate.
   final int Function(V a, V b)? compare;
 
+  /// The most lines the default cell's text may take; `null` for no limit.
+  /// Above 1, the text wraps at the column's width, and in a grid with
+  /// [LvGridRowSizing.content] the row grows to fit it. Text past the last
+  /// line ends with an ellipsis.
+  final int? maxLines;
+
+  /// Whether this column's cells count toward a row's height in a grid with
+  /// [LvGridRowSizing.content].
+  ///
+  /// The grid builds these cells for every row in view, even while the
+  /// column is scrolled sideways out of view, so a row keeps its height as
+  /// the grid scrolls. Set it to false for columns whose cells never need
+  /// more than [LvDataGrid.rowHeight], to save that work: their cells take
+  /// the row's height.
+  final bool sizesRow;
+
   Object? _valueOf(R row) => value!(row);
 
   int Function(Object? a, Object? b)? get _comparator {
@@ -89,15 +108,23 @@ final class LvGridColumn<R, V> {
     final V typed = value as V;
     final LvGridCellBuilder<V>? builder = cellBuilder;
     if (builder != null) return builder(context, typed, row);
+    final bool wraps = maxLines != 1;
     return Padding(
-      padding: theme.cellPadding,
+      // Wrapped lines keep clear of the row's edges.
+      padding: wraps
+          ? theme.cellPadding.add(const EdgeInsets.symmetric(vertical: 8))
+          : theme.cellPadding,
       child: Align(
         alignment: alignment,
         child: Text(
           _text(typed),
-          maxLines: 1,
-          softWrap: false,
-          overflow: TextOverflow.ellipsis,
+          maxLines: maxLines,
+          softWrap: wraps,
+          // With no line limit, an ellipsis would cut the text at its first
+          // line.
+          overflow: maxLines == null
+              ? TextOverflow.clip
+              : TextOverflow.ellipsis,
           style: theme.cellTextStyle,
         ),
       ),

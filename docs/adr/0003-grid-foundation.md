@@ -42,8 +42,8 @@ B meets the plan's decision rule: A spends 229 ms on a reorder against a limit o
 ## Consequences
 
 - **We own the viewport.** Leading and trailing pinned rows and columns, merged cells, reversed axes and RTL, hit testing, semantics, keyboard navigation and scroll-to-cell are all v1 work. TableView's source is a reference. It is BSD-3 ("Copyright 2013 The Flutter Authors"), so any code we borrow keeps that notice.
-- **Measured heights follow data rows.** The spike resets them on a new row order; v1 keys them by data row and rebuilds the tree in display order (O(n), off the critical path).
-- **Which columns set a row's height** must be defined. The spike measures only the columns in view, so a row can grow when you scroll sideways.
+- **Measured heights follow data rows.** The spike resets them on a new row order; v1 keys them by data row and rebuilds the tree in display order (O(n), off the critical path). Done on Dec 26, 2026.
+- **Which columns set a row's height** must be defined. The spike measures only the columns in view, so a row can grow when you scroll sideways. Defined on Dec 26, 2026: the columns with `LvGridColumn.sizesRow`, all of them by default, built even when scrolled out of view.
 - **Cells must be cheap.** Far jumps and reorders cost about 20–25 ms in both candidates, because about 360 cells are built from scratch, each a `Text` inside its own repaint boundary. That is cell cost, not engine cost. RFC-0001 has to define a cheap default cell (for example, text painted by a leaf render object with no per-cell repaint boundary), and decide whether to spread cell builds over several frames.
 
 ## Sources
