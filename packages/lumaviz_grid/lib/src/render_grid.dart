@@ -40,8 +40,11 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     _computeOffsets();
   }
 
-  /// The same cache area as `RenderAbstractViewport.defaultCacheExtent`.
-  static const double _cacheExtent = RenderAbstractViewport.defaultCacheExtent;
+  /// The framework's default cache area, 250 px. Its name moves from
+  /// `RenderAbstractViewport.defaultCacheExtent` to
+  /// `kDefaultScrollCacheExtent` after Flutter 3.50, so the value is written
+  /// out until the oldest Flutter supported has the new name.
+  static const double _cacheExtent = 250;
 
   List<double> get columnWidths => _columnWidths;
   List<double> _columnWidths;
