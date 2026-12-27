@@ -77,7 +77,7 @@ LvDataGrid.indexed(
 ```
 
 - **Changes** go through an `LvGridController`: `rowsInserted(index, count)`, `rowsRemoved(index, count)`, `rowChanged(index)` and `reset()`. The grid never diffs whole lists.
-- **Sort, filter and group** return a view order as an `Int32List`, computed off the UI isolate. The app's list is never copied or reordered. For numeric keys, only the key column is sent to the isolate, as transferable typed data. String keys are sent as strings above a size threshold (open question 3).
+- **Sort, filter and group** return a view order as an `Int32List`, computed off the UI isolate. The app's list is never copied or reordered. For numeric keys, only the key column is sent to the isolate, as transferable typed data. String keys are sent as strings above a size threshold (open question 3). Filters that compare a value (a number or date range, a set of values, blanks) are tested as the values are read on the UI isolate, in chunks between frames: one comparison costs less than sending the value. Text filters and searches are matched off the UI isolate above the same threshold.
 - **Measured row heights** follow the data row, not the screen position, so a sort keeps them (ADR-0003).
 
 #### Charts

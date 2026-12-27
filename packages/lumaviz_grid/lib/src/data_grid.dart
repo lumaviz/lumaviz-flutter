@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show compute, listEquals;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, compute, listEquals, setEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +13,7 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 
 part 'column.dart';
 part 'controller.dart';
+part 'filter.dart';
 part 'keys.dart';
 part 'render_grid.dart';
 part 'row_heights.dart';
@@ -48,8 +51,8 @@ typedef LvGridCellValue = Object? Function(int row, int column);
 /// scrolls into view with a ring around it.
 ///
 /// When the rows change in place, tell the grid through an
-/// [LvGridController], which also holds the sort and the selection. A new
-/// list, or new columns, only need a rebuild.
+/// [LvGridController], which also holds the sort, the filters and the
+/// selection. A new list, or new columns, only need a rebuild.
 ///
 /// Colours, text styles and padding come from [LvGridThemeData], through
 /// the nearest [LvTheme].
@@ -196,15 +199,20 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   Int32List? _reverseFor;
   Int32List? _reverse;
 
-  /// While sorted: the data row shown at each position.
+  /// While sorted or filtered: the data row shown at each position.
   Int32List? _order;
 
-  /// The sort [_order] was, or is being, computed for.
-  LvGridSort? _appliedSort;
+  /// How many data rows there were when [_order] was made, kept up to date
+  /// as rows come and go.
+  int _orderRows = 0;
 
-  /// Counts sorts started, so a late result for an older one is dropped.
+  /// The sort and the filters [_order] was, or is being, computed for.
+  LvGridSort? _appliedSort;
+  int _appliedFilters = 0;
+
+  /// Counts sorts and filters started, so a late result is dropped.
   int _generation = 0;
-  bool _resortScheduled = false;
+  bool _refreshScheduled = false;
 
   ScrollController get _vertical =>
       widget.verticalController ?? (_ownVertical ??= ScrollController());
@@ -219,7 +227,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   void initState() {
     super.initState();
     _controller.addListener(_onControllerChanged);
-    if (_controller.sort != null) _scheduleResort();
+    if (_reordered) _scheduleRefresh();
     FocusManager.instance.addHighlightModeListener(_onHighlightMode);
   }
 
@@ -235,12 +243,14 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         _ownController = null;
       }
       _controller.addListener(_onControllerChanged);
-      _scheduleResort();
-    } else if (_controller.sort != null &&
+      _scheduleRefresh();
+    } else if (_reordered &&
         (!identical(oldWidget.rows, widget.rows) ||
-            oldWidget.rowCount != widget.rowCount)) {
-      // New data: sort it again.
-      _scheduleResort();
+            oldWidget.rowCount != widget.rowCount ||
+            !listEquals(_orderShape(oldWidget), _orderShape(widget)))) {
+      // New data, or columns that read it otherwise: sort and filter again.
+      _fitOrder();
+      _scheduleRefresh();
     }
     if (widget.rowSizing == LvGridRowSizing.content &&
         (oldWidget.rowSizing != widget.rowSizing ||
@@ -300,22 +310,32 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         }
       }
     }
-    final bool sorted = _controller.sort != null;
     if (changes.isNotEmpty) {
-      if (sorted || _order != null) {
-        // Keep the order in step with the data until the new sort arrives.
-        // After a reset the old order stays while its length still matches
-        // the rows, so the grid doesn't flash the data's own order.
+      if (_reordered || _order != null) {
+        // Keep the order in step with the data until the new one arrives.
+        // After a reset the old order stays, fitted to the new row count,
+        // so the grid doesn't flash every row in the data's own order.
         final Int32List? order = _order;
         if (order != null) {
           _order = changes.fold<Int32List>(order, _patchOrder);
+          for (final _RowChange change in changes) {
+            _orderRows += switch (change.kind) {
+              _ChangeKind.insert => change.count,
+              _ChangeKind.remove => -change.count,
+              _ChangeKind.change || _ChangeKind.reset => 0,
+            };
+          }
+          _fitOrder();
         }
-        _scheduleResort();
+        _scheduleRefresh();
       } else {
         _keepFirstRow(changes);
       }
     }
-    if (_controller.sort != _appliedSort) _scheduleResort();
+    if (_controller.sort != _appliedSort ||
+        _controller._filterVersion != _appliedFilters) {
+      _scheduleRefresh();
+    }
     setState(() {});
   }
 
@@ -340,43 +360,122 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     _anchor.pending.addAll(changes);
   }
 
-  /// Sorts again after the current event, once however many changes came.
-  void _scheduleResort() {
-    if (_resortScheduled) return;
-    _resortScheduled = true;
+  /// What sorting and filtering depend on in the columns, besides their
+  /// value functions, which apps often make anew on every build.
+  static List<Object?> _orderShape<T>(LvDataGrid<T> grid) => <Object?>[
+    for (final LvGridColumn<T, Object?> c in grid.columns) ...<Object?>[
+      c.id,
+      c._searchable,
+      c.formatter,
+      c.sortable,
+    ],
+  ];
+
+  /// Whether rows are sorted or filtered, so the grid shows them through
+  /// an order.
+  bool get _reordered => _controller.sort != null || _controller._filtering;
+
+  /// Brings [_order] to the current row count when rows came or went
+  /// without a word of which: rows past the end drop out, and new rows go
+  /// to the end until the new order arrives.
+  void _fitOrder() {
+    final Int32List? order = _order;
+    final int rows = _rowCount;
+    if (order == null || _orderRows == rows) return;
+    final Int32List fitted = Int32List(
+      order.length + math.max(0, rows - _orderRows),
+    );
+    int n = 0;
+    for (int i = 0; i < order.length; i++) {
+      if (order[i] < rows) fitted[n++] = order[i];
+    }
+    for (int row = _orderRows; row < rows; row++) {
+      fitted[n++] = row;
+    }
+    _order = n == fitted.length ? fitted : fitted.sublist(0, n);
+    _orderRows = rows;
+  }
+
+  /// Sorts and filters again after the current event, once however many
+  /// changes came. Work already under way is dropped.
+  void _scheduleRefresh() {
+    _generation++;
+    if (_refreshScheduled) return;
+    _refreshScheduled = true;
     scheduleMicrotask(() {
-      _resortScheduled = false;
-      if (mounted) unawaited(_resort());
+      _refreshScheduled = false;
+      if (mounted) unawaited(_refresh());
     });
   }
 
-  Future<void> _resort() async {
-    final LvGridSort? sort = _controller.sort;
+  /// Reads the value of [column] in a data row.
+  Object? Function(int row) _reader(int column) {
+    final List<R>? rows = widget.rows;
+    final LvGridColumn<R, Object?> col = widget.columns[column];
+    final LvGridCellValue? cellValue = widget.cellValue;
+    return rows != null
+        ? (int row) => col._valueOf(rows[row])
+        : (int row) => cellValue!(row, column);
+  }
+
+  /// Filters the rows, then sorts the ones that pass, into a new [_order].
+  Future<void> _refresh() async {
+    final LvGridController controller = _controller;
+    final LvGridSort? sort = controller.sort;
     final int generation = ++_generation;
     _appliedSort = sort;
-    final int column = sort == null
-        ? -1
-        : widget.columns.indexWhere(
-            (LvGridColumn<R, Object?> c) => c.id == sort.columnId,
-          );
-    if (column < 0) {
-      if (_order != null) setState(() => _order = null);
-      return;
+    _appliedFilters = controller._filterVersion;
+    bool cancelled() => !mounted || generation != _generation;
+    final List<LvGridColumn<R, Object?>> columns = widget.columns;
+    final int rowCount = _rowCount;
+
+    int columnOf(String id) =>
+        columns.indexWhere((LvGridColumn<R, Object?> c) => c.id == id);
+
+    // The data rows that pass, in data order; `null` for all of them.
+    Int32List? kept;
+    final List<_FilterSpec> filters = <_FilterSpec>[
+      for (final MapEntry<String, LvGridFilter> entry
+          in controller._filters.entries)
+        if (columnOf(entry.key) case final int i when i >= 0)
+          _FilterSpec(entry.value, _reader(i), columns[i]._textOf),
+    ]..removeWhere((_FilterSpec f) => !f.filters);
+    final List<String> terms = controller._terms;
+    if (filters.isNotEmpty || terms.isNotEmpty) {
+      kept = await _filterRows(
+        rowCount: rowCount,
+        filters: filters,
+        search: <_SearchSpec>[
+          for (int i = 0; i < columns.length; i++)
+            if (columns[i]._searchable)
+              _SearchSpec(_reader(i), columns[i]._textOf),
+        ],
+        terms: terms,
+        cancelled: cancelled,
+      );
+      if (kept == null || cancelled()) return;
     }
-    final LvGridColumn<R, Object?> col = widget.columns[column];
-    final List<R>? rows = widget.rows;
-    final LvGridCellValue? cellValue = widget.cellValue;
-    final Int32List? order = await _sortOrder(
-      rowCount: _rowCount,
-      valueAt: rows != null
-          ? (int row) => col._valueOf(rows[row])
-          : (int row) => cellValue!(row, column),
-      ascending: sort!.ascending,
-      cancelled: () => !mounted || generation != _generation,
-      compare: col._comparator,
-    );
-    if (order == null || !mounted || generation != _generation) return;
-    setState(() => _order = order);
+
+    Int32List? order = kept;
+    final int column = sort == null ? -1 : columnOf(sort.columnId);
+    if (column >= 0) {
+      final Object? Function(int row) read = _reader(column);
+      final Int32List? rows = kept;
+      final Int32List? sorted = await _sortOrder(
+        rowCount: rows?.length ?? rowCount,
+        valueAt: rows == null ? read : (int i) => read(rows[i]),
+        ascending: sort!.ascending,
+        cancelled: cancelled,
+        compare: columns[column]._comparator,
+      );
+      if (sorted == null || cancelled()) return;
+      order = rows == null ? sorted : _gather(rows, sorted);
+    }
+    if (order == null && _order == null) return;
+    setState(() {
+      _order = order;
+      _orderRows = rowCount;
+    });
   }
 
   /// A tap on a sortable header: ascending, then descending, then none.
@@ -401,25 +500,31 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         _focusNode.hasFocus &&
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
     if (shown && _focusRow == null) {
-      _focusRow = _rowCount > 0 ? _rowAt(0) : -1;
+      _focusRow = _shownCount > 0 ? _rowAt(0) : -1;
       _focusColumn = 0;
     }
     if (shown != _ringShown) setState(() => _ringShown = shown);
   }
 
-  /// The order rows are shown in, or `null` for the data's own.
-  Int32List? get _shownOrder => _order?.length == _rowCount ? _order : null;
+  /// The order rows are shown in, or `null` for all of them in the data's
+  /// own. An order made for another row count is out of date.
+  Int32List? get _shownOrder => _orderRows == _rowCount ? _order : null;
+
+  /// How many rows are shown.
+  int get _shownCount => _shownOrder?.length ?? _rowCount;
 
   int _rowAt(int position) {
     final Int32List? order = _shownOrder;
     return order == null ? position : order[position];
   }
 
+  /// The display position of data row [row], or -1 when a filter hides it.
   int _positionOf(int row) {
     final Int32List? order = _shownOrder;
     if (order == null) return row;
-    if (!identical(order, _reverseFor)) {
-      final Int32List reverse = Int32List(order.length);
+    if (!identical(order, _reverseFor) || _reverse!.length != _rowCount) {
+      final Int32List reverse = Int32List(_rowCount)
+        ..fillRange(0, _rowCount, -1);
       for (int i = 0; i < order.length; i++) {
         reverse[order[i]] = i;
       }
@@ -429,12 +534,13 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     return _reverse![row];
   }
 
-  /// The display position with focus: -1 for the header, or `null`.
+  /// The display position with focus: -1 for the header, or `null`. When a
+  /// filter hides the row with focus, focus is on the first row.
   int? get _focusPosition {
     final int? row = _focusRow;
     if (row == null) return null;
-    if (row < 0 || _rowCount == 0) return -1;
-    return _positionOf(math.min(row, _rowCount - 1));
+    if (row < 0 || _shownCount == 0) return -1;
+    return math.max(0, _positionOf(math.min(row, _rowCount - 1)));
   }
 
   bool get _contentRows => widget.rowSizing == LvGridRowSizing.content;
@@ -448,16 +554,16 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       ? _heights.heightAt(position)
       : widget.rowHeight;
 
-  double get _rowsTotal => _contentRows && _heights.count == _rowCount
+  double get _rowsTotal => _contentRows && _heights.count == _shownCount
       ? _heights.total
-      : _rowCount * widget.rowHeight;
+      : _shownCount * widget.rowHeight;
 
   int _rowAtOffset(double y) {
-    if (_rowCount == 0 || y <= 0) return 0;
-    if (_contentRows && _heights.count == _rowCount) {
+    if (_shownCount == 0 || y <= 0) return 0;
+    if (_contentRows && _heights.count == _shownCount) {
       return _heights.positionAt(y);
     }
-    return math.min(_rowCount - 1, (y / widget.rowHeight).floor());
+    return math.min(_shownCount - 1, (y / widget.rowHeight).floor());
   }
 
   List<double> get _columnEdges {
@@ -521,8 +627,9 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   void _focusAt(int position, int column, {bool extend = false}) {
     final int columns = widget.columns.length;
     if (columns == 0) return;
-    final int lowest = widget.headerHeight > 0 || _rowCount == 0 ? -1 : 0;
-    position = position.clamp(lowest, _rowCount - 1);
+    final int shown = _shownCount;
+    final int lowest = widget.headerHeight > 0 || shown == 0 ? -1 : 0;
+    position = position.clamp(lowest, shown - 1);
     column = column.clamp(0, columns - 1);
     setState(() {
       _focusRow = position < 0 ? -1 : _rowAt(position);
@@ -567,7 +674,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       case _Edge.gridStart:
         _focusAt(0, 0);
       case _Edge.gridEnd:
-        _focusAt(_rowCount - 1, last);
+        _focusAt(_shownCount - 1, last);
     }
   }
 
@@ -606,7 +713,8 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     }
     final int anchor = _rangeAnchor ?? row;
     _rangeAnchor = anchor;
-    final int from = _positionOf(math.min(anchor, _rowCount - 1));
+    int from = _positionOf(math.min(anchor, _rowCount - 1));
+    if (from < 0) from = position; // a filter hides the anchor
     final int start = math.min(from, position);
     final int end = math.max(from, position);
     if (_shownOrder == null) {
@@ -622,7 +730,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   /// or `null` over the header or past the rows and columns.
   (int, int)? _cellAt(Offset local) {
     if (!_vertical.hasClients || !_horizontal.hasClients) return null;
-    if (local.dy < widget.headerHeight || _rowCount == 0) return null;
+    if (local.dy < widget.headerHeight || _shownCount == 0) return null;
     final double y = local.dy - widget.headerHeight + _vertical.position.pixels;
     if (y >= _rowsTotal) return null;
     final List<double> edges = _columnEdges;
@@ -674,16 +782,25 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     final List<R>? rows = widget.rows;
     final LvGridCellValue? cellValue = widget.cellValue;
     final int rowCount = _rowCount;
+    final LvGridController controller = _controller;
     assert(
       rows == null ||
           columns.every((LvGridColumn<R, Object?> c) => c.value != null),
       'Every column of an LvDataGrid over rows needs a value function.',
     );
-    // An order of another length is out of date (a sort is on its way).
-    final Int32List? order = _order?.length == rowCount ? _order : null;
+    // An order for another row count is out of date (a new one is on its
+    // way).
+    final Int32List? order = _shownOrder;
+    final int shownCount = order?.length ?? rowCount;
+    if (controller._shownRows.value != shownCount) {
+      WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+        if (mounted && identical(controller, _controller)) {
+          controller._shownRows.value = _shownCount;
+        }
+      });
+    }
     final LvGridSort? sort = _controller.sort;
     final LvGridSelectionBehavior? selection = widget.selection;
-    final LvGridController controller = _controller;
     final bool content = widget.rowSizing == LvGridRowSizing.content;
     if (content) {
       // Text of another size or style lays out to other heights.
@@ -703,7 +820,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       horizontal: _horizontal,
       delegate: TwoDimensionalChildBuilderDelegate(
         maxXIndex: columns.length - 1,
-        maxYIndex: rowCount,
+        maxYIndex: shownCount,
         builder: (BuildContext context, ChildVicinity vicinity) {
           final LvGridColumn<R, Object?> column = columns[vicinity.xIndex];
           if (vicinity.yIndex == 0) {
@@ -712,6 +829,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
               ascending: sort != null && sort.columnId == column.id
                   ? sort.ascending
                   : null,
+              filtered: controller._filters.containsKey(column.id),
               onTap: column.sortable ? () => _toggleSort(column.id) : null,
             );
           }
@@ -728,7 +846,8 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       columnWidths: <double>[
         for (final LvGridColumn<R, Object?> c in columns) c.width,
       ],
-      rowCount: rowCount,
+      rowCount: shownCount,
+      dataRowCount: rowCount,
       rowHeight: widget.rowHeight,
       headerHeight: widget.headerHeight,
       pinnedColumns: widget.pinnedColumns,
@@ -765,7 +884,9 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
             enabled: () => _focusPosition == -1,
           ),
           _SelectAllIntent: _GridAction<_SelectAllIntent>(
-            (_SelectAllIntent _) => controller.selectRange(0, _rowCount),
+            (_SelectAllIntent _) => _shownOrder == null
+                ? controller.selectRange(0, _rowCount)
+                : controller.selectRows(_shownOrder!),
             enabled: () => selection?.mode == LvGridSelectionMode.multiple,
           ),
           _ClearSelectionIntent: _GridAction<_ClearSelectionIntent>(
@@ -816,6 +937,7 @@ class _GridScrollView extends TwoDimensionalScrollView {
     required this.sizesRow,
     required this.heights,
     required this.order,
+    required this.dataRowCount,
     required this.selectedAt,
     required this.focusPosition,
     required this.focusColumn,
@@ -837,6 +959,7 @@ class _GridScrollView extends TwoDimensionalScrollView {
   final List<bool> sizesRow;
   final _RowHeights heights;
   final Int32List? order;
+  final int dataRowCount;
   final bool Function(int position)? selectedAt;
   final int? focusPosition;
   final int focusColumn;
@@ -866,6 +989,7 @@ class _GridScrollView extends TwoDimensionalScrollView {
       sizesRow: sizesRow,
       heights: heights,
       order: order,
+      dataRowCount: dataRowCount,
       selectedAt: selectedAt,
       focusPosition: focusPosition,
       focusColumn: focusColumn,
@@ -893,6 +1017,7 @@ class _GridViewport extends TwoDimensionalViewport {
     required this.sizesRow,
     required this.heights,
     required this.order,
+    required this.dataRowCount,
     required this.selectedAt,
     required this.focusPosition,
     required this.focusColumn,
@@ -909,6 +1034,7 @@ class _GridViewport extends TwoDimensionalViewport {
   final List<bool> sizesRow;
   final _RowHeights heights;
   final Int32List? order;
+  final int dataRowCount;
   final bool Function(int position)? selectedAt;
   final int? focusPosition;
   final int focusColumn;
@@ -935,6 +1061,7 @@ class _GridViewport extends TwoDimensionalViewport {
       sizesRow: sizesRow,
       heights: heights,
       order: order,
+      dataRowCount: dataRowCount,
       selectedAt: selectedAt,
       focusPosition: focusPosition,
       focusColumn: focusColumn,
@@ -965,6 +1092,7 @@ class _GridViewport extends TwoDimensionalViewport {
       ..sizesRow = sizesRow
       ..heights = heights
       ..order = order
+      ..dataRowCount = dataRowCount
       ..selectedAt = selectedAt
       ..focusPosition = focusPosition
       ..focusColumn = focusColumn;

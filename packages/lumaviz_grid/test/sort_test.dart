@@ -262,7 +262,7 @@ void main() {
       ),
     );
     Finder arrow() => find.byWidgetPredicate(
-      (Widget w) => w.runtimeType.toString() == '_SortArrow',
+      (Widget w) => w.runtimeType.toString() == '_HeaderMark',
     );
     expect(arrow(), findsNothing);
 
