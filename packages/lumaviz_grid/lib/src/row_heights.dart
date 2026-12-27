@@ -12,8 +12,9 @@ enum LvGridRowSizing {
   content,
 }
 
-/// The heights of content-sized rows: kept by data row, so a sort keeps
-/// them, with a Fenwick tree over display positions for offsets.
+/// The heights of content-sized rows: kept by data row, so a sort or a
+/// filter keeps them, with a Fenwick tree over display positions for
+/// offsets.
 ///
 /// Every query a layout pass makes is O(log n). At 1M rows this keeps 4 MB
 /// of heights (`Float32List`: a row's height is exact to well under a pixel)
@@ -33,7 +34,8 @@ final class _RowHeights {
   double _least = 0;
   Int32List? _order;
 
-  /// The display position of each data row, built when first needed.
+  /// The display position of each data row, -1 for a row a filter hides;
+  /// built when first needed.
   Int32List? _positionOf;
   bool _dirty = true;
 
@@ -41,6 +43,7 @@ final class _RowHeights {
   /// viewport knows to lay out again.
   int version = 0;
 
+  /// How many rows are shown.
   int get count => _count;
 
   /// The height of every row together.
@@ -58,8 +61,9 @@ final class _RowHeights {
     if (row < 0 || row >= _byRow.length || _byRow[row] == 0) return;
     _byRow[row] = 0;
     version++;
-    if (_dirty || row >= _count) return;
+    if (_dirty) return;
     final int position = _positionFor(row);
+    if (position < 0 || position >= _count) return;
     _add(position, _least - heightAt(position));
   }
 
@@ -88,21 +92,23 @@ final class _RowHeights {
     version++;
   }
 
-  /// Brings the tree up to date with [count] rows shown in [order] (data
-  /// order when `null`), each at least [least] tall. Cheap when nothing
-  /// changed.
-  void sync(int count, Int32List? order, double least) {
+  /// Brings the tree up to date with the [rows] data rows, shown in [order]
+  /// (all of them in data order when `null`), each at least [least] tall.
+  /// Cheap when nothing changed.
+  void sync(int rows, Int32List? order, double least) {
+    final int count = order?.length ?? rows;
     if (!_dirty &&
         count == _count &&
+        rows == _byRow.length &&
         identical(order, _order) &&
         least == _least) {
       return;
     }
-    if (_byRow.length != count) {
+    if (_byRow.length != rows) {
       // Rows came or went without a word to the controller: keep what
       // still lines up.
-      final Float32List next = Float32List(count);
-      next.setRange(0, math.min(count, _byRow.length), _byRow);
+      final Float32List next = Float32List(rows);
+      next.setRange(0, math.min(rows, _byRow.length), _byRow);
       _byRow = next;
     }
     _count = count;
@@ -140,11 +146,11 @@ final class _RowHeights {
   int _positionFor(int row) {
     final Int32List? order = _order;
     if (order == null) return row;
-    return (_positionOf ??= _reverse(order))[row];
+    return (_positionOf ??= _reverse(order, _byRow.length))[row];
   }
 
-  static Int32List _reverse(Int32List order) {
-    final Int32List out = Int32List(order.length);
+  static Int32List _reverse(Int32List order, int rows) {
+    final Int32List out = Int32List(rows)..fillRange(0, rows, -1);
     for (int i = 0; i < order.length; i++) {
       out[order[i]] = i;
     }

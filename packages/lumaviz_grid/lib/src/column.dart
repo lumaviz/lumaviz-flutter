@@ -33,6 +33,7 @@ final class LvGridColumn<R, V> {
     this.compare,
     this.maxLines = 1,
     this.sizesRow = true,
+    this.searchable,
   }) : assert(width > 0, 'A column must have a positive width.'),
        assert(maxLines == null || maxLines > 0);
 
@@ -85,7 +86,18 @@ final class LvGridColumn<R, V> {
   /// the row's height.
   final bool sizesRow;
 
+  /// Whether [LvGridController.search] looks in this column's text, as the
+  /// column shows it. By default only columns of `String` values are
+  /// searched, which costs no formatting; set it to true to search a
+  /// number or date column's formatted text as well.
+  final bool? searchable;
+
+  bool get _searchable => searchable ?? <V>[] is List<String?>;
+
   Object? _valueOf(R row) => value!(row);
+
+  /// The text the default cell shows for [value]; `null` when it is blank.
+  String? _textOf(Object? value) => value == null ? null : _text(value as V);
 
   int Function(Object? a, Object? b)? get _comparator {
     final int Function(V a, V b)? compare = this.compare;
@@ -132,10 +144,11 @@ final class LvGridColumn<R, V> {
   }
 
   /// The header cell. [ascending] is the sort shown on it: `null` when the
-  /// grid is not sorted by this column.
+  /// grid is not sorted by this column. [filtered] shows a funnel.
   Widget _buildHeader(
     LvGridThemeData theme, {
     bool? ascending,
+    bool filtered = false,
     VoidCallback? onTap,
   }) {
     final Widget text = Text(
@@ -145,27 +158,37 @@ final class LvGridColumn<R, V> {
       overflow: TextOverflow.ellipsis,
       style: theme.headerTextStyle,
     );
-    final Widget content = ascending == null
+    final Color color = theme.headerTextStyle.color ?? const Color(0xFF111827);
+    final double size = (theme.headerTextStyle.fontSize ?? 13) * 0.6;
+    final Widget content = ascending == null && !filtered
         ? text
         : Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Flexible(child: text),
-              const SizedBox(width: 4),
-              _SortArrow(
-                ascending: ascending,
-                color: theme.headerTextStyle.color ?? const Color(0xFF111827),
-                size: (theme.headerTextStyle.fontSize ?? 13) * 0.6,
-              ),
+              if (ascending != null) ...<Widget>[
+                const SizedBox(width: 4),
+                _HeaderMark(
+                  shape: ascending ? _MarkShape.up : _MarkShape.down,
+                  color: color,
+                  size: size,
+                ),
+              ],
+              if (filtered) ...<Widget>[
+                const SizedBox(width: 4),
+                _HeaderMark(shape: _MarkShape.funnel, color: color, size: size),
+              ],
             ],
           );
-    final String? sortLabel = ascending == null
-        ? null
-        : (ascending ? 'sorted ascending' : 'sorted descending');
+    final String value = <String>[
+      if (ascending != null)
+        ascending ? 'sorted ascending' : 'sorted descending',
+      if (filtered) 'filtered',
+    ].join(', ');
     return Semantics(
       header: true,
       button: onTap != null,
-      value: sortLabel,
+      value: value.isEmpty ? null : value,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -178,42 +201,45 @@ final class LvGridColumn<R, V> {
   }
 }
 
-/// A small triangle that points up for ascending and down for descending.
-class _SortArrow extends LeafRenderObjectWidget {
-  const _SortArrow({
-    required this.ascending,
+enum _MarkShape { up, down, funnel }
+
+/// A small mark after a header's label: a triangle that points up for an
+/// ascending sort and down for a descending one, or a funnel for a filter.
+class _HeaderMark extends LeafRenderObjectWidget {
+  const _HeaderMark({
+    required this.shape,
     required this.color,
     required this.size,
   });
 
-  final bool ascending;
+  final _MarkShape shape;
   final Color color;
   final double size;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderSortArrow(ascending, color, size);
+      _RenderHeaderMark(shape, color, size);
 
   @override
   void updateRenderObject(
     BuildContext context,
-    covariant _RenderSortArrow renderObject,
+    covariant _RenderHeaderMark renderObject,
   ) {
     renderObject
-      ..ascending = ascending
+      ..shape = shape
       ..color = color
       ..arrowSize = size;
   }
 }
 
-class _RenderSortArrow extends RenderBox {
-  _RenderSortArrow(this._ascending, this._color, this._arrowSize);
+class _RenderHeaderMark extends RenderBox {
+  _RenderHeaderMark(this._shape, this._color, this._arrowSize);
 
-  bool get ascending => _ascending;
-  bool _ascending;
-  set ascending(bool value) {
-    if (value == _ascending) return;
-    _ascending = value;
+  _MarkShape get shape => _shape;
+  _MarkShape _shape;
+  set shape(_MarkShape value) {
+    if (value == _shape) return;
+    _shape = value;
     markNeedsPaint();
   }
 
@@ -256,20 +282,35 @@ class _RenderSortArrow extends RenderBox {
 
   @override
   void paint(PaintingContext context, Offset offset) {
+    final double x = offset.dx;
     final double w = size.width;
-    final double h = size.height * 0.7;
-    final double top = offset.dy + (size.height - h) / 2;
     final Path path = Path();
-    if (_ascending) {
-      path
-        ..moveTo(offset.dx + w / 2, top)
-        ..lineTo(offset.dx + w, top + h)
-        ..lineTo(offset.dx, top + h);
-    } else {
-      path
-        ..moveTo(offset.dx, top)
-        ..lineTo(offset.dx + w, top)
-        ..lineTo(offset.dx + w / 2, top + h);
+    switch (_shape) {
+      case _MarkShape.up || _MarkShape.down:
+        final double h = size.height * 0.7;
+        final double top = offset.dy + (size.height - h) / 2;
+        if (_shape == _MarkShape.up) {
+          path
+            ..moveTo(x + w / 2, top)
+            ..lineTo(x + w, top + h)
+            ..lineTo(x, top + h);
+        } else {
+          path
+            ..moveTo(x, top)
+            ..lineTo(x + w, top)
+            ..lineTo(x + w / 2, top + h);
+        }
+      case _MarkShape.funnel:
+        // A wide top narrowing to a stem.
+        final double top = offset.dy;
+        final double h = size.height;
+        path
+          ..moveTo(x, top)
+          ..lineTo(x + w, top)
+          ..lineTo(x + w * 0.6, top + h * 0.5)
+          ..lineTo(x + w * 0.6, top + h)
+          ..lineTo(x + w * 0.4, top + h * 0.85)
+          ..lineTo(x + w * 0.4, top + h * 0.5);
     }
     path.close();
     context.canvas.drawPath(path, Paint()..color = _color);

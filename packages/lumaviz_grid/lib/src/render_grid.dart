@@ -32,6 +32,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     required this._sizesRow,
     required this._heights,
     required this._order,
+    required this._dataRowCount,
     required this._selectedAt,
     required this._focusPosition,
     required this._focusColumn,
@@ -39,8 +40,11 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     _computeOffsets();
   }
 
-  /// The same cache area as `RenderAbstractViewport.defaultCacheExtent`.
-  static const double _cacheExtent = RenderAbstractViewport.defaultCacheExtent;
+  /// The framework's default cache area, 250 px. Its name moves from
+  /// `RenderAbstractViewport.defaultCacheExtent` to
+  /// `kDefaultScrollCacheExtent` after Flutter 3.50, so the value is written
+  /// out until the oldest Flutter supported has the new name.
+  static const double _cacheExtent = 250;
 
   List<double> get columnWidths => _columnWidths;
   List<double> _columnWidths;
@@ -134,6 +138,15 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     if (identical(value, _order)) return;
     _order = value;
     if (_content) markNeedsLayout();
+  }
+
+  /// How many rows the data has; [rowCount] is how many are shown.
+  int get dataRowCount => _dataRowCount;
+  int _dataRowCount;
+  set dataRowCount(int value) {
+    if (value == _dataRowCount) return;
+    _dataRowCount = value;
+    markNeedsLayout();
   }
 
   /// Whether the row at a display position is selected; `null` when the
@@ -261,7 +274,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     final Size viewport = viewportDimension;
     final bool content = _content;
     if (content) {
-      _heights.sync(_rowCount, _order, _rowHeight);
+      _heights.sync(_dataRowCount, _order, _rowHeight);
       _heightsVersion = _heights.version;
     }
 

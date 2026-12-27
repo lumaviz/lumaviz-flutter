@@ -1,14 +1,15 @@
 part of 'data_grid.dart';
 
 /// String columns with at most this many non-null values are sorted on the
-/// UI isolate, so a small grid shows its new order on the next frame. Longer
-/// ones go to a background isolate. Copying the strings there is cheap next
+/// UI isolate, and text filters and searches over at most this many rows
+/// are matched there, so a small grid shows its new rows on the next frame.
+/// Longer ones go to a background isolate. Copying the strings there is cheap next
 /// to sorting them: on an M4 Pro Mac (AOT), 50,000 strings sort in 16 ms on
 /// the UI isolate, two frames, while sending them blocks it for 0.3 ms and
 /// 1M for 5 ms. At this size the sort takes about 2 ms on that Mac, and
 /// stays within a frame on a phone about three times slower. The grid
 /// benchmark (apps/bench, candidate `lumaviz_grid`) measures it per device.
-const int _stringSortOnUiLimit = 5000;
+const int _textOnUiLimit = 5000;
 
 /// Rows read between two yields to the event loop, so reading a million
 /// values doesn't hold up frames.
@@ -21,7 +22,7 @@ const int _readChunk = 32768;
 /// Values are read on the UI isolate, once each, in chunks between frames.
 /// Numbers, dates and booleans become 64-bit keys radix-sorted in a
 /// background isolate; strings are compared without case, on the UI isolate
-/// up to [_stringSortOnUiLimit] and in a background isolate above it. A
+/// up to [_textOnUiLimit] and in a background isolate above it. A
 /// [compare] function runs on the UI isolate. Ties keep the data's order,
 /// and `null` (or NaN) values go last in both directions.
 Future<Int32List?> _sortOrder({
@@ -76,7 +77,7 @@ Future<Int32List?> _sortOrder({
       Int32List.fromList(present),
       ascending,
     );
-    sorted = present.length <= _stringSortOnUiLimit
+    sorted = present.length <= _textOnUiLimit
         ? _sortStrings(job)
         : await compute(_sortStrings, job);
   } else {
@@ -241,8 +242,9 @@ Int32List _gather(Int32List rows, Int32List perm) {
 }
 
 /// Brings a view order up to date with rows inserted or removed in the
-/// data, until the grid sorts again: inserted rows go to the end, removed
-/// ones drop out, and the data rows after them are renumbered.
+/// data, until the grid sorts or filters again: inserted rows go to the
+/// end, removed ones drop out, and the data rows after them are renumbered.
+/// A filtered order may not hold every removed row.
 Int32List _patchOrder(Int32List order, _RowChange change) {
   switch (change.kind) {
     case _ChangeKind.insert:
@@ -257,15 +259,14 @@ Int32List _patchOrder(Int32List order, _RowChange change) {
       return out;
     case _ChangeKind.remove:
       final int end = change.index + change.count;
-      final Int32List out = Int32List(math.max(0, order.length - change.count));
+      final Int32List out = Int32List(order.length);
       int n = 0;
       for (int i = 0; i < order.length; i++) {
         final int row = order[i];
         if (row >= change.index && row < end) continue;
-        if (n == out.length) break;
         out[n++] = row >= end ? row - change.count : row;
       }
-      return n == out.length ? out : Int32List.sublistView(out, 0, n);
+      return n == out.length ? out : out.sublist(0, n);
     case _ChangeKind.change:
     case _ChangeKind.reset:
       return order;

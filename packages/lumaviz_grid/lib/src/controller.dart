@@ -27,14 +27,21 @@ final class LvGridSort {
 }
 
 /// The state of an [LvDataGrid] that the app can read and drive: the sort,
-/// the selected rows, and how the data it shows has changed.
+/// the filters, the selected rows, and how the data it shows has changed.
 ///
 /// **Sort.** [sortBy] and [clearSort] set the order; a tap on a sortable
 /// header goes from ascending to descending to no sort. The grid computes
 /// the new order as an index array, off the UI isolate for numbers and
 /// dates and for large string columns, and keeps the app's list as it is.
 ///
+/// **Filter.** [filterBy] sets an [LvGridFilter] on a column, and [search]
+/// looks for words in the text columns ([LvGridColumn.searchable]). A row
+/// is shown when it meets every filter and contains every word. The grid
+/// keeps the rows that pass as an index array, sorts only those, and says
+/// how many there are in [shownRowCount].
+///
 /// **Selection.** [selectedRows] holds data rows, so a sort keeps them.
+/// A filter keeps them too, even for rows it hides.
 /// The grid selects through taps and keys when it has an
 /// [LvGridSelectionBehavior]; [selectRows], [selectRange], [setSelected]
 /// and [clearSelection] do it in code, with or without one. Rows inserted
@@ -46,7 +53,8 @@ final class LvGridSort {
 /// count again and rebuilds the cells on screen. While unsorted, rows
 /// inserted or removed above the first row on screen keep that row where it
 /// is, so live data does not move what the user is reading; at the very
-/// top, inserted rows come into view. While sorted, the grid sorts again.
+/// top, inserted rows come into view. While sorted or filtered, the grid
+/// sorts and filters again; until it has, inserted rows show at the end.
 ///
 /// A controller drives one grid at a time. Without one, the grid keeps its
 /// own.
@@ -56,6 +64,13 @@ class LvGridController extends ChangeNotifier {
 
   final List<_RowChange> _pending = <_RowChange>[];
   final _RowBits _selected = _RowBits();
+  final Map<String, LvGridFilter> _filters = <String, LvGridFilter>{};
+  final ValueNotifier<int?> _shownRows = ValueNotifier<int?>(null);
+  String _search = '';
+  List<String> _terms = const <String>[];
+
+  /// Goes up whenever a filter or the search changes.
+  int _filterVersion = 0;
 
   /// The current sort, or `null` for the data's own order.
   LvGridSort? get sort => _sort;
@@ -73,6 +88,59 @@ class LvGridController extends ChangeNotifier {
   void clearSort() {
     if (_sort == null) return;
     _sort = null;
+    notifyListeners();
+  }
+
+  /// The filters by column id. Filters on ids the grid has no column for
+  /// are kept, and do nothing.
+  Map<String, LvGridFilter> get filters =>
+      UnmodifiableMapView<String, LvGridFilter>(_filters);
+
+  /// Shows only the rows that meet [filter] on the column [columnId], and
+  /// every other filter. It takes the place of that column's filter.
+  void filterBy(String columnId, LvGridFilter filter) {
+    if (_filters[columnId] == filter) return;
+    _filters[columnId] = filter;
+    _filterChanged();
+  }
+
+  /// Removes the filter on the column [columnId].
+  void clearFilter(String columnId) {
+    if (_filters.remove(columnId) == null) return;
+    _filterChanged();
+  }
+
+  /// Removes every filter. The search stays.
+  void clearFilters() {
+    if (_filters.isEmpty) return;
+    _filters.clear();
+    _filterChanged();
+  }
+
+  /// Words to look for, as typed into a search box: a row is shown when
+  /// each word, without case, is in the text of one of its searchable
+  /// columns ([LvGridColumn.searchable]). Empty, or only spaces, for no
+  /// search.
+  String get search => _search;
+  set search(String value) {
+    if (value == _search) return;
+    _search = value;
+    final List<String> terms = _searchTerms(value);
+    if (listEquals(terms, _terms)) return;
+    _terms = terms;
+    _filterChanged();
+  }
+
+  /// How many rows the grid shows once filtered: `null` until a grid has
+  /// laid out with this controller. Updated after the frame that shows
+  /// them.
+  ValueListenable<int?> get shownRowCount => _shownRows;
+
+  /// Whether a filter or a search may hide rows.
+  bool get _filtering => _filters.isNotEmpty || _terms.isNotEmpty;
+
+  void _filterChanged() {
+    _filterVersion++;
     notifyListeners();
   }
 
@@ -148,6 +216,12 @@ class LvGridController extends ChangeNotifier {
       ..clear()
       ..add(const _RowChange(_ChangeKind.reset, 0, 0));
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _shownRows.dispose();
+    super.dispose();
   }
 
   /// Takes the changes since the last call, in order.
