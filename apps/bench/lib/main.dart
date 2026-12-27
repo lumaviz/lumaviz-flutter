@@ -9,7 +9,8 @@
 // scenario, default 120; full_redraw takes half) and AUTO_EXIT. The
 // lumaviz_stream candidate runs the stream scenario in place of pan, zoom
 // and full_redraw, lumaviz_sparklines runs scroll and refresh, and
-// lumaviz_grid (POINTS rows) runs scroll, fling, scroll_x and the sorts.
+// lumaviz_grid (POINTS rows) runs scroll, fling, scroll_x, the sorts and the
+// filters.
 // ignore_for_file: avoid_print
 
 import 'dart:async';
@@ -22,6 +23,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import 'package:lumaviz_grid/lumaviz_grid.dart' show LvGridFilter;
 
 import 'src/app.dart';
 import 'src/candidates.dart';
@@ -222,27 +224,104 @@ Future<void> _grid(FrameRecorder recorder, GridFeed grid) async {
     await _sort('sort_number', recorder, grid, kGridNumberColumn, all);
     await _sort('sort_text', recorder, grid, kGridTextColumn, all);
   }
-  grid.controller.clearSort();
+
+  // Filter the same way: a number range, a text filter and a search.
+  for (final (String suffix, int rows) in <(String, int)>[
+    ('_100k', gate),
+    if (all > gate) ('', all),
+  ]) {
+    final double top = grid.topHalfPercent(kGridNumberColumn, rows);
+    await _reorder(
+      'filter_number$suffix',
+      recorder,
+      grid,
+      rows: rows,
+      what: '${grid.columnId(kGridNumberColumn)} >= top 0.5%',
+      watch: grid.firstKept(
+        (int row) => grid.numberOf(row, kGridNumberColumn) >= top,
+        rows,
+      ),
+      start: () => grid.controller.filterBy(
+        grid.columnId(kGridNumberColumn),
+        LvGridFilter.range(min: top),
+      ),
+    );
+    await _reorder(
+      'filter_text$suffix',
+      recorder,
+      grid,
+      rows: rows,
+      what: "${grid.columnId(kGridTextColumn)} contains '$kGridTextFilter'",
+      watch: grid.firstKept(
+        (int row) =>
+            GridFeed.nameOf(row).toLowerCase().contains(kGridTextFilter),
+        rows,
+      ),
+      start: () => grid.controller.filterBy(
+        grid.columnId(kGridTextColumn),
+        const LvGridFilter.text(kGridTextFilter),
+      ),
+    );
+    final List<String> words = kGridSearch.split(' ');
+    await _reorder(
+      'search$suffix',
+      recorder,
+      grid,
+      rows: rows,
+      what: "search '$kGridSearch'",
+      watch: grid.firstKept((int row) {
+        final String name = GridFeed.nameOf(row).toLowerCase();
+        return words.every(name.contains);
+      }, rows),
+      start: () => grid.controller.search = kGridSearch,
+    );
+  }
+  grid.controller
+    ..clearSort()
+    ..clearFilters()
+    ..search = '';
   grid.rows.value = all;
 }
 
-/// Sorts the first [rows] rows of [grid] by [column], ascending, while a
-/// frame is asked for on every vsync, as an animation would. Records the
-/// wall time from `sortBy` to the end of the frame that shows the new first
-/// row, and the longest gap between frames: what the sort cost the UI
-/// thread.
+/// Sorts the first [rows] rows of [grid] by [column], ascending: see
+/// [_reorder].
 Future<void> _sort(
   String name,
   FrameRecorder recorder,
   GridFeed grid,
   int column,
   int rows,
-) async {
-  grid.controller.clearSort();
+) => _reorder(
+  name,
+  recorder,
+  grid,
+  rows: rows,
+  what: grid.columnId(column),
+  watch: grid.firstAfterSort(column, rows),
+  start: () => grid.controller.sortBy(grid.columnId(column)),
+);
+
+/// Shows the first [rows] rows of [grid], unsorted and unfiltered, then
+/// calls [start] (a sort or a filter) while a frame is asked for on every
+/// vsync, as an animation would. Records the wall time from [start] to the
+/// end of the frame that shows [watch], the data row it puts first, and
+/// the longest gap between frames: what the work cost the UI thread.
+Future<void> _reorder(
+  String name,
+  FrameRecorder recorder,
+  GridFeed grid, {
+  required int rows,
+  required String what,
+  required int watch,
+  required void Function() start,
+}) async {
+  grid.controller
+    ..clearSort()
+    ..clearFilters()
+    ..search = '';
   grid.rows.value = rows;
   grid.vertical.jumpTo(0);
   await SchedulerBinding.instance.endOfFrame;
-  final int watch = grid.firstAfterSort(column, rows);
   grid.watchRow = watch;
   grid.seen = false;
 
@@ -266,11 +345,11 @@ Future<void> _sort(
       last = stamp;
       ticks++;
       if (ticks == lead) {
-        // Sort from inside a frame, so its work on the UI thread shows in
+        // Start from inside a frame, so its work on the UI thread shows in
         // this frame's build time and in the gap before the next.
         wall.start();
         grid.seen = false;
-        grid.controller.sortBy(grid.columnId(column));
+        start();
       }
       if (wall.isRunning && wall.elapsed.inSeconds >= _capSeconds) {
         capped = true;
@@ -297,7 +376,7 @@ Future<void> _sort(
   _emit(
     summarize(name, frames, <String, Object?>{
       'rows': rows,
-      'column': grid.columnId(column),
+      'column': what,
       'wallMs': wallMs,
       'maxGapMs': maxGapMs,
       'vsyncMs': sorted.isEmpty ? null : sorted[sorted.length ~/ 2],

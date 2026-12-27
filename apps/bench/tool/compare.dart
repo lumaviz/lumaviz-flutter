@@ -41,6 +41,12 @@ const List<String> _sorts = <String>[
   'sort_text_100k',
   'sort_number',
   'sort_text',
+  'filter_number_100k',
+  'filter_text_100k',
+  'search_100k',
+  'filter_number',
+  'filter_text',
+  'search',
 ];
 
 Map<String, Map<String, dynamic>> _load(File file) {
@@ -122,7 +128,8 @@ void main(List<String> args) {
 
   if (names.any((String c) => _sorts.any((String s) => runs[c]![s] != null))) {
     print(
-      '\nSort, from sortBy to the frame that shows it: wall ms / longest '
+      '\nSort and filter, from the call to the frame that shows it: wall ms / '
+      'longest '
       'gap between frames ms (vsync period in brackets):\n',
     );
     print('| Scenario | $header |\n| --- | $rule |');

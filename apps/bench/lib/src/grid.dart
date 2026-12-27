@@ -7,9 +7,14 @@ import 'series.dart';
 /// Columns in the grid: an id, a name and 18 numbers.
 const int kGridColumns = 20;
 
-/// The columns the sort scenarios sort by.
+/// The columns the sort and filter scenarios sort and filter by.
 const int kGridTextColumn = 1;
 const int kGridNumberColumn = 2;
+
+/// What the filter scenarios look for in the name column: about 0.4% and
+/// 0.3% of the rows, the first of them far from the top.
+const String kGridTextFilter = 'lima 10';
+const String kGridSearch = 'lima 99';
 
 const List<String> _words = <String>[
   'alpha',
@@ -93,6 +98,22 @@ class GridFeed {
       kGridTextColumn => nameOf(row),
       _ => numberOf(row, column),
     };
+  }
+
+  /// The value above which 0.5% of the first [count] rows of [column] lie.
+  double topHalfPercent(int column, int count) {
+    final List<double> values = <double>[
+      for (int row = 0; row < count; row++) numberOf(row, column),
+    ]..sort();
+    return values[(count * 0.995).floor().clamp(0, count - 1)];
+  }
+
+  /// The first of the first [count] rows that [test] keeps, or -1.
+  int firstKept(bool Function(int row) test, int count) {
+    for (int row = 0; row < count; row++) {
+      if (test(row)) return row;
+    }
+    return -1;
   }
 
   /// The data row an ascending sort by [column] shows first, among the
