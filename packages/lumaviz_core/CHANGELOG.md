@@ -1,6 +1,6 @@
 ## Unreleased
 
-- `LvGridThemeData`, the data grid's tokens: header colour and text style, cell text style, stripes, grid lines, dividers, cell padding, the selection colour and the focus ring. `LvThemeData` holds it as `grid`. Cell text keeps 4.5:1 on a selected row, and the focus ring 3:1, on white and on a stripe.
+- `LvGridThemeData`, the data grid's tokens: header colour and text style, cell text style, stripes, grid lines, dividers, cell padding, the selection colour, the focus ring and the group header colour. `LvThemeData` holds it as `grid`. Cell text keeps 4.5:1 on a selected row, and the focus ring 3:1, on white and on a stripe; header text keeps 4.5:1 on a group header, and the focus ring 3:1.
 
 ## 0.1.2
 

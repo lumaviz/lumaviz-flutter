@@ -137,7 +137,8 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
   set order(Int32List? value) {
     if (identical(value, _order)) return;
     _order = value;
-    if (_content) markNeedsLayout();
+    // Group header rows lay out apart from the cells, in either sizing.
+    markNeedsLayout();
   }
 
   /// How many rows the data has; [rowCount] is how many are shown.
@@ -229,6 +230,22 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
   int _anchorRow = 0;
   double _anchorInto = 0;
   double _anchorPixels = 0;
+
+  /// Whether the row at display [position] is a group's header row: a
+  /// negative entry in [order]. It has one child, at column 0, as wide as
+  /// the grid, which stays put as the grid scrolls sideways.
+  bool _isGroupRow(int position) {
+    final Int32List? order = _order;
+    return order != null &&
+        position >= 0 &&
+        position < order.length &&
+        order[position] < 0;
+  }
+
+  /// The width of a group's header row: the columns' width, at most the
+  /// viewport's.
+  double get _groupWidth =>
+      math.min(viewportDimension.width, _offsets[_columnCount]);
 
   /// Content space top of the row at display [row], as last laid out.
   double _laidOutTop(int row) =>
@@ -409,6 +426,10 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     final int pinned = _pinned;
     for (int row = firstRow; row < rowEnd; row++) {
       final double y = _headerHeight + row * _rowHeight - vPixels;
+      if (_isGroupRow(row)) {
+        _placeGroup(row, y);
+        continue;
+      }
       for (int c = _firstColumn; c <= _lastColumn; c++) {
         _place(c, row + 1, _offsets[c] - hPixels, y, _rowHeight);
       }
@@ -498,7 +519,11 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     final double vPixels = verticalOffset.pixels;
     for (final (RenderBox child, int c, int p) in _placed) {
       parentDataOf(child).layoutOffset = Offset(
-        c < pinned ? _offsets[c] : _offsets[c] - hPixels,
+        c < 0
+            ? 0 // a group's header row
+            : c < pinned
+            ? _offsets[c]
+            : _offsets[c] - hPixels,
         _headerHeight + tops[p - _firstRow] - vPixels,
       );
     }
@@ -516,6 +541,18 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
   /// scrolled out of view ([outOfView]), so a row keeps its height as the
   /// grid scrolls sideways. The other cells take the row's height.
   double _layoutRow(int position, List<int> columns, List<int> outOfView) {
+    if (_isGroupRow(position)) {
+      final RenderBox? child = buildOrObtainChildFor(
+        ChildVicinity(xIndex: 0, yIndex: position + 1),
+      );
+      if (child != null) {
+        child.layout(
+          BoxConstraints.tightFor(width: _groupWidth, height: _rowHeight),
+        );
+        _placed.add((child, -1, position));
+      }
+      return _rowHeight;
+    }
     final List<bool> sizes = _sizesRow;
     bool measures(int c) => c < sizes.length && sizes[c];
     final int yIndex = position + 1;
@@ -568,6 +605,18 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     return height;
   }
 
+  /// Lays out a group's header row, fixed rows tall, from the grid's start.
+  void _placeGroup(int position, double y) {
+    final RenderBox? child = buildOrObtainChildFor(
+      ChildVicinity(xIndex: 0, yIndex: position + 1),
+    );
+    if (child == null) return;
+    child.layout(
+      BoxConstraints.tightFor(width: _groupWidth, height: _rowHeight),
+    );
+    parentDataOf(child).layoutOffset = Offset(0, y);
+  }
+
   void _place(int column, int yIndex, double x, double y, double height) {
     final RenderBox? child = buildOrObtainChildFor(
       ChildVicinity(xIndex: column, yIndex: yIndex),
@@ -591,7 +640,8 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
       final ChildVicinity vicinity = data.vicinity;
       if (data.isVisible &&
           (vicinity.yIndex == 0) == inHeader &&
-          (vicinity.xIndex < _pinned) == inPinned) {
+          (_isGroupRow(vicinity.yIndex - 1) ||
+              (vicinity.xIndex < _pinned) == inPinned)) {
         final bool hit = result.addWithPaintOffset(
           offset: data.paintOffset,
           position: position,
@@ -689,14 +739,27 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
         );
         _paintCells(context, offset, header: false, pinned: true);
         // Painting cells can start a new canvas: fetch it again.
-        final Canvas canvas = context.canvas;
         _paintColumnLines(
-          canvas,
+          context.canvas,
           offset,
           pinned: true,
           top: header,
           bottom: rowsBottom,
         );
+        if (_pinned > 0 && theme.dividerColor.a > 0) {
+          _fill.color = theme.dividerColor;
+          context.canvas.drawRect(
+            Rect.fromLTWH(
+              offset.dx + pinnedWidth - 1,
+              offset.dy + header,
+              1,
+              math.max(0.0, rowsBottom - header),
+            ),
+            _fill,
+          );
+        }
+        _paintGroups(context, offset);
+        final Canvas canvas = context.canvas;
         if (theme.gridLineColor.a > 0) {
           _fill.color = theme.gridLineColor;
           for (int row = _firstRow; row < _rowEnd; row++) {
@@ -711,18 +774,6 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
               _fill,
             );
           }
-        }
-        if (_pinned > 0 && theme.dividerColor.a > 0) {
-          _fill.color = theme.dividerColor;
-          canvas.drawRect(
-            Rect.fromLTWH(
-              offset.dx + pinnedWidth - 1,
-              offset.dy + header,
-              1,
-              math.max(0.0, rowsBottom - header),
-            ),
-            _fill,
-          );
         }
         _paintFocus(canvas, offset, header: false, pinned: true);
       },
@@ -798,7 +849,27 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     final int? position = _focusPosition;
     final int column = _focusColumn;
     if (position == null || column < 0 || column >= _columnCount) return;
-    if ((position < 0) != header || (column < _pinned) != pinned) return;
+    if ((position < 0) != header) return;
+    if (!header && _isGroupRow(position)) {
+      // Around the whole row, painted once, over the body.
+      if (!pinned || position < _firstRow || position >= _rowEnd) return;
+      _ring.color = _theme.focusColor;
+      canvas.drawRect(
+        Rect.fromLTWH(
+          offset.dx + 1,
+          offset.dy +
+              _headerHeight +
+              _laidOutTop(position) -
+              verticalOffset.pixels +
+              1,
+          _groupWidth - 2,
+          _laidOutHeight(position) - 2,
+        ),
+        _ring,
+      );
+      return;
+    }
+    if ((column < _pinned) != pinned) return;
     final double x = pinned
         ? _offsets[column]
         : _offsets[column] - horizontalOffset.pixels;
@@ -836,7 +907,21 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
       final ChildVicinity vicinity = data.vicinity;
       if (data.isVisible &&
           (vicinity.yIndex == 0) == header &&
-          (vicinity.xIndex < _pinned) == pinned) {
+          (vicinity.xIndex < _pinned) == pinned &&
+          !_isGroupRow(vicinity.yIndex - 1)) {
+        context.paintChild(child, offset + data.paintOffset!);
+      }
+      child = childAfter(child);
+    }
+  }
+
+  /// Group header rows, over the cells, lines and divider of the body.
+  void _paintGroups(PaintingContext context, Offset offset) {
+    if (_order == null) return;
+    RenderBox? child = firstChild;
+    while (child != null) {
+      final TwoDimensionalViewportParentData data = parentDataOf(child);
+      if (data.isVisible && _isGroupRow(data.vicinity.yIndex - 1)) {
         context.paintChild(child, offset + data.paintOffset!);
       }
       child = childAfter(child);

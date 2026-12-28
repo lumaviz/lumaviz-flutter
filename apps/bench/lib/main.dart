@@ -276,9 +276,39 @@ Future<void> _grid(FrameRecorder recorder, GridFeed grid) async {
       start: () => grid.controller.search = kGridSearch,
     );
   }
+
+  // Group, at both sizes: by a column of 12 values, then by the names,
+  // where nearly every row is a group of its own.
+  for (final (String suffix, int rows) in <(String, int)>[
+    ('_100k', gate),
+    if (all > gate) ('', all),
+  ]) {
+    final String name = grid.columnId(kGridTextColumn);
+    grid.kinds = true;
+    await _reorder(
+      'group_kinds$suffix',
+      recorder,
+      grid,
+      rows: rows,
+      what: '$name as 12 kinds',
+      watch: grid.firstKept((int row) => GridFeed.kindOf(row) == 'alpha', rows),
+      start: () => grid.controller.groupBy(name),
+    );
+    grid.kinds = false;
+    await _reorder(
+      'group_text$suffix',
+      recorder,
+      grid,
+      rows: rows,
+      what: '$name, a group per row',
+      watch: grid.firstAfterSort(kGridTextColumn, rows),
+      start: () => grid.controller.groupBy(name),
+    );
+  }
   grid.controller
     ..clearSort()
     ..clearFilters()
+    ..clearGroup()
     ..search = '';
   grid.rows.value = all;
 }
@@ -318,6 +348,7 @@ Future<void> _reorder(
   grid.controller
     ..clearSort()
     ..clearFilters()
+    ..clearGroup()
     ..search = '';
   grid.rows.value = rows;
   grid.vertical.jumpTo(0);

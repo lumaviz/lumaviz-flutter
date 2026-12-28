@@ -247,6 +247,7 @@ void main() {
       cellPadding: EdgeInsetsDirectional.symmetric(horizontal: 8),
       selectionColor: Color(0x3356B4E9),
       focusColor: Color(0xFF56B4E9),
+      groupHeaderColor: Color(0xFF374151),
     );
 
     test('copyWith replaces only what it is given', () {
@@ -269,6 +270,7 @@ void main() {
           cellPadding: night.cellPadding,
           selectionColor: night.selectionColor,
           focusColor: night.focusColor,
+          groupHeaderColor: night.groupHeaderColor,
         ),
         night,
       );
@@ -311,6 +313,10 @@ void main() {
       expect(
         mid.focusColor,
         Color.lerp(base.focusColor, night.focusColor, 0.5),
+      );
+      expect(
+        mid.groupHeaderColor,
+        Color.lerp(base.groupHeaderColor, night.groupHeaderColor, 0.5),
       );
       expect(LvGridThemeData.lerp(base, night, 0), base);
       expect(LvGridThemeData.lerp(base, night, 1), night);
@@ -501,6 +507,36 @@ void main() {
         );
       }
       expect(onWhite(grid.focusColor), greaterThanOrEqualTo(3));
+    });
+
+    test('group header text reads, in both fixtures', () {
+      double ratio(Color a, Color b) {
+        final double la = luminance(a), lb = luminance(b);
+        return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+      }
+
+      // The default, and dark tokens like the copyWith fixture's.
+      const LvGridThemeData night = LvGridThemeData(
+        headerTextStyle: TextStyle(color: Color(0xFFF9FAFB)),
+        focusColor: Color(0xFF56B4E9),
+        groupHeaderColor: Color(0xFF374151),
+      );
+      for (final LvGridThemeData grid in <LvGridThemeData>[
+        const LvGridThemeData(),
+        night,
+      ]) {
+        expect(
+          ratio(grid.headerTextStyle.color!, grid.groupHeaderColor),
+          greaterThanOrEqualTo(4.5),
+          reason: '${grid.groupHeaderColor}',
+        );
+        // The focus ring around a group header still shows.
+        expect(
+          ratio(grid.focusColor, grid.groupHeaderColor),
+          greaterThanOrEqualTo(3),
+          reason: '${grid.groupHeaderColor}',
+        );
+      }
     });
   });
 }
