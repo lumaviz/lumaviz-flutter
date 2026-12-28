@@ -41,7 +41,7 @@ Memory that Lumaviz keeps, per component:
 
 | Component | Keeps | 1M rows or points |
 | --- | --- | --- |
-| Grid, fixed rows | View order as an `Int32List` (only once sorted or filtered), plus visible cells | 4 MB + O(viewport) |
+| Grid, fixed rows | View order as an `Int32List` (only once sorted, filtered or grouped), plus visible cells | 4 MB + O(viewport) |
 | Grid, content-sized rows | The above, plus measured heights as a `Float64List` | +8 MB |
 | Chart, columns | Nothing: it reads the app's typed lists | O(pixel width) |
 | Chart, mapped list | Nothing by default: see the open questions | O(pixel width) |
@@ -77,7 +77,7 @@ LvDataGrid.indexed(
 ```
 
 - **Changes** go through an `LvGridController`: `rowsInserted(index, count)`, `rowsRemoved(index, count)`, `rowChanged(index)` and `reset()`. The grid never diffs whole lists.
-- **Sort, filter and group** return a view order as an `Int32List`, computed off the UI isolate. The app's list is never copied or reordered. For numeric keys, only the key column is sent to the isolate, as transferable typed data. String keys are sent as strings above a size threshold (open question 3). Filters that compare a value (a number or date range, a set of values, blanks) are tested as the values are read on the UI isolate, in chunks between frames: one comparison costs less than sending the value. Text filters and searches are matched off the UI isolate above the same threshold.
+- **Sort, filter and group** return a view order as an `Int32List`, computed off the UI isolate. The app's list is never copied or reordered. For numeric keys, only the key column is sent to the isolate, as transferable typed data. String keys are sent as strings above a size threshold (open question 3). Filters that compare a value (a number or date range, a set of values, blanks) are tested as the values are read on the UI isolate, in chunks between frames: one comparison costs less than sending the value. Text filters and searches are matched off the UI isolate above the same threshold. Grouping reads the group column once on the UI isolate, in chunks, hashes the values into groups, sorts only the distinct values, and places the rows group by group with a counting sort; each group's header row is a negative entry in the same `Int32List`, so collapsing or expanding a group rebuilds the order in O(n) without reading values again.
 - **Measured row heights** follow the data row, not the screen position, so a sort keeps them (ADR-0003).
 
 #### Charts

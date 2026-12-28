@@ -201,10 +201,11 @@ final class LvGridColumn<R, V> {
   }
 }
 
-enum _MarkShape { up, down, funnel }
+enum _MarkShape { up, down, right, funnel }
 
 /// A small mark after a header's label: a triangle that points up for an
 /// ascending sort and down for a descending one, or a funnel for a filter.
+/// Group headers point it right when collapsed and down when expanded.
 class _HeaderMark extends LeafRenderObjectWidget {
   const _HeaderMark({
     required this.shape,
@@ -300,6 +301,13 @@ class _RenderHeaderMark extends RenderBox {
             ..lineTo(x + w, top)
             ..lineTo(x + w / 2, top + h);
         }
+      case _MarkShape.right:
+        final double h = size.height;
+        final double left = x + (w - w * 0.7) / 2;
+        path
+          ..moveTo(left, offset.dy)
+          ..lineTo(left + w * 0.7, offset.dy + h / 2)
+          ..lineTo(left, offset.dy + h);
       case _MarkShape.funnel:
         // A wide top narrowing to a stem.
         final double top = offset.dy;

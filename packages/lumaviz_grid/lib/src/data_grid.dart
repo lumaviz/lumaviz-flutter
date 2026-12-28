@@ -14,6 +14,7 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 part 'column.dart';
 part 'controller.dart';
 part 'filter.dart';
+part 'group.dart';
 part 'keys.dart';
 part 'render_grid.dart';
 part 'row_heights.dart';
@@ -187,6 +188,10 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   /// The data row with keyboard focus, -1 for the header, or `null` before
   /// the grid has had focus.
   int? _focusRow;
+
+  /// The group whose header row has keyboard focus, in place of
+  /// [_focusRow].
+  _GroupKey? _focusGroup;
   int _focusColumn = 0;
 
   /// The data row a Shift selection reaches back to.
@@ -199,6 +204,9 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   Int32List? _reverseFor;
   Int32List? _reverse;
 
+  // The display position of each group's header row, made with _reverse.
+  Int32List? _headerPositions;
+
   /// While sorted or filtered: the data row shown at each position.
   Int32List? _order;
 
@@ -209,6 +217,12 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   /// The sort and the filters [_order] was, or is being, computed for.
   LvGridSort? _appliedSort;
   int _appliedFilters = 0;
+  int _appliedCollapse = 0;
+
+  /// While grouped: the groups [_order] shows, and whether rows have come
+  /// or gone since they were made.
+  _Groups? _groups;
+  bool _groupsStale = false;
 
   /// Counts sorts and filters started, so a late result is dropped.
   int _generation = 0;
@@ -318,6 +332,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         final Int32List? order = _order;
         if (order != null) {
           _order = changes.fold<Int32List>(order, _patchOrder);
+          _groupsStale = true;
           for (final _RowChange change in changes) {
             _orderRows += switch (change.kind) {
               _ChangeKind.insert => change.count,
@@ -336,7 +351,42 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         _controller._filterVersion != _appliedFilters) {
       _scheduleRefresh();
     }
+    if (_controller._collapseVersion != _appliedCollapse) {
+      _appliedCollapse = _controller._collapseVersion;
+      final _Groups? groups = _groups;
+      if (groups != null && !_groupsStale) {
+        // Collapsing and expanding need no regrouping.
+        _order = groups.display(
+          _controller._collapsedByDefault,
+          _controller._toggled,
+        );
+        _focusOntoHeader(groups);
+      } else if (_controller._groupedBy != null) {
+        _scheduleRefresh();
+      }
+    }
     setState(() {});
+  }
+
+  /// When the row with focus is in a group that collapsed, focus goes to
+  /// the group's header row.
+  void _focusOntoHeader(_Groups groups) {
+    final int? row = _focusRow;
+    if (_focusGroup != null || row == null || row < 0) return;
+    final int at = groups.rows.indexOf(row);
+    if (at < 0) return;
+    int lo = 0;
+    int hi = groups.length - 1;
+    while (lo < hi) {
+      final int mid = (lo + hi + 1) >> 1;
+      if (groups.starts[mid] <= at) {
+        lo = mid;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    final Object? value = groups.valueOf(lo);
+    if (_controller.isGroupCollapsed(value)) _focusGroup = _GroupKey(value);
   }
 
   /// Where data row [row] is after [change]. When it is removed, the row
@@ -373,7 +423,10 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
 
   /// Whether rows are sorted or filtered, so the grid shows them through
   /// an order.
-  bool get _reordered => _controller.sort != null || _controller._filtering;
+  bool get _reordered =>
+      _controller.sort != null ||
+      _controller._filtering ||
+      _controller._groupedBy != null;
 
   /// Brings [_order] to the current row count when rows came or went
   /// without a word of which: rows past the end drop out, and new rows go
@@ -457,8 +510,11 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     }
 
     Int32List? order = kept;
+    final String? groupId = controller._groupedBy;
+    final int groupColumn = groupId == null ? -1 : columnOf(groupId);
     final int column = sort == null ? -1 : columnOf(sort.columnId);
-    if (column >= 0) {
+    // Sorted by the group column, the groups take the sort's direction.
+    if (column >= 0 && column != groupColumn) {
       final Object? Function(int row) read = _reader(column);
       final Int32List? rows = kept;
       final Int32List? sorted = await _sortOrder(
@@ -471,8 +527,46 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       if (sorted == null || cancelled()) return;
       order = rows == null ? sorted : _gather(rows, sorted);
     }
-    if (order == null && _order == null) return;
+
+    if (groupColumn >= 0) {
+      final _Groups? groups = await _groupRows(
+        columnId: groupId!,
+        rows: order,
+        rowCount: rowCount,
+        valueAt: _reader(groupColumn),
+        ascending: column != groupColumn || sort!.ascending,
+        cancelled: cancelled,
+        compare: columns[groupColumn]._comparator,
+      );
+      if (groups == null || cancelled()) return;
+      setState(() {
+        final _GroupKey? focus = _focusGroup;
+        if (focus != null && groups.groupOf(focus.value) == null) {
+          // The group with focus is gone: focus goes to the first row.
+          _focusGroup = groups.length > 0 ? _GroupKey(groups.valueOf(0)) : null;
+          if (groups.length == 0) _focusRow = -1;
+        }
+        _groups = groups;
+        _groupsStale = false;
+        _appliedCollapse = controller._collapseVersion;
+        _order = groups.display(
+          controller._collapsedByDefault,
+          controller._toggled,
+        );
+        _orderRows = rowCount;
+      });
+      return;
+    }
+    if (order == null && _order == null && _groups == null) return;
     setState(() {
+      if (_focusGroup != null) {
+        // The group's header row is gone: focus goes to the first row.
+        _focusGroup = null;
+        _focusRow = order == null
+            ? (rowCount > 0 ? 0 : -1)
+            : (order.isEmpty ? -1 : order[0]);
+      }
+      _groups = null;
       _order = order;
       _orderRows = rowCount;
     });
@@ -499,8 +593,8 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     final bool shown =
         _focusNode.hasFocus &&
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
-    if (shown && _focusRow == null) {
-      _focusRow = _shownCount > 0 ? _rowAt(0) : -1;
+    if (shown && _focusRow == null && _focusGroup == null) {
+      _setFocus(_shownCount > 0 ? 0 : -1);
       _focusColumn = 0;
     }
     if (shown != _ringShown) setState(() => _ringShown = shown);
@@ -513,9 +607,35 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   /// How many rows are shown.
   int get _shownCount => _shownOrder?.length ?? _rowCount;
 
+  /// The data row at display [position]; `-(g + 1)` for the header row of
+  /// group `g`.
   int _rowAt(int position) {
     final Int32List? order = _shownOrder;
     return order == null ? position : order[position];
+  }
+
+  /// Puts focus on the row at display [position], -1 for the header.
+  void _setFocus(int position) {
+    final int row = position < 0 ? -1 : _rowAt(position);
+    final _Groups? groups = _groups;
+    if (position >= 0 && row < 0 && groups != null) {
+      _focusGroup = _GroupKey(groups.valueOf(-row - 1));
+    } else {
+      _focusGroup = null;
+      _focusRow = row;
+    }
+  }
+
+  /// The display position of the header row of the group of [value], or
+  /// -1.
+  int _headerPositionOf(Object? value) {
+    final int? group = _groups?.groupOf(value);
+    if (group == null || _shownOrder == null) return -1;
+    _positionOf(0); // brings _headerPositions up to date
+    final Int32List? positions = _headerPositions;
+    return positions == null || group >= positions.length
+        ? -1
+        : positions[group];
   }
 
   /// The display position of data row [row], or -1 when a filter hides it.
@@ -525,18 +645,33 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     if (!identical(order, _reverseFor) || _reverse!.length != _rowCount) {
       final Int32List reverse = Int32List(_rowCount)
         ..fillRange(0, _rowCount, -1);
+      final int groups = _groups?.length ?? 0;
+      final Int32List headers = Int32List(groups)..fillRange(0, groups, -1);
       for (int i = 0; i < order.length; i++) {
-        reverse[order[i]] = i;
+        final int entry = order[i];
+        if (entry >= 0) {
+          reverse[entry] = i;
+        } else if (-entry - 1 < groups) {
+          headers[-entry - 1] = i;
+        }
       }
       _reverse = reverse;
+      _headerPositions = headers;
       _reverseFor = order;
     }
-    return _reverse![row];
+    return row < _reverse!.length ? _reverse![row] : -1;
   }
 
   /// The display position with focus: -1 for the header, or `null`. When a
-  /// filter hides the row with focus, focus is on the first row.
+  /// filter or a collapsed group hides the row with focus, focus is on the
+  /// first row.
   int? get _focusPosition {
+    final _GroupKey? group = _focusGroup;
+    if (group != null) {
+      final int position = _headerPositionOf(group.value);
+      if (position >= 0) return position;
+      return _shownCount == 0 ? -1 : 0; // the group is gone
+    }
     final int? row = _focusRow;
     if (row == null) return null;
     if (row < 0 || _shownCount == 0) return -1;
@@ -632,16 +767,23 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     position = position.clamp(lowest, shown - 1);
     column = column.clamp(0, columns - 1);
     setState(() {
-      _focusRow = position < 0 ? -1 : _rowAt(position);
+      _setFocus(position);
       _focusColumn = column;
     });
     if (extend && position >= 0) _extendTo(position);
-    _reveal(position, column);
+    // A group's header row doesn't scroll sideways.
+    _reveal(position, _focusGroup == null ? column : -1);
   }
 
   void _onMove(_MoveIntent intent) {
     final int? position = _focusPosition;
     if (position == null) return _focusAt(0, 0);
+    final _GroupKey? group = _focusGroup;
+    if (group != null && intent.rows == 0) {
+      // Left collapses a group, Right expands it.
+      _controller.setGroupCollapsed(group.value, intent.columns < 0);
+      return;
+    }
     _focusAt(
       position + intent.rows,
       _focusColumn + intent.columns,
@@ -682,6 +824,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     final int? position = _focusPosition;
     if (position == null) return;
     if (position < 0) return _sortByFocused();
+    if (_focusGroup != null) return _toggleFocusedGroup();
     final LvGridSelectionBehavior? selection = widget.selection;
     if (selection == null) return;
     final int row = _rowAt(position);
@@ -691,6 +834,15 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       _controller.setSelected(row, !_controller.isSelected(row));
     }
     _rangeAnchor = row;
+  }
+
+  void _toggleFocusedGroup() {
+    final _GroupKey? group = _focusGroup;
+    if (group == null) return;
+    _controller.setGroupCollapsed(
+      group.value,
+      !_controller.isGroupCollapsed(group.value),
+    );
   }
 
   void _sortByFocused() {
@@ -707,10 +859,12 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     if (selection == null) return;
     final int row = _rowAt(position);
     if (selection.mode == LvGridSelectionMode.single) {
+      if (row < 0) return; // a group's header row
       _controller.selectRows(<int>[row]);
       _rangeAnchor = row;
       return;
     }
+    if (row < 0 && _rangeAnchor == null) return;
     final int anchor = _rangeAnchor ?? row;
     _rangeAnchor = anchor;
     int from = _positionOf(math.min(anchor, _rowCount - 1));
@@ -721,7 +875,8 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       _controller.selectRange(start, end + 1);
     } else {
       _controller.selectRows(<int>[
-        for (int p = start; p <= end; p++) _rowAt(p),
+        for (int p = start; p <= end; p++)
+          if (_rowAt(p) >= 0) _rowAt(p),
       ]);
     }
   }
@@ -753,9 +908,10 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     _focusNode.requestFocus();
     final int row = _rowAt(position);
     setState(() {
-      _focusRow = row;
+      _setFocus(position);
       _focusColumn = column;
     });
+    if (_focusGroup != null) return _toggleFocusedGroup();
     final LvGridSelectionBehavior? selection = widget.selection;
     if (selection == null) return;
     final HardwareKeyboard keys = HardwareKeyboard.instance;
@@ -792,10 +948,22 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     // way).
     final Int32List? order = _shownOrder;
     final int shownCount = order?.length ?? rowCount;
-    if (controller._shownRows.value != shownCount) {
+    final _Groups? groups = order == null ? null : _groups;
+    // Labels come from the column the groups were made for: the
+    // controller may already name another one.
+    final LvGridColumn<R, Object?>? groupColumn = groups == null
+        ? null
+        : columns
+              .where((LvGridColumn<R, Object?> c) => c.id == groups.columnId)
+              .firstOrNull;
+    // Data rows that pass, collapsed or not; group header rows don't count.
+    final int passing = groups?.rows.length ?? shownCount;
+    if (controller._shownRows.value != passing) {
       WidgetsBinding.instance.addPostFrameCallback((Duration _) {
         if (mounted && identical(controller, _controller)) {
-          controller._shownRows.value = _shownCount;
+          final Int32List? now = _shownOrder;
+          controller._shownRows.value =
+              (now == null ? null : _groups)?.rows.length ?? _shownCount;
         }
       });
     }
@@ -835,6 +1003,23 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
           }
           final int position = vicinity.yIndex - 1;
           final int row = order == null ? position : order[position];
+          if (row < 0) {
+            // A group's header row, at column 0 only.
+            if (groups == null || -row - 1 >= groups.length) {
+              return const SizedBox.shrink();
+            }
+            final int group = -row - 1;
+            final Object? key = groups.valueOf(group);
+            final String? text = groupColumn?._textOf(key);
+            final bool collapsed = controller.isGroupCollapsed(key);
+            return _buildGroupHeader(
+              theme,
+              label: text == null || text.isEmpty ? '(blank)' : text,
+              count: groups.countOf(group),
+              collapsed: collapsed,
+              onToggle: () => controller.setGroupCollapsed(key, !collapsed),
+            );
+          }
           final Object? value = rows != null
               ? column._valueOf(rows[row])
               : cellValue!(row, vicinity.xIndex);
@@ -861,7 +1046,10 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       order: order,
       selectedAt: selection == null
           ? null
-          : (int p) => controller.isSelected(order == null ? p : order[p]),
+          : (int p) {
+              final int row = order == null ? p : order[p];
+              return row >= 0 && controller.isSelected(row);
+            },
       focusPosition: _ringShown ? _focusPosition : null,
       focusColumn: _focusColumn,
     );
@@ -877,16 +1065,21 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
             _onSelect,
             enabled: () =>
                 _focusPosition == -1 ||
+                _focusGroup != null ||
                 (selection != null && _focusPosition != null),
           ),
           _ActivateIntent: _GridAction<_ActivateIntent>(
-            (_ActivateIntent _) => _sortByFocused(),
-            enabled: () => _focusPosition == -1,
+            (_ActivateIntent _) =>
+                _focusGroup != null ? _toggleFocusedGroup() : _sortByFocused(),
+            enabled: () => _focusPosition == -1 || _focusGroup != null,
           ),
           _SelectAllIntent: _GridAction<_SelectAllIntent>(
             (_SelectAllIntent _) => _shownOrder == null
                 ? controller.selectRange(0, _rowCount)
-                : controller.selectRows(_shownOrder!),
+                : controller.selectRows(<int>[
+                    for (final int row in _shownOrder!)
+                      if (row >= 0) row,
+                  ]),
             enabled: () => selection?.mode == LvGridSelectionMode.multiple,
           ),
           _ClearSelectionIntent: _GridAction<_ClearSelectionIntent>(

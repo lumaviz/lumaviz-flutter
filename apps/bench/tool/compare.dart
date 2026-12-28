@@ -47,6 +47,10 @@ const List<String> _sorts = <String>[
   'filter_number',
   'filter_text',
   'search',
+  'group_kinds_100k',
+  'group_text_100k',
+  'group_kinds',
+  'group_text',
 ];
 
 Map<String, Map<String, dynamic>> _load(File file) {
@@ -128,7 +132,7 @@ void main(List<String> args) {
 
   if (names.any((String c) => _sorts.any((String s) => runs[c]![s] != null))) {
     print(
-      '\nSort and filter, from the call to the frame that shows it: wall ms / '
+      '\nSort, filter and group, from the call to the frame that shows it: wall ms / '
       'longest '
       'gap between frames ms (vsync period in brackets):\n',
     );

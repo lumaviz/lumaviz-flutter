@@ -137,8 +137,10 @@ final class _RowHeights {
     _dirty = false;
   }
 
-  /// The data row's measured height, or [_least].
+  /// The data row's measured height, or [_least]. A group's header row
+  /// (a negative entry) is always [_least] tall.
   double _heightOf(int row) {
+    if (row < 0) return _least;
     final double h = _byRow[row];
     return h > _least ? h : _least;
   }
@@ -152,7 +154,7 @@ final class _RowHeights {
   static Int32List _reverse(Int32List order, int rows) {
     final Int32List out = Int32List(rows)..fillRange(0, rows, -1);
     for (int i = 0; i < order.length; i++) {
-      out[order[i]] = i;
+      if (order[i] >= 0) out[order[i]] = i;
     }
     return out;
   }
@@ -190,6 +192,7 @@ final class _RowHeights {
   /// returns how much taller it got.
   double setHeight(int position, double height) {
     final int row = _order == null ? position : _order![position];
+    if (row < 0) return 0; // a group's header row keeps its height
     final double before = heightAt(position);
     _byRow[row] = height;
     final double delta = (height > _least ? height : _least) - before;

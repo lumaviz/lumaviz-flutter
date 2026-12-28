@@ -373,6 +373,7 @@ final class LvGridThemeData {
     this.cellPadding = const EdgeInsetsDirectional.symmetric(horizontal: 12),
     this.selectionColor = const Color(0x260072B2),
     this.focusColor = const Color(0xFF0072B2),
+    this.groupHeaderColor = const Color(0xFFE5E7EB),
   });
 
   /// The background of the header row.
@@ -405,6 +406,9 @@ final class LvGridThemeData {
   /// The colour of the ring around the cell that has keyboard focus.
   final Color focusColor;
 
+  /// The background of a group's header row, under [headerTextStyle].
+  final Color groupHeaderColor;
+
   /// A copy with the given fields replaced.
   LvGridThemeData copyWith({
     Color? headerColor,
@@ -416,6 +420,7 @@ final class LvGridThemeData {
     EdgeInsetsGeometry? cellPadding,
     Color? selectionColor,
     Color? focusColor,
+    Color? groupHeaderColor,
   }) => LvGridThemeData(
     headerColor: headerColor ?? this.headerColor,
     headerTextStyle: headerTextStyle ?? this.headerTextStyle,
@@ -426,6 +431,7 @@ final class LvGridThemeData {
     cellPadding: cellPadding ?? this.cellPadding,
     selectionColor: selectionColor ?? this.selectionColor,
     focusColor: focusColor ?? this.focusColor,
+    groupHeaderColor: groupHeaderColor ?? this.groupHeaderColor,
   );
 
   /// Interpolates between [a] and [b], for animated theme changes.
@@ -441,6 +447,7 @@ final class LvGridThemeData {
       cellPadding: EdgeInsetsGeometry.lerp(a.cellPadding, b.cellPadding, t)!,
       selectionColor: Color.lerp(a.selectionColor, b.selectionColor, t)!,
       focusColor: Color.lerp(a.focusColor, b.focusColor, t)!,
+      groupHeaderColor: Color.lerp(a.groupHeaderColor, b.groupHeaderColor, t)!,
     );
   }
 
@@ -455,7 +462,8 @@ final class LvGridThemeData {
       other.dividerColor == dividerColor &&
       other.cellPadding == cellPadding &&
       other.selectionColor == selectionColor &&
-      other.focusColor == focusColor;
+      other.focusColor == focusColor &&
+      other.groupHeaderColor == groupHeaderColor;
 
   @override
   int get hashCode => Object.hash(
@@ -468,6 +476,7 @@ final class LvGridThemeData {
     cellPadding,
     selectionColor,
     focusColor,
+    groupHeaderColor,
   );
 }
 

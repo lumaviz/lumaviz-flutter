@@ -40,6 +40,12 @@ final class LvGridSort {
 /// keeps the rows that pass as an index array, sorts only those, and says
 /// how many there are in [shownRowCount].
 ///
+/// **Group.** [groupBy] groups the rows that pass by one column's values,
+/// under a header row each, which shows the value and how many rows the
+/// group holds. Groups start expanded; [setGroupCollapsed],
+/// [collapseAllGroups] and [expandAllGroups] change that, as do taps and
+/// keys on a group's header.
+///
 /// **Selection.** [selectedRows] holds data rows, so a sort keeps them.
 /// A filter keeps them too, even for rows it hides.
 /// The grid selects through taps and keys when it has an
@@ -65,11 +71,19 @@ class LvGridController extends ChangeNotifier {
   final List<_RowChange> _pending = <_RowChange>[];
   final _RowBits _selected = _RowBits();
   final Map<String, LvGridFilter> _filters = <String, LvGridFilter>{};
+  String? _groupedBy;
+  bool _collapsedByDefault = false;
+
+  /// The groups that are not as [_collapsedByDefault] says.
+  final Set<Object?> _toggled = <Object?>{};
+
+  /// Goes up whenever a group collapses or expands.
+  int _collapseVersion = 0;
   final ValueNotifier<int?> _shownRows = ValueNotifier<int?>(null);
   String _search = '';
   List<String> _terms = const <String>[];
 
-  /// Goes up whenever a filter or the search changes.
+  /// Goes up whenever a filter, the search or the grouping changes.
   int _filterVersion = 0;
 
   /// The current sort, or `null` for the data's own order.
@@ -133,8 +147,76 @@ class LvGridController extends ChangeNotifier {
 
   /// How many rows the grid shows once filtered: `null` until a grid has
   /// laid out with this controller. Updated after the frame that shows
-  /// them.
+  /// them. Grouped, it counts the data rows that pass, those in collapsed
+  /// groups too, and not the groups' header rows.
   ValueListenable<int?> get shownRowCount => _shownRows;
+
+  /// The column the rows are grouped by, or `null`.
+  String? get groupedBy => _groupedBy;
+
+  /// Groups the rows by the values of the column [columnId], one level
+  /// deep. Groups are ordered by value, as an ascending sort of that column
+  /// would order them (descending while the grid is sorted that way by
+  /// it), with blank cells in a last group; rows keep the grid's sort
+  /// within their group. Every group starts expanded.
+  void groupBy(String columnId) {
+    if (_groupedBy == columnId) return;
+    _groupedBy = columnId;
+    _collapsedByDefault = false;
+    _toggled.clear();
+    _filterChanged();
+  }
+
+  /// Shows the rows ungrouped.
+  void clearGroup() {
+    if (_groupedBy == null) return;
+    _groupedBy = null;
+    _collapsedByDefault = false;
+    _toggled.clear();
+    _filterChanged();
+  }
+
+  /// Whether the group of [value] is collapsed: its header shows, its rows
+  /// don't. [value] is the group's value as the column reads it, and
+  /// `null` for the group of blank cells.
+  bool isGroupCollapsed(Object? value) =>
+      _collapsedByDefault != _toggled.contains(_groupKey(value));
+
+  /// Collapses or expands the group of [value].
+  void setGroupCollapsed(Object? value, bool collapsed) {
+    if (isGroupCollapsed(value) == collapsed) return;
+    final Object? key = _groupKey(value);
+    if (collapsed == _collapsedByDefault) {
+      _toggled.remove(key);
+    } else {
+      _toggled.add(key);
+    }
+    _collapseChanged();
+  }
+
+  /// Collapses every group, those to come included.
+  void collapseAllGroups() {
+    if (_collapsedByDefault && _toggled.isEmpty) return;
+    _collapsedByDefault = true;
+    _toggled.clear();
+    _collapseChanged();
+  }
+
+  /// Expands every group, those to come included.
+  void expandAllGroups() {
+    if (!_collapsedByDefault && _toggled.isEmpty) return;
+    _collapsedByDefault = false;
+    _toggled.clear();
+    _collapseChanged();
+  }
+
+  /// Blank values share one group, as the grid makes them.
+  static Object? _groupKey(Object? value) => _isBlank(value) ? null : value;
+
+  void _collapseChanged() {
+    _collapseVersion++;
+    notifyListeners();
+  }
 
   /// Whether a filter or a search may hide rows.
   bool get _filtering => _filters.isNotEmpty || _terms.isNotEmpty;

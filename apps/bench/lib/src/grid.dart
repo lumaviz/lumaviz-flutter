@@ -60,6 +60,12 @@ class GridFeed {
   /// Whether the grid has read [watchRow] since the scenario started.
   bool seen = false;
 
+  /// While true, the name column holds one of 12 words, the same for 50
+  /// rows at a time, as a status column would: what the group scenario
+  /// groups by. The columns stay the same, so the other scenarios compare
+  /// with runs from before it.
+  bool kinds = false;
+
   late final List<LvGridColumn<int, Object?>> columns =
       <LvGridColumn<int, Object?>>[
         const LvGridColumn<int, int>(id: 'id', label: 'Id', width: 90),
@@ -87,6 +93,10 @@ class GridFeed {
       '${_words[(row * 7 + row ~/ 13 + 5) % _words.length]} '
       '${((row + 40503) * 2654435761) & 0xFFFFF}';
 
+  /// The name column's value while [kinds] is set. The first kind in
+  /// order, 'alpha', starts at row 150, off the screen at the top.
+  static String kindOf(int row) => _words[((row ~/ 50) * 7 + 3) % 12];
+
   /// Column [column]'s value at [row]: the y column, read at an offset.
   double numberOf(int row, int column) =>
       series.ys[(row + column * 104729) % series.length];
@@ -95,7 +105,7 @@ class GridFeed {
     if (column == 0 && row == watchRow) seen = true;
     return switch (column) {
       0 => row,
-      kGridTextColumn => nameOf(row),
+      kGridTextColumn => kinds ? kindOf(row) : nameOf(row),
       _ => numberOf(row, column),
     };
   }
