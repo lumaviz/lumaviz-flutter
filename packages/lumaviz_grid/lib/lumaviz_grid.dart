@@ -13,9 +13,11 @@ export 'src/data_grid.dart'
     show
         LvDataGrid,
         LvGridCellBuilder,
+        LvGridCellEdit,
         LvGridCellValue,
         LvGridColumn,
         LvGridController,
+        LvGridEditorBuilder,
         LvGridFilter,
         LvGridHeaderGroup,
         LvGridRowSizing,

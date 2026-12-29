@@ -96,14 +96,34 @@ class GridFeed {
   /// with runs from before it.
   bool kinds = false;
 
-  late final List<LvGridColumn<int, Object?>> columns =
+  late final List<LvGridColumn<int, Object?>> columns = _columns(edits: false);
+
+  /// Whether every column takes edits: true for the editable scroll
+  /// scenario only.
+  final ValueNotifier<bool> editable = ValueNotifier<bool>(false);
+
+  /// [columns], each with an `onCommit` that stores nothing: what an
+  /// editable grid adds to every cell it builds.
+  late final List<LvGridColumn<int, Object?>> editableColumns = _columns(
+    edits: true,
+  );
+
+  static void _store(int row, Object? value) {}
+
+  List<LvGridColumn<int, Object?>> _columns({required bool edits}) =>
       <LvGridColumn<int, Object?>>[
-        const LvGridColumn<int, int>(id: 'id', label: 'Id', width: 90),
+        LvGridColumn<int, int>(
+          id: 'id',
+          label: 'Id',
+          width: 90,
+          onCommit: edits ? _store : null,
+        ),
         LvGridColumn<int, String>(
           id: 'name',
           label: 'Name',
           width: contentRows ? 110 : 170,
           maxLines: contentRows ? 2 : 1,
+          onCommit: edits ? _store : null,
         ),
         for (int c = 2; c < kGridColumns; c++)
           LvGridColumn<int, double>(
@@ -112,6 +132,7 @@ class GridFeed {
             width: 110,
             alignment: AlignmentDirectional.centerEnd,
             formatter: const LvNumberFormatter(decimals: 2),
+            onCommit: edits ? _store : null,
           ),
       ];
 
@@ -196,12 +217,13 @@ class BenchGrid extends StatelessWidget {
       feed.rows,
       feed.frozenRows,
       feed.headerGroups,
+      feed.editable,
     ]),
     builder: (BuildContext context, Widget? _) => LvDataGrid<int>.indexed(
       rowCount: feed.rows.value,
       frozenRows: feed.frozenRows.value,
       headerGroups: feed.headerGroups.value,
-      columns: feed.columns,
+      columns: feed.editable.value ? feed.editableColumns : feed.columns,
       cellValue: feed.cellValue,
       controller: feed.controller,
       verticalController: feed.vertical,

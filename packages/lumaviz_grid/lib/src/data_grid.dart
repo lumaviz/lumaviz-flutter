@@ -20,6 +20,7 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 
 part 'column.dart';
 part 'controller.dart';
+part 'edit.dart';
 part 'filter.dart';
 part 'group.dart';
 part 'header_group.dart';
@@ -44,9 +45,9 @@ typedef LvGridCellValue = Object? Function(int row, int column);
 /// area, and keeps nothing per row.
 ///
 /// The header row stays on top while the rows scroll, with [headerGroups]
-/// stacked above it, the first
-/// [frozenRows] rows stay under it, and the first [pinnedColumns] columns
-/// stay at the start while the others scroll sideways. Rows are [rowHeight] tall, or, with [LvGridRowSizing.content],
+/// stacked above it, the first [frozenRows] rows stay under it, and the
+/// first [pinnedColumns] columns stay at the start while the others scroll
+/// sideways. Rows are [rowHeight] tall, or, with [LvGridRowSizing.content],
 /// as tall as their content: heights are kept per data row, so a sort keeps
 /// them, and every lookup stays O(log n) at a million rows.
 ///
@@ -59,6 +60,11 @@ typedef LvGridCellValue = Object? Function(int row, int column);
 /// cell, and from the first row up to the header, where Space or Enter
 /// sorts; Home, End, Page Up and Page Down jump, and the cell with focus
 /// scrolls into view with a ring around it.
+///
+/// A column with an [LvGridColumn.onCommit] is editable: a double-click,
+/// Enter, F2 or typing on a cell opens an editor in it, and the value the
+/// user commits goes to the app to store. The grid then reads the row
+/// again; it never writes to the data.
 ///
 /// When the rows change in place, tell the grid through an
 /// [LvGridController], which also holds the sort, the filters and the
@@ -279,6 +285,14 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   int? _dropEdge;
   List<LvGridHeaderGroup>? _viewGroups;
 
+  /// The cell being edited.
+  _Edit? _edit;
+
+  /// The data row and column of the last tap on an editable cell, while a
+  /// second tap there would make a double tap.
+  (int, String)? _lastTap;
+  Timer? _tapTimer;
+
   ScrollController get _vertical =>
       widget.verticalController ?? (_ownVertical ??= ScrollController());
   ScrollController get _horizontal =>
@@ -324,6 +338,15 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
             !listEquals(_columnShape(oldWidget), _columnShape(widget)))) {
       _heights.forgetAll();
     }
+    // Fewer rows, without a word to the controller: an edit past the end
+    // has lost its row.
+    final _Edit? edit = _edit;
+    if (edit != null && edit.row >= _rowCount) {
+      _edit = null;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (Duration _) => edit.dispose(),
+      );
+    }
     if (widget.verticalController != null && _ownVertical != null) {
       _ownVertical!.dispose();
       _ownVertical = null;
@@ -337,6 +360,8 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   @override
   void dispose() {
     FocusManager.instance.removeHighlightModeListener(_onHighlightMode);
+    _tapTimer?.cancel();
+    _edit?.dispose();
     _focusNode.dispose();
     _controller.removeListener(_onControllerChanged);
     _ownController?.dispose();
@@ -360,6 +385,17 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     for (final _RowChange change in changes) {
       _focusRow = _shiftRow(_focusRow, change);
       _rangeAnchor = _shiftRow(_rangeAnchor, change);
+      final _Edit? edit = _edit;
+      if (edit == null) continue;
+      // An edit ends with its row.
+      if (change.kind == _ChangeKind.reset ||
+          (change.kind == _ChangeKind.remove &&
+              edit.row >= change.index &&
+              edit.row < change.index + change.count)) {
+        _cancelEdit(refocus: edit.focus.hasFocus);
+      } else {
+        edit.row = _shiftRow(edit.row, change)!;
+      }
     }
     if (widget.rowSizing == LvGridRowSizing.content) {
       for (final _RowChange change in changes) {
@@ -1237,10 +1273,30 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
 
   void _onTapUp(TapUpDetails details) {
     final (int, int)? cell = _cellAt(details.localPosition);
+    final _Edit? edit = _edit;
+    if (edit != null) {
+      // A tap elsewhere commits the open edit first. One that is not
+      // accepted keeps the editor open.
+      final bool onEdit =
+          cell != null &&
+          _rowAt(cell.$1) == edit.row &&
+          _columnView.columns[cell.$2].id == edit.columnId;
+      if (onEdit || !_commitEdit()) return _resumeEdit();
+    }
     if (cell == null) return;
     final (int position, int column) = cell;
-    _focusNode.requestFocus();
     final int row = _rowAt(position);
+    final String id = _columnView.columns[column].id;
+    final bool second = row >= 0 && _lastTap == (row, id);
+    _tapTimer?.cancel();
+    _lastTap = null;
+    // A second tap on the cell edits it.
+    if (second && _startEdit(position, column)) return;
+    if (row >= 0 && _columnView.editable[column]) {
+      _lastTap = (row, id);
+      _tapTimer = Timer(kDoubleTapTimeout, () => _lastTap = null);
+    }
+    _focusNode.requestFocus();
     setState(() {
       _setFocus(position);
       _focusColumn = column;
@@ -1263,6 +1319,201 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       _controller.selectRows(<int>[row]);
       _rangeAnchor = row;
     }
+  }
+
+  /// The place of the column with [id] in the view, or -1.
+  int _placeOf(String id) => _columnView.columns.indexWhere(
+    (LvGridColumn<R, Object?> c) => c.id == id,
+  );
+
+  /// Whether the cell with keyboard focus is in an editable column.
+  bool get _focusEditable {
+    final int? position = _focusPosition;
+    final _ColumnView<R> view = _columnView;
+    if (position == null || position < 0 || _focusGroup != null) return false;
+    if (view.columns.isEmpty) return false;
+    return view.editable[_focusColumn.clamp(0, view.columns.length - 1)];
+  }
+
+  /// Starts editing the cell at display [position] and place [place], with
+  /// [typed] in place of its value. False when the cell is not editable, or
+  /// an open edit was not accepted.
+  bool _startEdit(int position, int place, {String? typed}) {
+    if (_edit != null && !_commitEdit(refocus: false)) {
+      _resumeEdit();
+      return false;
+    }
+    final _ColumnView<R> view = _columnView;
+    if (position < 0 ||
+        position >= _shownCount ||
+        place < 0 ||
+        place >= view.columns.length ||
+        !view.editable[place]) {
+      return false;
+    }
+    final int row = _rowAt(position);
+    if (row < 0) return false; // a group's header row
+    final LvGridColumn<R, Object?> column = view.columns[place];
+    if (typed != null && column._editorKind == _EditorKind.check) return false;
+    final List<R>? rows = widget.rows;
+    final Object? value = rows != null
+        ? column._valueOf(rows[row])
+        : widget.cellValue!(row, view.source[place]);
+    final _Edit edit = column._openEdit(row, value, typed: typed)
+      ..onCommit = (() => _commitEdit())
+      ..onCancel = _cancelEdit;
+    edit.focus.addListener(() => _onEditorFocus(edit));
+    _tapTimer?.cancel();
+    _lastTap = null;
+    setState(() {
+      _edit = edit;
+      _setFocus(position);
+      _focusColumn = place;
+    });
+    _reveal(position, place);
+    return true;
+  }
+
+  /// Shows the open edit, and gives its editor focus.
+  void _resumeEdit() {
+    final _Edit? edit = _edit;
+    if (edit == null) return;
+    edit
+      ..wantsFocus = true
+      ..focus.requestFocus();
+    final int position = _positionOf(edit.row);
+    final int place = _placeOf(edit.columnId);
+    if (position >= 0 && place >= 0) _reveal(position, place);
+  }
+
+  /// Starts editing data row [row]'s cell in the column with [id].
+  void _startEditOf(int row, String id) {
+    final int position = _positionOf(row);
+    final int place = _placeOf(id);
+    if (position >= 0 && place >= 0) _startEdit(position, place);
+  }
+
+  void _editFocused() {
+    final int? position = _focusPosition;
+    final int count = _columnView.columns.length;
+    if (position == null || count == 0) return;
+    _startEdit(position, _focusColumn.clamp(0, count - 1));
+  }
+
+  /// Commits the open edit, then moves focus [rows] rows down and [columns]
+  /// columns along. False when the value was not accepted: the editor stays
+  /// open with the message.
+  bool _commitEdit({int rows = 0, int columns = 0, bool refocus = true}) {
+    final _Edit? edit = _edit;
+    if (edit == null) return true;
+    final int place = _placeOf(edit.columnId);
+    if (place < 0) {
+      // The column went.
+      _closeEdit(edit, refocus: refocus);
+      return true;
+    }
+    final String? error = _columnView.columns[place]._commit(edit);
+    if (error != null) {
+      setState(() {
+        edit
+          ..error = error
+          ..rejections += 1;
+      });
+      return false;
+    }
+    _closeEdit(edit, refocus: refocus);
+    _controller.rowChanged(edit.row);
+    final int? position = _focusPosition;
+    if (refocus && (rows != 0 || columns != 0) && position != null) {
+      _focusAt(math.max(0, position + rows), _focusColumn + columns);
+    }
+    return true;
+  }
+
+  void _cancelEdit({bool refocus = true}) {
+    final _Edit? edit = _edit;
+    if (edit != null) _closeEdit(edit, refocus: refocus);
+  }
+
+  /// Closes [edit]'s editor, and gives focus back to the grid when
+  /// [refocus].
+  void _closeEdit(_Edit edit, {bool refocus = true}) {
+    setState(() => _edit = null);
+    if (refocus) _focusNode.requestFocus();
+    // The editor leaves the tree with the next frame.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (Duration _) => edit.dispose(),
+    );
+  }
+
+  /// Focus leaving the editor commits, and stays where it went.
+  void _onEditorFocus(_Edit edit) {
+    if (!mounted || edit.focus.hasFocus || !identical(_edit, edit)) return;
+    // Another window or app takes focus only for a while.
+    final AppLifecycleState? state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
+    if (!_commitEdit(refocus: false)) edit.wantsFocus = false;
+  }
+
+  /// An editor that left the tree, as its cell scrolled out of view,
+  /// commits like one that lost focus. Its row may only have moved, which
+  /// builds it again in the same frame.
+  void _onEditorGone(_Edit edit) {
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      if (!mounted || !identical(_edit, edit) || edit.mounted > 0) return;
+      if (!_commitEdit(refocus: false)) edit.wantsFocus = false;
+    });
+  }
+
+  /// Enter commits and moves down, Tab commits and moves along the row,
+  /// with Shift the other way, and Escape cancels.
+  KeyEventResult _onEditorKey(KeyEvent event) {
+    final _Edit? edit = _edit;
+    if (event is! KeyDownEvent || edit == null) return KeyEventResult.ignored;
+    // Enter also ends what an input method is composing.
+    if (edit.text?.value.composing.isValid ?? false) {
+      return KeyEventResult.ignored;
+    }
+    final bool back = HardwareKeyboard.instance.isShiftPressed;
+    final LogicalKeyboardKey key = event.logicalKey;
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      _commitEdit(rows: back ? -1 : 1);
+    } else if (key == LogicalKeyboardKey.tab) {
+      _commitEdit(columns: back ? -1 : 1);
+    } else if (key == LogicalKeyboardKey.escape) {
+      _cancelEdit();
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// Typing on a cell of an editable column edits it, with the text typed
+  /// in place of its value.
+  KeyEventResult _onGridKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent || !node.hasPrimaryFocus) {
+      return KeyEventResult.ignored;
+    }
+    final String? character = event.character;
+    // Space selects, and control characters are keys such as Enter.
+    if (character == null || character.isEmpty || character == ' ') {
+      return KeyEventResult.ignored;
+    }
+    final int code = character.codeUnitAt(0);
+    final HardwareKeyboard keys = HardwareKeyboard.instance;
+    if (code < 0x20 ||
+        code == 0x7F ||
+        keys.isControlPressed ||
+        keys.isMetaPressed ||
+        keys.isAltPressed ||
+        !_focusEditable) {
+      return KeyEventResult.ignored;
+    }
+    final int place = _focusColumn.clamp(0, _columnView.columns.length - 1);
+    return _startEdit(_focusPosition!, place, typed: character)
+        ? KeyEventResult.handled
+        : KeyEventResult.ignored;
   }
 
   /// Where the line showing a dragged column's new place goes, from the
@@ -1318,6 +1569,11 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
           columns.every((LvGridColumn<R, Object?> c) => c.value != null),
       'Every column of an LvDataGrid over rows needs a value function.',
     );
+    assert(
+      !columns.any((LvGridColumn<R, Object?> c) => c._missingEditor),
+      'An editable column of values other than String, num and bool needs '
+      'an editorBuilder.',
+    );
     // An order for another row count is out of date (a new one is on its
     // way).
     final Int32List? order = _shownOrder;
@@ -1361,6 +1617,9 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       vertical: _vertical,
       horizontal: _horizontal,
       delegate: TwoDimensionalChildBuilderDelegate(
+        // No cell is kept alive out of view: an editor that scrolls away
+        // commits, like one that loses focus.
+        addAutomaticKeepAlives: false,
         maxXIndex: columns.length - 1 + view.header.spans.length,
         maxYIndex: shownCount,
         builder: (BuildContext context, ChildVicinity vicinity) {
@@ -1435,12 +1694,37 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
               onToggle: () => controller.setGroupCollapsed(key, !collapsed),
             );
           }
+          final _Edit? edit = _edit;
+          if (edit != null && edit.row == row && edit.columnId == column.id) {
+            return _EditorFrame(
+              edit: edit,
+              theme: theme,
+              onKey: _onEditorKey,
+              onGone: _onEditorGone,
+              child: column._buildEditor(
+                context,
+                edit,
+                theme,
+                onSubmitted: () => _commitEdit(),
+                onToggle: () => setState(() => edit.value = edit.value != true),
+              ),
+            );
+          }
           final Object? value = rows != null
               ? column._valueOf(rows[row])
               : cellValue!(row, view.source[place]);
           final Widget cell = column._buildCell(context, value, row, theme);
-          if (selection == null) return cell;
-          return Semantics(selected: controller.isSelected(row), child: cell);
+          final bool editable = view.editable[place];
+          if (selection == null && !editable) return cell;
+          return Semantics(
+            selected: selection == null ? null : controller.isSelected(row),
+            customSemanticsActions: editable
+                ? <CustomSemanticsAction, VoidCallback>{
+                    _editAction: () => _startEditOf(row, column.id),
+                  }
+                : null,
+            child: cell,
+          );
         },
       ),
       columnWidths: view.widths,
@@ -1467,38 +1751,51 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
               final int row = order == null ? p : order[p];
               return row >= 0 && controller.isSelected(row);
             },
-      focusPosition: _ringShown ? _focusPosition : null,
+      // While a cell is edited, its editor has the ring.
+      focusPosition: _ringShown && _edit == null ? _focusPosition : null,
       focusColumn: _focusColumn,
       link: _link,
       dropX: _dropX,
     );
 
+    // While an editor has focus, keys are its own.
+    bool idle() => !(_edit?.focus.hasFocus ?? false);
     return Shortcuts(
       shortcuts: _gridShortcuts,
       child: Actions(
         actions: <Type, Action<Intent>>{
-          _MoveIntent: _GridAction<_MoveIntent>(_onMove),
-          _PageIntent: _GridAction<_PageIntent>(_onPage),
-          _EdgeIntent: _GridAction<_EdgeIntent>(_onEdge),
+          _MoveIntent: _GridAction<_MoveIntent>(_onMove, enabled: idle),
+          _PageIntent: _GridAction<_PageIntent>(_onPage, enabled: idle),
+          _EdgeIntent: _GridAction<_EdgeIntent>(_onEdge, enabled: idle),
           _SelectIntent: _GridAction<_SelectIntent>(
             _onSelect,
             enabled: () =>
-                _focusPosition == -1 ||
-                _focusGroup != null ||
-                (selection != null && _focusPosition != null),
+                idle() &&
+                (_focusPosition == -1 ||
+                    _focusGroup != null ||
+                    (selection != null && _focusPosition != null)),
           ),
           _ActivateIntent: _GridAction<_ActivateIntent>(
-            (_ActivateIntent _) =>
-                _focusGroup != null ? _toggleFocusedGroup() : _sortByFocused(),
-            enabled: () => _focusPosition == -1 || _focusGroup != null,
+            (_ActivateIntent _) => _focusGroup != null
+                ? _toggleFocusedGroup()
+                : _focusPosition == -1
+                ? _sortByFocused()
+                : _editFocused(),
+            enabled: () =>
+                idle() &&
+                (_focusPosition == -1 || _focusGroup != null || _focusEditable),
+          ),
+          _EditIntent: _GridAction<_EditIntent>(
+            (_EditIntent _) => _editFocused(),
+            enabled: () => idle() && _focusEditable,
           ),
           _MoveColumnIntent: _GridAction<_MoveColumnIntent>(
             (_MoveColumnIntent intent) => _moveFocused(intent.by),
-            enabled: () => _focusPosition != null,
+            enabled: () => idle() && _focusPosition != null,
           ),
           _ResizeColumnIntent: _GridAction<_ResizeColumnIntent>(
             (_ResizeColumnIntent intent) => _resizeFocused(intent.by),
-            enabled: () => _focusPosition != null,
+            enabled: () => idle() && _focusPosition != null,
           ),
           _SelectAllIntent: _GridAction<_SelectAllIntent>(
             (_SelectAllIntent _) => _shownOrder == null
@@ -1507,16 +1804,23 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
                     for (final int row in _shownOrder!)
                       if (row >= 0) row,
                   ]),
-            enabled: () => selection?.mode == LvGridSelectionMode.multiple,
+            enabled: () =>
+                idle() && selection?.mode == LvGridSelectionMode.multiple,
           ),
           _ClearSelectionIntent: _GridAction<_ClearSelectionIntent>(
-            (_ClearSelectionIntent _) => controller.clearSelection(),
-            enabled: () => selection != null && controller.selectedCount > 0,
+            (_ClearSelectionIntent _) =>
+                _edit != null ? _cancelEdit() : controller.clearSelection(),
+            // It also cancels an edit waiting out of view.
+            enabled: () =>
+                idle() &&
+                (_edit != null ||
+                    (selection != null && controller.selectedCount > 0)),
           ),
         },
         child: Focus(
           focusNode: _focusNode,
           onFocusChange: (bool _) => _updateRing(),
+          onKeyEvent: _onGridKey,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: _onTapUp,
@@ -1541,6 +1845,11 @@ final class _ColumnView<R> {
 
   /// Where the group headers go over the columns.
   final _HeaderLayout header;
+
+  /// Whether each column's cells are editable.
+  late final List<bool> editable = <bool>[
+    for (final LvGridColumn<R, Object?> c in columns) c._editorKind != null,
+  ];
 
   /// The widths of the columns whose cells size rows and may be as tall
   /// as they are narrow, by id. A default cell of one line is as tall at

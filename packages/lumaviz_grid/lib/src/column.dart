@@ -38,6 +38,9 @@ final class LvGridColumn<R, V> {
     this.reorderable = true,
     this.minWidth = 40,
     this.maxWidth = double.infinity,
+    this.onCommit,
+    this.validate,
+    this.editorBuilder,
   }) : assert(width > 0, 'A column must have a positive width.'),
        assert(maxLines == null || maxLines > 0),
        assert(minWidth > 0 && minWidth <= maxWidth);
@@ -116,7 +119,140 @@ final class LvGridColumn<R, V> {
   /// the column. [width] itself may be wider.
   final double maxWidth;
 
+  /// Makes the column's cells editable, and takes each edit that is
+  /// accepted: [row] is the row's index in the data, and [value] the new
+  /// value.
+  ///
+  /// Store the value where [value] (or the grid's `cellValue`) reads it.
+  /// The grid then reads the row again, as after
+  /// [LvGridController.rowChanged], so a sort, a filter, the groups and a
+  /// content-sized row follow the new value. The grid never writes to the
+  /// data itself.
+  ///
+  /// An edit starts with a double-click or double-tap on the cell, Enter or
+  /// F2 on the cell with keyboard focus, or by typing on it, which puts the
+  /// text typed in place of the value. Enter commits and moves focus down,
+  /// Tab commits and moves it along the row, and Escape cancels; focus
+  /// leaving the editor, or the editor scrolling out of view, commits. A
+  /// value that is not accepted waits with its message, and the next tap,
+  /// Enter or F2 on the grid brings its editor back. Columns of `String`, `int`, `double`,
+  /// `num` and `bool` values have a built-in editor, on one line; any other
+  /// type needs [editorBuilder].
+  final void Function(int row, V value)? onCommit;
+
+  /// Checks a value before it is committed: returns why it is not accepted,
+  /// which keeps the editor open with that message below the cell, or
+  /// `null` to accept it.
+  final String? Function(V value)? validate;
+
+  /// Builds the cell's editor in place of the built-in one. See
+  /// [LvGridEditorBuilder].
+  final LvGridEditorBuilder<V>? editorBuilder;
+
   bool get _searchable => searchable ?? <V>[] is List<String?>;
+
+  /// Whether the column is editable but has no editor for its values.
+  bool get _missingEditor => onCommit != null && _editorKind == null;
+
+  /// The editor this column's cells get, or `null` when they are not
+  /// editable.
+  _EditorKind? get _editorKind {
+    if (onCommit == null) return null;
+    if (editorBuilder != null) return _EditorKind.custom;
+    if (<V>[] is List<String?>) return _EditorKind.text;
+    if (<V>[] is List<num?>) return _EditorKind.number;
+    if (<V>[] is List<bool?>) return _EditorKind.check;
+    return null;
+  }
+
+  /// Starts editing the cell of data row [row] that holds [value], with
+  /// [typed] in place of the value.
+  _Edit _openEdit(int row, Object? value, {String? typed}) {
+    final _EditorKind kind = _editorKind!;
+    final V start = value as V;
+    final _Edit edit = _Edit(
+      row: row,
+      columnId: id,
+      kind: kind,
+      value: value,
+      typed: typed,
+      text: kind == _EditorKind.text || kind == _EditorKind.number
+          ? typed ?? (start == null ? '' : start.toString())
+          : null,
+    );
+    if (kind == _EditorKind.custom) {
+      edit.public = LvGridCellEdit<V>._(edit, start);
+    }
+    return edit;
+  }
+
+  /// Hands [edit]'s value to [onCommit], or says why it is not accepted.
+  String? _commit(_Edit edit) {
+    final V value;
+    switch (edit.kind) {
+      case _EditorKind.text:
+        value = edit.text!.text as V;
+      case _EditorKind.number:
+        final String text = edit.text!.text.trim();
+        final bool whole = <V>[] is List<int?>;
+        if (text.isEmpty) {
+          if (null is! V) {
+            return whole ? 'Enter a whole number' : 'Enter a number';
+          }
+          value = null as V;
+        } else {
+          final num? parsed = whole
+              ? int.tryParse(text)
+              : <V>[] is List<double?>
+              ? double.tryParse(text)
+              : num.tryParse(text);
+          if (parsed == null) {
+            return whole ? 'Enter a whole number' : 'Enter a number';
+          }
+          value = parsed as V;
+        }
+      case _EditorKind.check || _EditorKind.custom:
+        value = edit.value as V;
+    }
+    final String? problem = validate?.call(value);
+    if (problem != null) return problem;
+    onCommit!(edit.row, value);
+    return null;
+  }
+
+  /// The editor of [edit]'s cell, inside its frame.
+  Widget _buildEditor(
+    BuildContext context,
+    _Edit edit,
+    LvGridThemeData theme, {
+    required VoidCallback onSubmitted,
+    required VoidCallback onToggle,
+  }) {
+    switch (edit.kind) {
+      case _EditorKind.custom:
+        return editorBuilder!(context, edit.public! as LvGridCellEdit<V>);
+      case _EditorKind.check:
+        return _CheckEditor(
+          edit: edit,
+          theme: theme,
+          alignment: alignment,
+          onToggle: onToggle,
+        );
+      case _EditorKind.text || _EditorKind.number:
+        return _TextEditor(
+          edit: edit,
+          theme: theme,
+          alignment: alignment,
+          keyboardType: edit.kind == _EditorKind.text
+              ? TextInputType.text
+              : TextInputType.numberWithOptions(
+                  signed: true,
+                  decimal: <V>[] is! List<int?>,
+                ),
+          onSubmitted: onSubmitted,
+        );
+    }
+  }
 
   /// The width of the column when [LvGridController.columnWidths] gives it
   /// [set], or [width] when it gives none.

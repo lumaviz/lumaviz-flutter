@@ -77,6 +77,7 @@ LvDataGrid.indexed(
 ```
 
 - **Changes** go through an `LvGridController`: `rowsInserted(index, count)`, `rowsRemoved(index, count)`, `rowChanged(index)` and `reset()`. The grid never diffs whole lists.
+- **Edits** go back through the column: an editable column's `onCommit(row, value)` hands the app the accepted value, the app stores it, and the grid takes it as `rowChanged(row)`. The grid never writes to the app's data, and keeps nothing for an edit but the one cell being edited.
 - **Sort, filter and group** return a view order as an `Int32List`, computed off the UI isolate. The app's list is never copied or reordered. For numeric keys, only the key column is sent to the isolate, as transferable typed data. String keys are sent as strings above a size threshold (open question 3). Filters that compare a value (a number or date range, a set of values, blanks) are tested as the values are read on the UI isolate, in chunks between frames: one comparison costs less than sending the value. Text filters and searches are matched off the UI isolate above the same threshold. Grouping reads the group column once on the UI isolate, in chunks, hashes the values into groups, sorts only the distinct values, and places the rows group by group with a counting sort; each group's header row is a negative entry in the same `Int32List`, so collapsing or expanding a group rebuilds the order in O(n) without reading values again.
 - **Measured row heights** follow the data row, not the screen position, so a sort keeps them (ADR-0003).
 

@@ -34,9 +34,15 @@ class _SelectIntent extends Intent {
   const _SelectIntent();
 }
 
-/// Enter: on the header, sorts by the column with focus.
+/// Enter: on the header, sorts by the column with focus; on a cell of an
+/// editable column, edits it.
 class _ActivateIntent extends Intent {
   const _ActivateIntent();
+}
+
+/// F2: edits the cell with focus.
+class _EditIntent extends Intent {
+  const _EditIntent();
 }
 
 /// Moves the column with focus [by] places, on its side of the pinned
@@ -97,6 +103,7 @@ _gridShortcuts = <ShortcutActivator, Intent>{
   SingleActivator(LogicalKeyboardKey.space): _SelectIntent(),
   SingleActivator(LogicalKeyboardKey.enter): _ActivateIntent(),
   SingleActivator(LogicalKeyboardKey.numpadEnter): _ActivateIntent(),
+  SingleActivator(LogicalKeyboardKey.f2): _EditIntent(),
   SingleActivator(LogicalKeyboardKey.keyA, control: true): _SelectAllIntent(),
   SingleActivator(LogicalKeyboardKey.keyA, meta: true): _SelectAllIntent(),
   SingleActivator(LogicalKeyboardKey.escape): _ClearSelectionIntent(),
