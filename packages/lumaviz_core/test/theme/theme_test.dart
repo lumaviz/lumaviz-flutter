@@ -248,6 +248,7 @@ void main() {
       selectionColor: Color(0x3356B4E9),
       focusColor: Color(0xFF56B4E9),
       groupHeaderColor: Color(0xFF374151),
+      errorColor: Color(0xFFF87171),
     );
 
     test('copyWith replaces only what it is given', () {
@@ -271,6 +272,7 @@ void main() {
           selectionColor: night.selectionColor,
           focusColor: night.focusColor,
           groupHeaderColor: night.groupHeaderColor,
+          errorColor: night.errorColor,
         ),
         night,
       );
@@ -317,6 +319,10 @@ void main() {
       expect(
         mid.groupHeaderColor,
         Color.lerp(base.groupHeaderColor, night.groupHeaderColor, 0.5),
+      );
+      expect(
+        mid.errorColor,
+        Color.lerp(base.errorColor, night.errorColor, 0.5),
       );
       expect(LvGridThemeData.lerp(base, night, 0), base);
       expect(LvGridThemeData.lerp(base, night, 1), night);
@@ -537,6 +543,37 @@ void main() {
           reason: '${grid.groupHeaderColor}',
         );
       }
+    });
+
+    test('a rejected edit reads, in both fixtures', () {
+      double ratio(Color a, Color b) {
+        final double la = luminance(a), lb = luminance(b);
+        return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+      }
+
+      const Color white = Color(0xFFFFFFFF);
+      const LvGridThemeData night = LvGridThemeData(
+        headerColor: Color(0xFF1F2937),
+        errorColor: Color(0xFFF87171),
+      );
+      for (final LvGridThemeData grid in <LvGridThemeData>[
+        const LvGridThemeData(),
+        night,
+      ]) {
+        // The message is text on the header colour.
+        expect(
+          ratio(grid.errorColor, grid.headerColor),
+          greaterThanOrEqualTo(4.5),
+          reason: '${grid.errorColor}',
+        );
+      }
+      // The border around the cell is a mark: 3:1 on white and a stripe.
+      const LvGridThemeData day = LvGridThemeData();
+      expect(onWhite(day.errorColor), greaterThanOrEqualTo(3));
+      expect(
+        ratio(day.errorColor, Color.alphaBlend(day.stripeColor, white)),
+        greaterThanOrEqualTo(3),
+      );
     });
   });
 }

@@ -374,6 +374,7 @@ final class LvGridThemeData {
     this.selectionColor = const Color(0x260072B2),
     this.focusColor = const Color(0xFF0072B2),
     this.groupHeaderColor = const Color(0xFFE5E7EB),
+    this.errorColor = const Color(0xFFB91C1C),
   });
 
   /// The background of the header row.
@@ -409,6 +410,10 @@ final class LvGridThemeData {
   /// The background of a group's header row, under [headerTextStyle].
   final Color groupHeaderColor;
 
+  /// The border of a cell whose edit was not accepted, and the text of the
+  /// message that says why, shown on [headerColor].
+  final Color errorColor;
+
   /// A copy with the given fields replaced.
   LvGridThemeData copyWith({
     Color? headerColor,
@@ -421,6 +426,7 @@ final class LvGridThemeData {
     Color? selectionColor,
     Color? focusColor,
     Color? groupHeaderColor,
+    Color? errorColor,
   }) => LvGridThemeData(
     headerColor: headerColor ?? this.headerColor,
     headerTextStyle: headerTextStyle ?? this.headerTextStyle,
@@ -432,6 +438,7 @@ final class LvGridThemeData {
     selectionColor: selectionColor ?? this.selectionColor,
     focusColor: focusColor ?? this.focusColor,
     groupHeaderColor: groupHeaderColor ?? this.groupHeaderColor,
+    errorColor: errorColor ?? this.errorColor,
   );
 
   /// Interpolates between [a] and [b], for animated theme changes.
@@ -448,6 +455,7 @@ final class LvGridThemeData {
       selectionColor: Color.lerp(a.selectionColor, b.selectionColor, t)!,
       focusColor: Color.lerp(a.focusColor, b.focusColor, t)!,
       groupHeaderColor: Color.lerp(a.groupHeaderColor, b.groupHeaderColor, t)!,
+      errorColor: Color.lerp(a.errorColor, b.errorColor, t)!,
     );
   }
 
@@ -463,7 +471,8 @@ final class LvGridThemeData {
       other.cellPadding == cellPadding &&
       other.selectionColor == selectionColor &&
       other.focusColor == focusColor &&
-      other.groupHeaderColor == groupHeaderColor;
+      other.groupHeaderColor == groupHeaderColor &&
+      other.errorColor == errorColor;
 
   @override
   int get hashCode => Object.hash(
@@ -477,6 +486,7 @@ final class LvGridThemeData {
     selectionColor,
     focusColor,
     groupHeaderColor,
+    errorColor,
   );
 }
 

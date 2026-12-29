@@ -10,7 +10,8 @@
 // lumaviz_stream candidate runs the stream scenario in place of pan, zoom
 // and full_redraw, lumaviz_sparklines runs scroll and refresh, and
 // lumaviz_grid (POINTS rows) runs scroll, fling, scroll_x, resize, the
-// sorts, the filters, the groupings, scroll_frozen and scroll_x_groups.
+// sorts, the filters, the groupings, scroll_frozen, scroll_x_groups and
+// scroll_editable.
 // ignore_for_file: avoid_print
 
 import 'dart:async';
@@ -343,6 +344,13 @@ Future<void> _grid(FrameRecorder recorder, GridFeed grid) async {
   });
   grid.headerGroups.value = const <LvGridHeaderGroup>[];
   horizontal.jumpTo(0);
+
+  // The jump through every row again, with every column editable.
+  grid.editable.value = true;
+  await _frames('scroll_editable', recorder, _steps, (int i) {
+    vertical.jumpTo(extent * i / (_steps - 1));
+  });
+  grid.editable.value = false;
 }
 
 /// Sorts the first [rows] rows of [grid] by [column], ascending: see
