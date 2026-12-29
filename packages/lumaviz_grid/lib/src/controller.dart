@@ -58,6 +58,9 @@ final class LvGridSort {
 /// and [clearSelection] do it in code, with or without one. Rows inserted
 /// or removed move the selection with them, and [reset] clears it.
 ///
+/// **Export.** [csv] writes the rows the grid shows as CSV text, in their
+/// order and with the columns in theirs, a chunk after each frame.
+///
 /// **Changes.** The grid reads the app's rows in place and never diffs
 /// whole lists. After changing the list (or whatever answers `cellValue`),
 /// call the method that says what changed. The grid then reads the row
@@ -96,6 +99,9 @@ class LvGridController extends ChangeNotifier {
 
   /// Goes up whenever a column's width or the column order changes.
   int _columnVersion = 0;
+
+  /// The grid this controller drives, which [csv] reads.
+  _LvDataGridState<Object?>? _grid;
 
   /// The current sort, or `null` for the data's own order.
   LvGridSort? get sort => _sort;
@@ -323,6 +329,39 @@ class LvGridController extends ChangeNotifier {
   /// Deselects every row.
   void clearSelection() {
     if (_selected.clear()) notifyListeners();
+  }
+
+  /// The rows the grid shows, as CSV text in chunks, to write out one by
+  /// one or to join: `await controller.csv().join()`.
+  ///
+  /// The rows come in the grid's order, after the filters and the search,
+  /// with the rows of collapsed groups and without the group header rows;
+  /// with [selectedOnly], only the selected ones among them. The columns
+  /// come in the order shown, under a header line of their labels. A sort,
+  /// filter or grouping still being worked out is waited for.
+  ///
+  /// Each value is written as [LvGridColumn.csv] says. Fields are
+  /// separated by commas and quoted when they hold a comma, a quote or a
+  /// line break, and each line ends with CRLF, as RFC 4180 has it.
+  ///
+  /// Values are read on the UI isolate in slices, one after each frame,
+  /// each as long as the frame leaves free (2 to 10 ms) and each a chunk,
+  /// so the grid keeps scrolling while a long export runs; pausing the
+  /// subscription pauses it. Rows inserted or removed
+  /// during the export, and the grid going away, end the stream with a
+  /// [StateError].
+  ///
+  /// Spreadsheets may run a field that starts with `=`, `+`, `-` or `@` as
+  /// a formula. When the data comes from people you don't trust, escape
+  /// such text with [LvGridColumn.csv].
+  ///
+  /// Throws a [StateError] when no grid is using this controller.
+  Stream<String> csv({bool selectedOnly = false}) {
+    final _LvDataGridState<Object?>? grid = _grid;
+    if (grid == null) {
+      throw StateError('No LvDataGrid is using this controller.');
+    }
+    return grid._csv(selectedOnly: selectedOnly);
   }
 
   /// [count] rows were inserted, the first of them at [index].

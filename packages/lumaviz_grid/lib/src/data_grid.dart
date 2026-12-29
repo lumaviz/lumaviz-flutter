@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' show Display;
 
 import 'package:flutter/foundation.dart'
     show
@@ -14,12 +15,14 @@ import 'package:flutter/foundation.dart'
         setEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
 
 part 'column.dart';
 part 'controller.dart';
+part 'csv.dart';
 part 'edit.dart';
 part 'filter.dart';
 part 'group.dart';
@@ -68,7 +71,8 @@ typedef LvGridCellValue = Object? Function(int row, int column);
 ///
 /// When the rows change in place, tell the grid through an
 /// [LvGridController], which also holds the sort, the filters and the
-/// selection. A new list, or new columns, only need a rebuild.
+/// selection, and exports the rows shown as CSV ([LvGridController.csv]).
+/// A new list, or new columns, only need a rebuild.
 ///
 /// Colours, text styles and padding come from [LvGridThemeData], through
 /// the nearest [LvTheme].
@@ -264,6 +268,13 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   int _generation = 0;
   bool _refreshScheduled = false;
 
+  /// Refreshes under way, and the exports waiting for them to finish.
+  int _refreshing = 0;
+  final List<Completer<void>> _orderWaiters = <Completer<void>>[];
+
+  /// Counts rows inserted, removed and reset, so an export can tell.
+  int _shapeVersion = 0;
+
   final _GridLink _link = _GridLink();
 
   /// The columns as shown, and what they were worked out from.
@@ -305,7 +316,9 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   @override
   void initState() {
     super.initState();
-    _controller.addListener(_onControllerChanged);
+    _controller
+      ..addListener(_onControllerChanged)
+      .._grid = this;
     if (_reordered) _scheduleRefresh();
     FocusManager.instance.addHighlightModeListener(_onHighlightMode);
   }
@@ -314,14 +327,16 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   void didUpdateWidget(LvDataGrid<R> oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
-      (oldWidget.controller ?? _ownController)?.removeListener(
-        _onControllerChanged,
-      );
+      final LvGridController? old = oldWidget.controller ?? _ownController;
+      old?.removeListener(_onControllerChanged);
+      if (identical(old?._grid, this)) old!._grid = null;
       if (widget.controller != null) {
         _ownController?.dispose();
         _ownController = null;
       }
-      _controller.addListener(_onControllerChanged);
+      _controller
+        ..addListener(_onControllerChanged)
+        .._grid = this;
       _scheduleRefresh();
     } else if (_reordered &&
         (!identical(oldWidget.rows, widget.rows) ||
@@ -364,6 +379,12 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     _edit?.dispose();
     _focusNode.dispose();
     _controller.removeListener(_onControllerChanged);
+    if (identical(_controller._grid, this)) _controller._grid = null;
+    // Waiting exports find the grid gone.
+    for (final Completer<void> waiting in _orderWaiters) {
+      waiting.complete();
+    }
+    _orderWaiters.clear();
     _ownController?.dispose();
     _ownVertical?.dispose();
     _ownHorizontal?.dispose();
@@ -383,6 +404,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   void _onControllerChanged() {
     final List<_RowChange> changes = _controller._takePending();
     for (final _RowChange change in changes) {
+      if (change.kind != _ChangeKind.change) _shapeVersion++;
       _focusRow = _shiftRow(_focusRow, change);
       _rangeAnchor = _shiftRow(_rangeAnchor, change);
       final _Edit? edit = _edit;
@@ -558,8 +580,73 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         : (int row) => cellValue!(row, column);
   }
 
-  /// Filters the rows, then sorts the ones that pass, into a new [_order].
+  /// Runs [_refreshOrder], then wakes the exports waiting for the order.
   Future<void> _refresh() async {
+    _refreshing++;
+    try {
+      await _refreshOrder();
+    } finally {
+      _refreshing--;
+      _wakeExports();
+    }
+  }
+
+  /// Whether a sort, filter or grouping is scheduled or under way.
+  bool get _ordering => _refreshScheduled || _refreshing > 0;
+
+  /// Wakes the exports waiting for the order, once it is settled.
+  void _wakeExports() {
+    if (_orderWaiters.isEmpty || (mounted && _ordering)) return;
+    final List<Completer<void>> waiting = List<Completer<void>>.of(
+      _orderWaiters,
+    );
+    _orderWaiters.clear();
+    for (final Completer<void> done in waiting) {
+      done.complete();
+    }
+  }
+
+  /// Completes once the rows are shown in the order the controller asks
+  /// for, or the grid is gone.
+  Future<void> _orderReady() async {
+    while (mounted && _ordering) {
+      final Completer<void> done = Completer<void>();
+      _orderWaiters.add(done);
+      await done.future;
+    }
+  }
+
+  /// The rows as shown, as CSV text: see [LvGridController.csv].
+  Stream<String> _csv({required bool selectedOnly}) async* {
+    await _orderReady();
+    const String gone = 'The grid was disposed during the CSV export.';
+    if (!mounted) throw StateError(gone);
+    final _ColumnView<R> view = _columnView;
+    final int rowCount = _rowCount;
+    final int shape = _shapeVersion;
+    // Grouped, the groups hold every row that passes, collapsed or not.
+    final Int32List? order = _groups?.rows ?? _shownOrder;
+    yield* _csvChunks<R>(
+      columns: view.columns,
+      readers: <Object? Function(int row)>[
+        for (final int column in view.source) _reader(column),
+      ],
+      order: order,
+      count: order?.length ?? rowCount,
+      selected: selectedOnly ? _controller._selected._copy() : null,
+      check: () {
+        if (!mounted) throw StateError(gone);
+        if (_shapeVersion != shape || _rowCount != rowCount) {
+          throw StateError(
+            'Rows were inserted or removed during the CSV export.',
+          );
+        }
+      },
+    );
+  }
+
+  /// Filters the rows, then sorts the ones that pass, into a new [_order].
+  Future<void> _refreshOrder() async {
     final LvGridController controller = _controller;
     final LvGridSort? sort = controller.sort;
     final int generation = ++_generation;
