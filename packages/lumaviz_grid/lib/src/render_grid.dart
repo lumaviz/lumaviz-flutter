@@ -11,6 +11,13 @@ part of 'data_grid.dart';
 ///
 /// Children are addressed by [ChildVicinity]: `xIndex` is the column,
 /// `yIndex` is 0 for the header row and `row + 1` for data rows.
+///
+/// From the top, the viewport has three bands: the header row, the frozen
+/// rows, and the rows that scroll. A row at display position `p` that
+/// scrolls sits at `header + top(p) - pixels`, whether rows are frozen or
+/// not; the frozen rows sit at `header + top(p)` and cover the rows that
+/// scroll under them. So freezing rows changes neither the scroll extent
+/// nor where a row that scrolls is drawn.
 class _RenderGrid extends RenderTwoDimensionalViewport {
   _RenderGrid({
     required super.horizontalOffset,
@@ -26,6 +33,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     required this._rowHeight,
     required this._headerHeight,
     required this._pinnedColumns,
+    required this._frozenRows,
     required this._theme,
     required this._anchor,
     required this._rowSizing,
@@ -88,6 +96,29 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     _pinnedColumns = value;
     markNeedsLayout();
   }
+
+  /// How many of the rows shown, from the top, stay under the header while
+  /// the others scroll. Fewer freeze when they would take more than half
+  /// the height below the header: [frozenCount] says how many did.
+  int get frozenRows => _frozenRows;
+  int _frozenRows;
+  set frozenRows(int value) {
+    if (value == _frozenRows) return;
+    _frozenRows = value;
+    markNeedsLayout();
+  }
+
+  /// How many rows the last layout froze.
+  int get frozenCount => _frozen;
+  int _frozen = 0;
+
+  /// The height of the rows the last layout froze.
+  double get frozenExtent => _frozenExtent;
+  double _frozenExtent = 0;
+
+  /// With content-sized rows: the tops of the frozen rows, and the bottom
+  /// of the last.
+  List<double> _frozenTops = const <double>[0];
 
   LvGridThemeData get theme => _theme;
   LvGridThemeData _theme;
@@ -222,20 +253,27 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     if (header != null) {
       widest = header.getMaxIntrinsicWidth(double.infinity);
     }
+    void visit(int position) {
+      if (_isGroupRow(position)) return;
+      final RenderBox? cell = getChildFor(
+        ChildVicinity(xIndex: column, yIndex: position + 1),
+      );
+      if (cell == null) return;
+      widest = math.max(widest, cell.getMaxIntrinsicWidth(double.infinity));
+    }
+
+    for (int position = 0; position < _frozen; position++) {
+      visit(position);
+    }
     final double top = verticalOffset.pixels;
     final double bottom =
         top + math.max(0.0, viewportDimension.height - _headerHeight);
     for (
-      int position = _rowAt(top);
+      int position = math.max(_frozen, _rowAt(top + _frozenExtent));
       position < _rowCount && _rowTop(position) < bottom;
       position++
     ) {
-      if (_isGroupRow(position)) continue;
-      final RenderBox? cell = getChildFor(
-        ChildVicinity(xIndex: column, yIndex: position + 1),
-      );
-      if (cell == null) continue;
-      widest = math.max(widest, cell.getMaxIntrinsicWidth(double.infinity));
+      visit(position);
     }
     return widest;
   }
@@ -286,9 +324,9 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
   /// from the top of row 0, and the bottom of the last.
   List<double> _tops = const <double>[0];
 
-  // The first row on screen at the end of the last layout, how far into it
-  // the position was, and the position: rows inserted or removed above it
-  // keep it in place.
+  // The first row on screen below the frozen ones at the end of the last
+  // layout, how far into it their edge was, and the position: rows inserted
+  // or removed above it keep it in place.
   int _anchorRow = 0;
   double _anchorInto = 0;
   double _anchorPixels = 0;
@@ -310,13 +348,27 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
       math.min(viewportDimension.width, _offsets[_columnCount]);
 
   /// Content space top of the row at display [row], as last laid out.
-  double _laidOutTop(int row) =>
-      _content ? _tops[row - _firstRow] : row * _rowHeight;
+  double _laidOutTop(int row) {
+    if (!_content) return row * _rowHeight;
+    return row < _frozen ? _frozenTops[row] : _tops[row - _firstRow];
+  }
 
   /// Height of the row at display [row], as last laid out.
-  double _laidOutHeight(int row) => _content
-      ? _tops[row - _firstRow + 1] - _tops[row - _firstRow]
-      : _rowHeight;
+  double _laidOutHeight(int row) {
+    if (!_content) return _rowHeight;
+    if (row < _frozen) return _frozenTops[row + 1] - _frozenTops[row];
+    return _tops[row - _firstRow + 1] - _tops[row - _firstRow];
+  }
+
+  /// The band the row at display [position] is drawn in; -1 is the header.
+  _Band _bandAt(int position) => position < 0
+      ? _Band.header
+      : position < _frozen
+      ? _Band.frozen
+      : _Band.body;
+
+  /// The band a child is drawn in.
+  _Band _bandOf(ChildVicinity vicinity) => _bandAt(vicinity.yIndex - 1);
 
   /// The first column at or after [from] whose end edge is past [x].
   int _firstColumnEndingAfter(double x, int from) {
@@ -378,7 +430,13 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
         }
       }
       first = first.clamp(0, _rowCount - 1);
-      target = _rowTop(first) + _anchorInto + (pixels - _anchorPixels);
+      // From the frozen rows' edge: a frozen row that changes height moves
+      // the edge and the rows below alike.
+      target =
+          _rowTop(first) -
+          _rowTop(math.min(_frozen, _rowCount)) +
+          _anchorInto +
+          (pixels - _anchorPixels);
     }
     double maxVertical = math.max(
       0.0,
@@ -446,9 +504,11 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
       }
     }
 
+    // The first row that shows below the frozen ones, and how far it is
+    // under their edge.
     final double v = verticalOffset.pixels;
-    _anchorRow = _rowAt(v);
-    _anchorInto = v - _rowTop(_anchorRow);
+    _anchorRow = _rowAt(v + _frozenExtent);
+    _anchorInto = v + _frozenExtent - _rowTop(_anchorRow);
     _anchorPixels = v;
   }
 
@@ -466,38 +526,54 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     }
   }
 
-  /// Rows that reach into the viewport or the cache area, all
-  /// [_rowHeight] tall.
+  /// The frozen rows, then the rows that reach into the viewport or the
+  /// cache area below them, all [_rowHeight] tall.
   void _layoutFixedRows(double hPixels, double bodyHeight) {
     final double vPixels = verticalOffset.pixels;
+    int frozen = 0;
     int firstRow = 0;
     int rowEnd = 0;
     if (_rowCount > 0 && _columnCount > 0) {
+      frozen = math.min(
+        math.min(_frozenRows, _rowCount),
+        (bodyHeight / 2 / _rowHeight).floor(),
+      );
+      final double band = frozen * _rowHeight;
       rowEnd = math.min(
         _rowCount,
         ((vPixels + bodyHeight + _cacheExtent) / _rowHeight).ceil(),
       );
       firstRow = math.min(
         rowEnd,
-        math.max(0, ((vPixels - _cacheExtent) / _rowHeight).floor()),
+        math.max(
+          frozen,
+          ((vPixels + band - _cacheExtent) / _rowHeight).floor(),
+        ),
       );
     }
+    _frozen = frozen;
+    _frozenExtent = frozen * _rowHeight;
     _firstRow = firstRow;
     _rowEnd = rowEnd;
 
-    final int pinned = _pinned;
+    for (int row = 0; row < frozen; row++) {
+      _placeFixedRow(row, _headerHeight + row * _rowHeight, hPixels);
+    }
     for (int row = firstRow; row < rowEnd; row++) {
-      final double y = _headerHeight + row * _rowHeight - vPixels;
-      if (_isGroupRow(row)) {
-        _placeGroup(row, y);
-        continue;
-      }
-      for (int c = _firstColumn; c <= _lastColumn; c++) {
-        _place(c, row + 1, _offsets[c] - hPixels, y, _rowHeight);
-      }
-      for (int c = 0; c < pinned; c++) {
-        _place(c, row + 1, _offsets[c], y, _rowHeight);
-      }
+      _placeFixedRow(row, _headerHeight + row * _rowHeight - vPixels, hPixels);
+    }
+  }
+
+  void _placeFixedRow(int row, double y, double hPixels) {
+    if (_isGroupRow(row)) {
+      _placeGroup(row, y);
+      return;
+    }
+    for (int c = _firstColumn; c <= _lastColumn; c++) {
+      _place(c, row + 1, _offsets[c] - hPixels, y, _rowHeight);
+    }
+    for (int c = 0; c < _pinned; c++) {
+      _place(c, row + 1, _offsets[c], y, _rowHeight);
     }
   }
 
@@ -505,13 +581,16 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
   final List<RenderBox> _measured = <RenderBox>[];
   final List<(RenderBox, int, int)> _placed = <(RenderBox, int, int)>[];
 
-  /// Rows that reach into the viewport or the cache area, each as tall as
-  /// its tallest cell in the columns that size rows.
+  /// The frozen rows, then the rows that reach into the viewport or the
+  /// cache area below them, each as tall as its tallest cell in the columns
+  /// that size rows.
   ///
-  /// Rows above the first one on screen that change height move the
-  /// position by as much, so what's on screen stays put. Scrolled to the
-  /// end, rows are laid out from the last one up, and the grid stays at
-  /// the end as they grow.
+  /// The frozen rows are measured first, as many as fit in half the
+  /// height. One that changes height moves the rows below with the band's
+  /// edge, so what shows under the band stays put. Rows that scroll under
+  /// the band and change height move the position by as much, for the same
+  /// reason. Scrolled to the end, rows are laid out from the last one up,
+  /// and the grid stays at the end as they grow.
   void _layoutContentRows(
     double hPixels,
     double bodyHeight, {
@@ -521,6 +600,9 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     final int pinned = _pinned;
     _placed.clear();
     if (_rowCount == 0 || _columnCount == 0) {
+      _frozen = 0;
+      _frozenExtent = 0;
+      _frozenTops = const <double>[0];
       _firstRow = 0;
       _rowEnd = 0;
       _tops = const <double>[0];
@@ -540,29 +622,65 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
           c,
     ];
 
+    // A row that doesn't fit goes with the rows that scroll. A child is laid
+    // out once a pass, so they take the height it was measured at, and keep
+    // what shows in place if that changed its height.
+    final int candidates = math.min(_frozenRows, _rowCount);
+    final List<double> frozenTops = candidates == 0
+        ? const <double>[0]
+        : <double>[0];
+    int overflow = -1;
+    double overflowHeight = 0;
+    for (int p = 0; p < candidates; p++) {
+      final double height = _layoutRow(p, columns, outOfView);
+      if (frozenTops.last + height > bodyHeight / 2) {
+        overflow = p;
+        overflowHeight = height;
+        break;
+      }
+      heights.setHeight(p, height);
+      frozenTops.add(frozenTops.last + height);
+    }
+    double layOut(int position) => position == overflow
+        ? overflowHeight
+        : _layoutRow(position, columns, outOfView);
+    final int frozen = frozenTops.length - 1;
+    final double band = frozenTops.last;
+    _frozen = frozen;
+    _frozenExtent = band;
+    _frozenTops = frozenTops;
+
     if (stickToEnd) {
       int position = _rowCount - 1;
       double filled = 0;
-      while (position >= 0 && filled < bodyHeight + _cacheExtent) {
-        final double height = _layoutRow(position, columns, outOfView);
+      while (position >= frozen && filled < bodyHeight - band + _cacheExtent) {
+        final double height = layOut(position);
         heights.setHeight(position, height);
         filled += height;
         position--;
       }
+      if (overflow > position) heights.setHeight(overflow, overflowHeight);
       _firstRow = position + 1;
       _rowEnd = _rowCount;
       final double end = math.max(0.0, heights.total - bodyHeight);
       verticalOffset.correctBy(end - verticalOffset.pixels);
     } else {
       final double vPixels = verticalOffset.pixels;
-      int position = heights.positionAt(math.max(0.0, vPixels - _cacheExtent));
-      final int anchor = heights.positionAt(math.max(0.0, vPixels));
-      double top = heights.offsetOf(position);
+      int position = math.max(
+        frozen,
+        heights.positionAt(math.max(0.0, vPixels + band - _cacheExtent)),
+      );
+      final int anchor = heights.positionAt(math.max(0.0, vPixels + band));
       double correction = 0;
+      // Above the cache area, it scrolled under the frozen rows.
+      if (overflow >= 0 && overflow < position) {
+        correction += heights.setHeight(overflow, overflowHeight);
+      }
+      double top = heights.offsetOf(position);
       _firstRow = position;
       while (position < _rowCount &&
           top < vPixels + correction + bodyHeight + _cacheExtent) {
-        final double height = _layoutRow(position, columns, outOfView);
+        final double height = layOut(position);
         final double delta = heights.setHeight(position, height);
         if (position < anchor) correction += delta;
         top += height;
@@ -580,13 +698,19 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     _tops = tops;
     final double vPixels = verticalOffset.pixels;
     for (final (RenderBox child, int c, int p) in _placed) {
+      final double top = p < frozen
+          ? frozenTops[p]
+          : (p >= _firstRow && p < _rowEnd
+                    ? tops[p - _firstRow]
+                    : heights.offsetOf(p)) -
+                vPixels;
       parentDataOf(child).layoutOffset = Offset(
         c < 0
             ? 0 // a group's header row
             : c < pinned
             ? _offsets[c]
             : _offsets[c] - hPixels,
-        _headerHeight + tops[p - _firstRow] - vPixels,
+        _headerHeight + top,
       );
     }
     _placed.clear();
@@ -690,18 +814,23 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     parentDataOf(child).layoutOffset = Offset(x, y);
   }
 
-  /// Pinned cells sit over the scrolling ones, and the header over the
-  /// rows, so a hit goes to the cells of the region it falls in.
+  /// Pinned cells sit over the scrolling ones, and the header and the
+  /// frozen rows over the rows that scroll, so a hit goes to the cells of
+  /// the region it falls in.
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
-    final bool inHeader = position.dy < _headerHeight;
+    final _Band band = position.dy < _headerHeight
+        ? _Band.header
+        : position.dy < _headerHeight + _frozenExtent
+        ? _Band.frozen
+        : _Band.body;
     final bool inPinned = position.dx < _offsets[_pinned];
     RenderBox? child = firstChild;
     while (child != null) {
       final TwoDimensionalViewportParentData data = parentDataOf(child);
       final ChildVicinity vicinity = data.vicinity;
       if (data.isVisible &&
-          (vicinity.yIndex == 0) == inHeader &&
+          _bandOf(vicinity) == band &&
           (_isGroupRow(vicinity.yIndex - 1) ||
               (vicinity.xIndex < _pinned) == inPinned)) {
         final bool hit = result.addWithPaintOffset(
@@ -721,6 +850,9 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
   final LayerHandle<ClipRectLayer> _bodyClip = LayerHandle<ClipRectLayer>();
   final LayerHandle<ClipRectLayer> _scrollingBodyClip =
       LayerHandle<ClipRectLayer>();
+  final LayerHandle<ClipRectLayer> _frozenClip = LayerHandle<ClipRectLayer>();
+  final LayerHandle<ClipRectLayer> _scrollingFrozenClip =
+      LayerHandle<ClipRectLayer>();
   final LayerHandle<ClipRectLayer> _headerClip = LayerHandle<ClipRectLayer>();
   final LayerHandle<ClipRectLayer> _scrollingHeaderClip =
       LayerHandle<ClipRectLayer>();
@@ -729,118 +861,36 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
   void paint(PaintingContext context, Offset offset) {
     final Size viewport = viewportDimension;
     final double header = _headerHeight;
-    final double bodyHeight = math.max(0.0, viewport.height - header);
-    final double hPixels = horizontalOffset.pixels;
-    final double vPixels = verticalOffset.pixels;
+    final double bodyTop = math.min(viewport.height, header + _frozenExtent);
     final double pinnedWidth = math.min(_offsets[_pinned], viewport.width);
     final double scrollingWidth = math.max(0.0, viewport.width - pinnedWidth);
-    // Where the columns end on screen, and where the rows end.
-    final double contentRight = math.min(
-      viewport.width,
-      math.max(pinnedWidth, _offsets[_columnCount] - hPixels),
-    );
-    final double rowsBottom = math.min(
-      header + bodyHeight,
-      header + _rowsExtent - vPixels,
-    );
     final LvGridThemeData theme = _theme;
 
-    _bodyClip.layer = context.pushClipRect(
-      needsCompositing,
+    _paintRows(
+      context,
       offset,
-      Rect.fromLTWH(0, header, viewport.width, bodyHeight),
-      (PaintingContext context, Offset offset) {
-        if (theme.stripeColor.a > 0) {
-          _fill.color = theme.stripeColor;
-          final Canvas canvas = context.canvas;
-          for (int row = _firstRow | 1; row < _rowEnd; row += 2) {
-            canvas.drawRect(
-              Rect.fromLTWH(
-                offset.dx,
-                offset.dy + header + _laidOutTop(row) - vPixels,
-                contentRight,
-                _laidOutHeight(row),
-              ),
-              _fill,
-            );
-          }
-        }
-        final bool Function(int position)? selectedAt = _selectedAt;
-        if (selectedAt != null && theme.selectionColor.a > 0) {
-          _fill.color = theme.selectionColor;
-          final Canvas canvas = context.canvas;
-          for (int row = _firstRow; row < _rowEnd; row++) {
-            if (!selectedAt(row)) continue;
-            canvas.drawRect(
-              Rect.fromLTWH(
-                offset.dx,
-                offset.dy + header + _laidOutTop(row) - vPixels,
-                contentRight,
-                _laidOutHeight(row),
-              ),
-              _fill,
-            );
-          }
-        }
-        _scrollingBodyClip.layer = context.pushClipRect(
-          needsCompositing,
-          offset,
-          Rect.fromLTWH(pinnedWidth, header, scrollingWidth, bodyHeight),
-          (PaintingContext context, Offset offset) {
-            _paintCells(context, offset, header: false, pinned: false);
-            _paintColumnLines(
-              context.canvas,
-              offset,
-              pinned: false,
-              top: header,
-              bottom: rowsBottom,
-            );
-            _paintFocus(context.canvas, offset, header: false, pinned: false);
-          },
-          oldLayer: _scrollingBodyClip.layer,
-        );
-        _paintCells(context, offset, header: false, pinned: true);
-        // Painting cells can start a new canvas: fetch it again.
-        _paintColumnLines(
-          context.canvas,
-          offset,
-          pinned: true,
-          top: header,
-          bottom: rowsBottom,
-        );
-        if (_pinned > 0 && theme.dividerColor.a > 0) {
-          _fill.color = theme.dividerColor;
-          context.canvas.drawRect(
-            Rect.fromLTWH(
-              offset.dx + pinnedWidth - 1,
-              offset.dy + header,
-              1,
-              math.max(0.0, rowsBottom - header),
-            ),
-            _fill,
-          );
-        }
-        _paintGroups(context, offset);
-        final Canvas canvas = context.canvas;
-        if (theme.gridLineColor.a > 0) {
-          _fill.color = theme.gridLineColor;
-          for (int row = _firstRow; row < _rowEnd; row++) {
-            final double bottom =
-                header +
-                _laidOutTop(row) +
-                _laidOutHeight(row) -
-                vPixels +
-                offset.dy;
-            canvas.drawRect(
-              Rect.fromLTWH(offset.dx, bottom - 1, contentRight, 1),
-              _fill,
-            );
-          }
-        }
-        _paintFocus(canvas, offset, header: false, pinned: true);
-      },
-      oldLayer: _bodyClip.layer,
+      _Band.body,
+      top: bodyTop,
+      bottom: viewport.height,
+      shift: verticalOffset.pixels,
+      clip: _bodyClip,
+      scrollingClip: _scrollingBodyClip,
     );
+    if (_frozen > 0) {
+      _paintRows(
+        context,
+        offset,
+        _Band.frozen,
+        top: header,
+        bottom: bodyTop,
+        shift: 0,
+        clip: _frozenClip,
+        scrollingClip: _scrollingFrozenClip,
+      );
+    } else {
+      _frozenClip.layer = null;
+      _scrollingFrozenClip.layer = null;
+    }
 
     if (header <= 0) {
       _headerClip.layer = null;
@@ -863,7 +913,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
           offset,
           Rect.fromLTWH(pinnedWidth, 0, scrollingWidth, header),
           (PaintingContext context, Offset offset) {
-            _paintCells(context, offset, header: true, pinned: false);
+            _paintCells(context, offset, _Band.header, pinned: false);
             _paintColumnLines(
               context.canvas,
               offset,
@@ -871,11 +921,11 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
               top: 0,
               bottom: header,
             );
-            _paintFocus(context.canvas, offset, header: true, pinned: false);
+            _paintFocus(context.canvas, offset, _Band.header, pinned: false);
           },
           oldLayer: _scrollingHeaderClip.layer,
         );
-        _paintCells(context, offset, header: true, pinned: true);
+        _paintCells(context, offset, _Band.header, pinned: true);
         final Canvas canvas = context.canvas;
         _paintColumnLines(canvas, offset, pinned: true, top: 0, bottom: header);
         if (theme.dividerColor.a > 0) {
@@ -891,11 +941,147 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
             );
           }
         }
-        _paintFocus(canvas, offset, header: true, pinned: true);
+        _paintFocus(canvas, offset, _Band.header, pinned: true);
       },
       oldLayer: _headerClip.layer,
     );
     _paintDrop(context.canvas, offset);
+  }
+
+  /// The rows of one [band], frozen or scrolling, clipped to [top] and
+  /// [bottom]: stripes, the selection, the cells of the pinned and the
+  /// scrolling columns, grid lines, group header rows and the focus ring.
+  /// Each row is drawn [shift] above its place in the rows, under the
+  /// header. The frozen band ends with a divider.
+  void _paintRows(
+    PaintingContext context,
+    Offset offset,
+    _Band band, {
+    required double top,
+    required double bottom,
+    required double shift,
+    required LayerHandle<ClipRectLayer> clip,
+    required LayerHandle<ClipRectLayer> scrollingClip,
+  }) {
+    final Size viewport = viewportDimension;
+    final double header = _headerHeight;
+    final double hPixels = horizontalOffset.pixels;
+    final double pinnedWidth = math.min(_offsets[_pinned], viewport.width);
+    final double scrollingWidth = math.max(0.0, viewport.width - pinnedWidth);
+    final double height = math.max(0.0, bottom - top);
+    final bool frozen = band == _Band.frozen;
+    final int from = frozen ? 0 : _firstRow;
+    final int to = frozen ? _frozen : _rowEnd;
+    // Where the columns end on screen, and where the rows end.
+    final double contentRight = math.min(
+      viewport.width,
+      math.max(pinnedWidth, _offsets[_columnCount] - hPixels),
+    );
+    final double rowsBottom = math.min(
+      bottom,
+      header + (frozen ? _frozenExtent : _rowsExtent) - shift,
+    );
+    final LvGridThemeData theme = _theme;
+
+    clip.layer = context.pushClipRect(
+      needsCompositing,
+      offset,
+      Rect.fromLTWH(0, top, viewport.width, height),
+      (PaintingContext context, Offset offset) {
+        double rowTop(int row) => offset.dy + header + _laidOutTop(row) - shift;
+        if (theme.stripeColor.a > 0) {
+          _fill.color = theme.stripeColor;
+          final Canvas canvas = context.canvas;
+          for (int row = from | 1; row < to; row += 2) {
+            canvas.drawRect(
+              Rect.fromLTWH(
+                offset.dx,
+                rowTop(row),
+                contentRight,
+                _laidOutHeight(row),
+              ),
+              _fill,
+            );
+          }
+        }
+        final bool Function(int position)? selectedAt = _selectedAt;
+        if (selectedAt != null && theme.selectionColor.a > 0) {
+          _fill.color = theme.selectionColor;
+          final Canvas canvas = context.canvas;
+          for (int row = from; row < to; row++) {
+            if (!selectedAt(row)) continue;
+            canvas.drawRect(
+              Rect.fromLTWH(
+                offset.dx,
+                rowTop(row),
+                contentRight,
+                _laidOutHeight(row),
+              ),
+              _fill,
+            );
+          }
+        }
+        scrollingClip.layer = context.pushClipRect(
+          needsCompositing,
+          offset,
+          Rect.fromLTWH(pinnedWidth, top, scrollingWidth, height),
+          (PaintingContext context, Offset offset) {
+            _paintCells(context, offset, band, pinned: false);
+            _paintColumnLines(
+              context.canvas,
+              offset,
+              pinned: false,
+              top: top,
+              bottom: rowsBottom,
+            );
+            _paintFocus(context.canvas, offset, band, pinned: false);
+          },
+          oldLayer: scrollingClip.layer,
+        );
+        _paintCells(context, offset, band, pinned: true);
+        // Painting cells can start a new canvas: fetch it again.
+        _paintColumnLines(
+          context.canvas,
+          offset,
+          pinned: true,
+          top: top,
+          bottom: rowsBottom,
+        );
+        if (_pinned > 0 && theme.dividerColor.a > 0) {
+          _fill.color = theme.dividerColor;
+          context.canvas.drawRect(
+            Rect.fromLTWH(
+              offset.dx + pinnedWidth - 1,
+              offset.dy + top,
+              1,
+              math.max(0.0, rowsBottom - top),
+            ),
+            _fill,
+          );
+        }
+        _paintGroups(context, offset, band);
+        final Canvas canvas = context.canvas;
+        if (theme.gridLineColor.a > 0) {
+          _fill.color = theme.gridLineColor;
+          for (int row = from; row < to; row++) {
+            final double rowBottom = rowTop(row) + _laidOutHeight(row);
+            canvas.drawRect(
+              Rect.fromLTWH(offset.dx, rowBottom - 1, contentRight, 1),
+              _fill,
+            );
+          }
+        }
+        if (frozen && theme.dividerColor.a > 0) {
+          _fill.color = theme.dividerColor;
+          canvas.drawRect(
+            Rect.fromLTWH(offset.dx, offset.dy + bottom - 1, viewport.width, 1),
+            _fill,
+          );
+        }
+        _paintFocus(canvas, offset, band, pinned: true);
+      },
+      oldLayer: clip.layer,
+    );
   }
 
   /// The line where a dragged column would go, the full height of the
@@ -919,29 +1105,29 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     ..strokeWidth = 2;
 
   /// The ring around the cell with keyboard focus, when that cell is in the
-  /// region being painted: header or body, pinned or scrolling.
+  /// region being painted: header, frozen rows or rows that scroll, pinned
+  /// or scrolling columns.
   void _paintFocus(
     Canvas canvas,
-    Offset offset, {
-    required bool header,
+    Offset offset,
+    _Band band, {
     required bool pinned,
   }) {
     final int? position = _focusPosition;
     final int column = _focusColumn;
     if (position == null || column < 0 || column >= _columnCount) return;
-    if ((position < 0) != header) return;
-    if (!header && _isGroupRow(position)) {
-      // Around the whole row, painted once, over the body.
-      if (!pinned || position < _firstRow || position >= _rowEnd) return;
+    if (_bandAt(position) != band) return;
+    final bool shown =
+        band != _Band.body || (position >= _firstRow && position < _rowEnd);
+    final double shift = band == _Band.body ? verticalOffset.pixels : 0;
+    if (band != _Band.header && _isGroupRow(position)) {
+      // Around the whole row, painted once, over the rows.
+      if (!pinned || !shown) return;
       _ring.color = _theme.focusColor;
       canvas.drawRect(
         Rect.fromLTWH(
           offset.dx + 1,
-          offset.dy +
-              _headerHeight +
-              _laidOutTop(position) -
-              verticalOffset.pixels +
-              1,
+          offset.dy + _headerHeight + _laidOutTop(position) - shift + 1,
           _groupWidth - 2,
           _laidOutHeight(position) - 2,
         ),
@@ -955,12 +1141,12 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
         : _offsets[column] - horizontalOffset.pixels;
     final double top;
     final double height;
-    if (header) {
+    if (band == _Band.header) {
       top = 0;
       height = _headerHeight;
     } else {
-      if (position < _firstRow || position >= _rowEnd) return;
-      top = _headerHeight + _laidOutTop(position) - verticalOffset.pixels;
+      if (!shown) return;
+      top = _headerHeight + _laidOutTop(position) - shift;
       height = _laidOutHeight(position);
     }
     _ring.color = _theme.focusColor;
@@ -977,8 +1163,8 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
 
   void _paintCells(
     PaintingContext context,
-    Offset offset, {
-    required bool header,
+    Offset offset,
+    _Band band, {
     required bool pinned,
   }) {
     RenderBox? child = firstChild;
@@ -986,7 +1172,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
       final TwoDimensionalViewportParentData data = parentDataOf(child);
       final ChildVicinity vicinity = data.vicinity;
       if (data.isVisible &&
-          (vicinity.yIndex == 0) == header &&
+          _bandOf(vicinity) == band &&
           (vicinity.xIndex < _pinned) == pinned &&
           !_isGroupRow(vicinity.yIndex - 1)) {
         context.paintChild(child, offset + data.paintOffset!);
@@ -995,13 +1181,15 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     }
   }
 
-  /// Group header rows, over the cells, lines and divider of the body.
-  void _paintGroups(PaintingContext context, Offset offset) {
+  /// Group header rows of one band, over its cells, lines and divider.
+  void _paintGroups(PaintingContext context, Offset offset, _Band band) {
     if (_order == null) return;
     RenderBox? child = firstChild;
     while (child != null) {
       final TwoDimensionalViewportParentData data = parentDataOf(child);
-      if (data.isVisible && _isGroupRow(data.vicinity.yIndex - 1)) {
+      if (data.isVisible &&
+          _isGroupRow(data.vicinity.yIndex - 1) &&
+          _bandOf(data.vicinity) == band) {
         context.paintChild(child, offset + data.paintOffset!);
       }
       child = childAfter(child);
@@ -1036,8 +1224,13 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
   void dispose() {
     _bodyClip.layer = null;
     _scrollingBodyClip.layer = null;
+    _frozenClip.layer = null;
+    _scrollingFrozenClip.layer = null;
     _headerClip.layer = null;
     _scrollingHeaderClip.layer = null;
     super.dispose();
   }
 }
+
+/// The bands of the grid's viewport, from the top.
+enum _Band { header, frozen, body }

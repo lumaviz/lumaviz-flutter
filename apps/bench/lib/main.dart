@@ -10,7 +10,7 @@
 // lumaviz_stream candidate runs the stream scenario in place of pan, zoom
 // and full_redraw, lumaviz_sparklines runs scroll and refresh, and
 // lumaviz_grid (POINTS rows) runs scroll, fling, scroll_x, resize, the
-// sorts, the filters and the groupings.
+// sorts, the filters, the groupings and scroll_frozen.
 // ignore_for_file: avoid_print
 
 import 'dart:async';
@@ -323,6 +323,14 @@ Future<void> _grid(FrameRecorder recorder, GridFeed grid) async {
     ..clearGroup()
     ..search = '';
   grid.rows.value = all;
+
+  // The jump through every row again, with three rows frozen under the
+  // header. Last, so the scenarios above run as they did before it.
+  grid.frozenRows.value = 3;
+  await _frames('scroll_frozen', recorder, _steps, (int i) {
+    vertical.jumpTo(extent * i / (_steps - 1));
+  });
+  grid.frozenRows.value = 0;
 }
 
 /// Sorts the first [rows] rows of [grid] by [column], ascending: see

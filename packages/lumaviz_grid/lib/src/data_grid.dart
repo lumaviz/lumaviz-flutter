@@ -42,9 +42,9 @@ typedef LvGridCellValue = Object? Function(int row, int column);
 /// grid builds widgets only for the cells in the viewport and its cache
 /// area, and keeps nothing per row.
 ///
-/// The header row stays on top while the rows scroll, and the first
-/// [pinnedColumns] columns stay at the start while the others scroll
-/// sideways. Rows are [rowHeight] tall, or, with [LvGridRowSizing.content],
+/// The header row stays on top while the rows scroll, the first
+/// [frozenRows] rows stay under it, and the first [pinnedColumns] columns
+/// stay at the start while the others scroll sideways. Rows are [rowHeight] tall, or, with [LvGridRowSizing.content],
 /// as tall as their content: heights are kept per data row, so a sort keeps
 /// them, and every lookup stays O(log n) at a million rows.
 ///
@@ -92,6 +92,7 @@ class LvDataGrid<R> extends StatefulWidget {
     this.rowHeight = 36,
     this.headerHeight = 40,
     this.pinnedColumns = 0,
+    this.frozenRows = 0,
     this.rowSizing = LvGridRowSizing.fixed,
     this.selection,
     this.verticalController,
@@ -100,7 +101,8 @@ class LvDataGrid<R> extends StatefulWidget {
        cellValue = null,
        assert(rowHeight > 0),
        assert(headerHeight >= 0),
-       assert(pinnedColumns >= 0);
+       assert(pinnedColumns >= 0),
+       assert(frozenRows >= 0);
 
   /// A grid of [rowCount] rows whose cells [cellValue] reads by row and
   /// column index. Columns need no [LvGridColumn.value] here.
@@ -113,6 +115,7 @@ class LvDataGrid<R> extends StatefulWidget {
     this.rowHeight = 36,
     this.headerHeight = 40,
     this.pinnedColumns = 0,
+    this.frozenRows = 0,
     this.rowSizing = LvGridRowSizing.fixed,
     this.selection,
     this.verticalController,
@@ -121,7 +124,8 @@ class LvDataGrid<R> extends StatefulWidget {
        assert(rowCount >= 0),
        assert(rowHeight > 0),
        assert(headerHeight >= 0),
-       assert(pinnedColumns >= 0);
+       assert(pinnedColumns >= 0),
+       assert(frozenRows >= 0);
 
   /// The app's rows, read in place and never copied. `null` in the
   /// [LvDataGrid.indexed] form.
@@ -167,6 +171,15 @@ class LvDataGrid<R> extends StatefulWidget {
   /// How many columns, from the start, stay in place while the others
   /// scroll sideways.
   final int pinnedColumns;
+
+  /// How many rows, from the top of those shown, stay in place under the
+  /// header while the others scroll.
+  ///
+  /// They are the first rows in the order shown, so after a sort or a
+  /// filter, other rows may be frozen. While the grid is grouped, a group's
+  /// header row counts as a row. Only as many freeze as fit in half the
+  /// height below the header, so the other rows always have room.
+  final int frozenRows;
 
   /// Controls the vertical scroll position. The grid makes its own when
   /// this is `null`.
@@ -738,6 +751,10 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
 
   int get _pinned => math.min(widget.pinnedColumns, widget.columns.length);
 
+  /// How many rows the grid froze, and their height, as last laid out.
+  int get _frozenCount => _link.grid?.frozenCount ?? 0;
+  double get _frozenExtent => _link.grid?.frozenExtent ?? 0;
+
   /// The columns as shown: in the order [LvGridController.columnOrder]
   /// gives them, on their side of the pinned columns, and as wide as
   /// [LvGridController.columnWidths] makes them. Worked out again only
@@ -941,16 +958,17 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   }
 
   /// Scrolls so the cell at [position] and [column] is in view; -1 is the
-  /// header, which always is.
+  /// header, which always is, as are the frozen rows. Other rows come into
+  /// view below the frozen ones.
   void _reveal(int position, int column, {bool again = true}) {
-    if (position >= 0 && _vertical.hasClients) {
+    if (position >= _frozenCount && _vertical.hasClients) {
       final ScrollPosition v = _vertical.position;
       final double body = math.max(
         0.0,
         v.viewportDimension - widget.headerHeight,
       );
       final double top = _rowTop(position);
-      final double hi = top;
+      final double hi = top - _frozenExtent;
       final double lo = top + _rowSpan(position) - body;
       double target = v.pixels;
       if (target > hi) {
@@ -1022,10 +1040,13 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
 
   void _onPage(_PageIntent intent) {
     final int position = math.max(0, _focusPosition ?? 0);
+    // A page is the height of the rows that scroll.
     final double body = _vertical.hasClients
         ? math.max(
             0.0,
-            _vertical.position.viewportDimension - widget.headerHeight,
+            _vertical.position.viewportDimension -
+                widget.headerHeight -
+                _frozenExtent,
           )
         : 0;
     final double y = _rowTop(position) + intent.pages * body;
@@ -1116,7 +1137,11 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   (int, int)? _cellAt(Offset local) {
     if (!_vertical.hasClients || !_horizontal.hasClients) return null;
     if (local.dy < widget.headerHeight || _shownCount == 0) return null;
-    final double y = local.dy - widget.headerHeight + _vertical.position.pixels;
+    // The frozen rows don't scroll.
+    final double below = local.dy - widget.headerHeight;
+    final double y = below < _frozenExtent
+        ? below
+        : below + _vertical.position.pixels;
     if (y >= _rowsTotal) return null;
     final List<double> edges = _columnEdges;
     final int pinned = _pinned;
@@ -1309,6 +1334,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       rowHeight: widget.rowHeight,
       headerHeight: widget.headerHeight,
       pinnedColumns: widget.pinnedColumns,
+      frozenRows: widget.frozenRows,
       theme: theme,
       anchor: _anchor,
       rowSizing: widget.rowSizing,
@@ -1454,6 +1480,7 @@ class _GridScrollView extends TwoDimensionalScrollView {
     required this.rowHeight,
     required this.headerHeight,
     required this.pinnedColumns,
+    required this.frozenRows,
     required this.theme,
     required this.anchor,
     required this.rowSizing,
@@ -1478,6 +1505,7 @@ class _GridScrollView extends TwoDimensionalScrollView {
   final double rowHeight;
   final double headerHeight;
   final int pinnedColumns;
+  final int frozenRows;
   final LvGridThemeData theme;
   final _GridAnchor anchor;
   final LvGridRowSizing rowSizing;
@@ -1510,6 +1538,7 @@ class _GridScrollView extends TwoDimensionalScrollView {
       rowHeight: rowHeight,
       headerHeight: headerHeight,
       pinnedColumns: pinnedColumns,
+      frozenRows: frozenRows,
       theme: theme,
       anchor: anchor,
       rowSizing: rowSizing,
@@ -1540,6 +1569,7 @@ class _GridViewport extends TwoDimensionalViewport {
     required this.rowHeight,
     required this.headerHeight,
     required this.pinnedColumns,
+    required this.frozenRows,
     required this.theme,
     required this.anchor,
     required this.rowSizing,
@@ -1559,6 +1589,7 @@ class _GridViewport extends TwoDimensionalViewport {
   final double rowHeight;
   final double headerHeight;
   final int pinnedColumns;
+  final int frozenRows;
   final LvGridThemeData theme;
   final _GridAnchor anchor;
   final LvGridRowSizing rowSizing;
@@ -1588,6 +1619,7 @@ class _GridViewport extends TwoDimensionalViewport {
       rowHeight: rowHeight,
       headerHeight: headerHeight,
       pinnedColumns: pinnedColumns,
+      frozenRows: frozenRows,
       theme: theme,
       anchor: anchor,
       rowSizing: rowSizing,
@@ -1621,6 +1653,7 @@ class _GridViewport extends TwoDimensionalViewport {
       ..rowHeight = rowHeight
       ..headerHeight = headerHeight
       ..pinnedColumns = pinnedColumns
+      ..frozenRows = frozenRows
       ..theme = theme
       ..anchor = anchor
       ..rowSizing = rowSizing
