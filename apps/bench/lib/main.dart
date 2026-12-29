@@ -9,8 +9,8 @@
 // scenario, default 120; full_redraw takes half) and AUTO_EXIT. The
 // lumaviz_stream candidate runs the stream scenario in place of pan, zoom
 // and full_redraw, lumaviz_sparklines runs scroll and refresh, and
-// lumaviz_grid (POINTS rows) runs scroll, fling, scroll_x, the sorts and the
-// filters.
+// lumaviz_grid (POINTS rows) runs scroll, fling, scroll_x, resize, the
+// sorts, the filters and the groupings.
 // ignore_for_file: avoid_print
 
 import 'dart:async';
@@ -214,6 +214,18 @@ Future<void> _grid(FrameRecorder recorder, GridFeed grid) async {
     horizontal.jumpTo(width * (t < 0.5 ? t * 2 : 2 - t * 2));
   });
   horizontal.jumpTo(0);
+
+  // Narrow the name column to half and back, a width each frame, as a drag
+  // on its header's edge does. With content-sized rows its names wrap to
+  // new heights.
+  final String resized = grid.columnId(kGridTextColumn);
+  final double from = grid.columns[kGridTextColumn].width;
+  await _frames('resize', recorder, _steps, (int i) {
+    final double t = i / (_steps - 1);
+    final double out = t < 0.5 ? t * 2 : 2 - t * 2;
+    grid.controller.setColumnWidth(resized, from * (1 - out / 2));
+  });
+  grid.controller.clearColumnWidths();
 
   // Sort at the gate's size (100,000 rows), then at every row.
   final int all = grid.series.length;

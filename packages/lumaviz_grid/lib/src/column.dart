@@ -34,8 +34,13 @@ final class LvGridColumn<R, V> {
     this.maxLines = 1,
     this.sizesRow = true,
     this.searchable,
+    this.resizable = true,
+    this.reorderable = true,
+    this.minWidth = 40,
+    this.maxWidth = double.infinity,
   }) : assert(width > 0, 'A column must have a positive width.'),
-       assert(maxLines == null || maxLines > 0);
+       assert(maxLines == null || maxLines > 0),
+       assert(minWidth > 0 && minWidth <= maxWidth);
 
   /// A stable name for the column, unique in its grid.
   final String id;
@@ -46,7 +51,8 @@ final class LvGridColumn<R, V> {
   /// Reads the cell's value from a row.
   final V Function(R row)? value;
 
-  /// The column's width in logical pixels.
+  /// The column's width in logical pixels, until the user resizes it or
+  /// [LvGridController.setColumnWidth] sets another.
   final double width;
 
   /// Turns a value into the cell's text. Without one, the cell shows the
@@ -92,7 +98,30 @@ final class LvGridColumn<R, V> {
   /// number or date column's formatted text as well.
   final bool? searchable;
 
+  /// Whether dragging the end edge of the header resizes the column. A
+  /// double-click or double-tap on that edge fits the column to its widest
+  /// cell on screen and its header.
+  final bool resizable;
+
+  /// Whether the header can be dragged to another place: with a mouse, or
+  /// after a long press on touch. Columns move within their side of
+  /// [LvDataGrid.pinnedColumns] only.
+  final bool reorderable;
+
+  /// The narrowest a resize, a fit or [LvGridController.setColumnWidth]
+  /// makes the column. [width] itself may be narrower.
+  final double minWidth;
+
+  /// The widest a resize, a fit or [LvGridController.setColumnWidth] makes
+  /// the column. [width] itself may be wider.
+  final double maxWidth;
+
   bool get _searchable => searchable ?? <V>[] is List<String?>;
+
+  /// The width of the column when [LvGridController.columnWidths] gives it
+  /// [set], or [width] when it gives none.
+  double _widthFrom(double? set) =>
+      set == null ? width : set.clamp(minWidth, maxWidth);
 
   Object? _valueOf(R row) => value!(row);
 
@@ -145,11 +174,17 @@ final class LvGridColumn<R, V> {
 
   /// The header cell. [ascending] is the sort shown on it: `null` when the
   /// grid is not sorted by this column. [filtered] shows a funnel.
+  /// [gestures] resize the column from its end edge and drag it to another
+  /// place, as [resizable] and [reorderable] allow; [dragging] marks the
+  /// header while it is dragged. [actions] are offered to screen readers.
   Widget _buildHeader(
     LvGridThemeData theme, {
     bool? ascending,
     bool filtered = false,
     VoidCallback? onTap,
+    _HeaderGestures? gestures,
+    bool dragging = false,
+    Map<CustomSemanticsAction, VoidCallback>? actions,
   }) {
     final Widget text = Text(
       label,
@@ -185,20 +220,136 @@ final class LvGridColumn<R, V> {
         ascending ? 'sorted ascending' : 'sorted descending',
       if (filtered) 'filtered',
     ].join(', ');
-    return Semantics(
+    Widget cell = Padding(
+      padding: theme.cellPadding,
+      child: Align(alignment: alignment, child: content),
+    );
+    if (dragging) cell = ColoredBox(color: theme.selectionColor, child: cell);
+    final _HeaderGestures? g = gestures;
+    final bool moves = g != null && reorderable;
+    final Widget header = Semantics(
       header: true,
       button: onTap != null,
       value: value.isEmpty ? null : value,
-      child: GestureDetector(
+      customSemanticsActions: actions == null || actions.isEmpty
+          ? null
+          : actions,
+      child: RawGestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(
-          padding: theme.cellPadding,
-          child: Align(alignment: alignment, child: content),
-        ),
+        gestures: <Type, GestureRecognizerFactory>{
+          if (onTap != null)
+            TapGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+                  TapGestureRecognizer.new,
+                  (TapGestureRecognizer t) => t.onTap = onTap,
+                ),
+          // A mouse drags a header right away; on touch a drag scrolls, so
+          // a header moves after a long press.
+          if (moves)
+            HorizontalDragGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                  HorizontalDragGestureRecognizer
+                >(
+                  () => HorizontalDragGestureRecognizer(
+                    supportedDevices: const <PointerDeviceKind>{
+                      PointerDeviceKind.mouse,
+                    },
+                  ),
+                  (HorizontalDragGestureRecognizer d) => d
+                    ..onStart = ((DragStartDetails e) =>
+                        g.onMoveStart(e.globalPosition))
+                    ..onUpdate = ((DragUpdateDetails e) =>
+                        g.onMove(e.globalPosition))
+                    ..onEnd = ((DragEndDetails _) => g.onMoveEnd())
+                    ..onCancel = g.onMoveCancel,
+                ),
+          if (moves)
+            LongPressGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                  LongPressGestureRecognizer
+                >(
+                  LongPressGestureRecognizer.new,
+                  (LongPressGestureRecognizer l) => l
+                    ..onLongPressStart = ((LongPressStartDetails e) =>
+                        g.onMoveStart(e.globalPosition))
+                    ..onLongPressMoveUpdate = ((LongPressMoveUpdateDetails e) =>
+                        g.onMove(e.globalPosition))
+                    ..onLongPressEnd = ((LongPressEndDetails _) =>
+                        g.onMoveEnd())
+                    ..onLongPressCancel = g.onMoveCancel,
+                ),
+        },
+        child: cell,
       ),
     );
+    if (g == null || !resizable) return header;
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        header,
+        PositionedDirectional(
+          end: 0,
+          top: 0,
+          bottom: 0,
+          width: _resizeHandleWidth,
+          child: ExcludeSemantics(
+            child: MouseRegion(
+              cursor: SystemMouseCursors.resizeColumn,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                // A click on the edge doesn't sort.
+                onTap: () {},
+                // The edge follows the pointer from where it went down.
+                dragStartBehavior: DragStartBehavior.down,
+                onDoubleTap: g.onFit,
+                onHorizontalDragStart: (DragStartDetails _) =>
+                    g.onResizeStart(),
+                onHorizontalDragUpdate: (DragUpdateDetails e) =>
+                    g.onResize(e.primaryDelta ?? 0),
+                onHorizontalDragEnd: (DragEndDetails _) => g.onResizeEnd(),
+                onHorizontalDragCancel: g.onResizeEnd,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
+}
+
+/// How wide the strip at a header's end edge is that resizes its column:
+/// wider where fingers do it.
+double get _resizeHandleWidth => switch (defaultTargetPlatform) {
+  TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.fuchsia => 20,
+  _ => 8,
+};
+
+/// What dragging a header does, besides the tap that sorts: resizing from
+/// its end edge, with a fit on a double-click there, and moving it.
+final class _HeaderGestures {
+  const _HeaderGestures({
+    required this.onResizeStart,
+    required this.onResize,
+    required this.onResizeEnd,
+    required this.onFit,
+    required this.onMoveStart,
+    required this.onMove,
+    required this.onMoveEnd,
+    required this.onMoveCancel,
+  });
+
+  final VoidCallback onResizeStart;
+
+  /// Gets how far the edge moved since the last call.
+  final ValueChanged<double> onResize;
+  final VoidCallback onResizeEnd;
+  final VoidCallback onFit;
+
+  /// Get the pointer's global position.
+  final ValueChanged<Offset> onMoveStart;
+  final ValueChanged<Offset> onMove;
+  final VoidCallback onMoveEnd;
+  final VoidCallback onMoveCancel;
 }
 
 enum _MarkShape { up, down, right, funnel }

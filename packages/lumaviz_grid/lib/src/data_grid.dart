@@ -4,7 +4,14 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
-    show ValueListenable, compute, listEquals, setEquals;
+    show
+        TargetPlatform,
+        ValueListenable,
+        compute,
+        defaultTargetPlatform,
+        listEquals,
+        mapEquals,
+        setEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -227,6 +234,26 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   /// Counts sorts and filters started, so a late result is dropped.
   int _generation = 0;
   bool _refreshScheduled = false;
+
+  final _GridLink _link = _GridLink();
+
+  /// The columns as shown, and what they were worked out from.
+  _ColumnView<R>? _view;
+  List<LvGridColumn<R, Object?>>? _viewOf;
+  LvGridController? _viewController;
+  int _viewVersion = -1;
+  int _viewPinned = -1;
+
+  /// The column being resized by its header's edge: its width when the
+  /// drag began, and how far the drag has gone since.
+  String? _resizing;
+  double _resizeFrom = 0;
+  double _resizeBy = 0;
+
+  /// The column being dragged to another place, as a place in the view,
+  /// and the edge between columns it would go to.
+  int? _moving;
+  int? _dropEdge;
 
   ScrollController get _vertical =>
       widget.verticalController ?? (_ownVertical ??= ScrollController());
@@ -703,13 +730,215 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
 
   List<double> get _columnEdges {
     final List<double> edges = <double>[0];
-    for (final LvGridColumn<R, Object?> c in widget.columns) {
-      edges.add(edges.last + c.width);
+    for (final double width in _columnView.widths) {
+      edges.add(edges.last + width);
     }
     return edges;
   }
 
   int get _pinned => math.min(widget.pinnedColumns, widget.columns.length);
+
+  /// The columns as shown: in the order [LvGridController.columnOrder]
+  /// gives them, on their side of the pinned columns, and as wide as
+  /// [LvGridController.columnWidths] makes them. Worked out again only
+  /// when one of those changes.
+  _ColumnView<R> get _columnView {
+    final List<LvGridColumn<R, Object?>> all = widget.columns;
+    final LvGridController controller = _controller;
+    final int pinned = _pinned;
+    final _ColumnView<R>? old = _view;
+    if (old != null &&
+        identical(all, _viewOf) &&
+        identical(controller, _viewController) &&
+        controller._columnVersion == _viewVersion &&
+        pinned == _viewPinned) {
+      return old;
+    }
+    List<int> source = List<int>.generate(all.length, (int i) => i);
+    final List<String>? order = controller._columnOrder;
+    if (order != null) {
+      final Map<String, int> rank = <String, int>{};
+      for (int i = 0; i < order.length; i++) {
+        rank.putIfAbsent(order[i], () => i);
+      }
+      // Columns the order leaves out keep their place after the others.
+      int key(int i) => rank[all[i].id] ?? order.length + i;
+      int byKey(int a, int b) => key(a).compareTo(key(b));
+      source = <int>[
+        ...source.sublist(0, pinned)..sort(byKey),
+        ...source.sublist(pinned)..sort(byKey),
+      ];
+    }
+    final Map<String, double> set = controller._widths;
+    final _ColumnView<R> view = _ColumnView<R>(
+      <LvGridColumn<R, Object?>>[for (final int i in source) all[i]],
+      source,
+      <double>[for (final int i in source) all[i]._widthFrom(set[all[i].id])],
+    );
+    if (old != null) {
+      // Focus stays on its column, wherever the column went.
+      final int focused = _focusColumn.clamp(0, old.columns.length - 1);
+      if (old.columns.isNotEmpty) {
+        final String id = old.columns[focused].id;
+        final int now = view.columns.indexWhere(
+          (LvGridColumn<R, Object?> c) => c.id == id,
+        );
+        if (now >= 0) _focusColumn = now;
+      }
+      // Cells laid out to other widths may wrap to other heights.
+      if (widget.rowSizing == LvGridRowSizing.content &&
+          !mapEquals(old.sizingWidths, view.sizingWidths)) {
+        _heights.forgetAll();
+      }
+    }
+    _view = view;
+    _viewOf = all;
+    _viewController = controller;
+    _viewVersion = controller._columnVersion;
+    _viewPinned = pinned;
+    return view;
+  }
+
+  /// Where the edge [edge] between columns of the view is on screen, from
+  /// the grid's left; [pinned] when it is measured among the pinned
+  /// columns, which don't scroll.
+  double _edgeOnScreen(int edge, {required bool pinned}) {
+    final List<double> edges = _columnEdges;
+    if (pinned || !_horizontal.hasClients) return edges[edge];
+    return edges[edge] - _horizontal.position.pixels;
+  }
+
+  void _startResize(int column) {
+    final _ColumnView<R> view = _columnView;
+    _resizing = view.columns[column].id;
+    _resizeFrom = view.widths[column];
+    _resizeBy = 0;
+  }
+
+  void _resize(int column, double delta) {
+    final String? id = _resizing;
+    if (id == null) return;
+    _resizeBy += delta;
+    final LvGridColumn<R, Object?> c = _columnView.columns[column];
+    if (c.id != id) return;
+    _controller.setColumnWidth(
+      id,
+      (_resizeFrom + _resizeBy).clamp(c.minWidth, c.maxWidth),
+    );
+  }
+
+  void _endResize() => _resizing = null;
+
+  /// Makes [column], a place in the view, as wide as its header and its
+  /// widest cell on screen want.
+  void _fit(int column) {
+    final _RenderGrid? grid = _link.grid;
+    if (grid == null || !grid.hasSize) return;
+    final LvGridColumn<R, Object?> c = _columnView.columns[column];
+    final double wanted = grid.fitWidth(column);
+    if (wanted <= 0) return;
+    _controller.setColumnWidth(
+      c.id,
+      wanted.ceilToDouble().clamp(c.minWidth, c.maxWidth),
+    );
+  }
+
+  /// Makes the column at [column], a place in the view, [by] pixels wider.
+  void _resizeColumn(int column, double by) {
+    final _ColumnView<R> view = _columnView;
+    final LvGridColumn<R, Object?> c = view.columns[column];
+    if (!c.resizable) return;
+    _controller.setColumnWidth(
+      c.id,
+      (view.widths[column] + by).clamp(c.minWidth, c.maxWidth),
+    );
+  }
+
+  void _resizeFocused(double by) {
+    final int count = _columnView.columns.length;
+    if (count == 0) return;
+    _resizeColumn(_focusColumn.clamp(0, count - 1), by);
+  }
+
+  /// The places in the view [column] can move to: its side of the pinned
+  /// columns.
+  (int, int) _sideOf(int column) {
+    final int pinned = _pinned;
+    return column < pinned
+        ? (0, pinned - 1)
+        : (pinned, _columnView.columns.length - 1);
+  }
+
+  /// Moves the column at [from], a place in the view, to [to], on its
+  /// side of the pinned columns.
+  void _moveColumn(int from, int to) {
+    final _ColumnView<R> view = _columnView;
+    final (int lo, int hi) = _sideOf(from);
+    to = to.clamp(lo, hi);
+    if (to == from || !view.columns[from].reorderable) return;
+    final List<String> ids = <String>[
+      for (final LvGridColumn<R, Object?> c in view.columns) c.id,
+    ];
+    ids.insert(to, ids.removeAt(from));
+    _controller.columnOrder = ids;
+  }
+
+  void _moveFocused(int by) {
+    final int count = _columnView.columns.length;
+    if (count == 0) return;
+    final int column = _focusColumn.clamp(0, count - 1);
+    _moveColumn(column, column + by);
+    // Working the view out again moves focus with its column.
+    _columnView;
+    _reveal(-1, _focusColumn);
+  }
+
+  void _startMove(int column, Offset global) {
+    if (!_columnView.columns[column].reorderable) return;
+    _moving = column;
+    _move(global);
+  }
+
+  /// Follows a dragged header: the edge nearest the pointer, on the
+  /// dragged column's side, is where it would go.
+  void _move(Offset global) {
+    final int? column = _moving;
+    final RenderObject? box = context.findRenderObject();
+    if (column == null || box is! RenderBox || !box.hasSize) return;
+    final double x = box.globalToLocal(global).dx;
+    final List<double> edges = _columnEdges;
+    final int pinned = _pinned;
+    final bool inPinned = column < pinned;
+    final double into = inPinned || !_horizontal.hasClients
+        ? x
+        : math.max(x, edges[pinned]) + _horizontal.position.pixels;
+    final (int lo, int hi) = _sideOf(column);
+    int edge = lo;
+    for (int c = lo; c <= hi; c++) {
+      if (into > (edges[c] + edges[c + 1]) / 2) edge = c + 1;
+    }
+    if (edge != _dropEdge) setState(() => _dropEdge = edge);
+  }
+
+  void _endMove() {
+    final int? column = _moving;
+    final int? edge = _dropEdge;
+    setState(() {
+      _moving = null;
+      _dropEdge = null;
+    });
+    if (column == null || edge == null) return;
+    // Dropped after itself, a column lands one place earlier.
+    _moveColumn(column, edge > column ? edge - 1 : edge);
+  }
+
+  void _cancelMove() {
+    if (_moving == null && _dropEdge == null) return;
+    setState(() {
+      _moving = null;
+      _dropEdge = null;
+    });
+  }
 
   /// Scrolls so the cell at [position] and [column] is in view; -1 is the
   /// header, which always is.
@@ -846,9 +1075,10 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   }
 
   void _sortByFocused() {
-    if (widget.columns.isEmpty) return;
+    final List<LvGridColumn<R, Object?>> columns = _columnView.columns;
+    if (columns.isEmpty) return;
     final LvGridColumn<R, Object?> column =
-        widget.columns[_focusColumn.clamp(0, widget.columns.length - 1)];
+        columns[_focusColumn.clamp(0, columns.length - 1)];
     if (column.sortable) _toggleSort(column.id);
   }
 
@@ -931,10 +1161,42 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     }
   }
 
+  /// Where the line showing a dragged column's new place goes, from the
+  /// grid's left, or `null` while no column is dragged.
+  double? get _dropX {
+    final int? column = _moving;
+    final int? edge = _dropEdge;
+    if (column == null || edge == null) return null;
+    final bool pinned = column < _pinned;
+    final double x = _edgeOnScreen(edge, pinned: pinned);
+    // The scrolling columns' first edge is where the pinned ones end.
+    return pinned ? x : math.max(x, _columnEdges[_pinned]);
+  }
+
+  /// What a screen reader can do on the header of the column at [place].
+  Map<CustomSemanticsAction, VoidCallback> _headerActions(
+    int place,
+    LvGridColumn<R, Object?> column,
+  ) {
+    final (int lo, int hi) = _sideOf(place);
+    return <CustomSemanticsAction, VoidCallback>{
+      if (column.reorderable && place > lo)
+        _moveLeftAction: () => _moveColumn(place, place - 1),
+      if (column.reorderable && place < hi)
+        _moveRightAction: () => _moveColumn(place, place + 1),
+      if (column.resizable) ...<CustomSemanticsAction, VoidCallback>{
+        _widenAction: () => _resizeColumn(place, _resizeStep),
+        _narrowAction: () => _resizeColumn(place, -_resizeStep),
+        _fitAction: () => _fit(place),
+      },
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final LvGridThemeData theme = LvTheme.of(context).grid;
-    final List<LvGridColumn<R, Object?>> columns = widget.columns;
+    final _ColumnView<R> view = _columnView;
+    final List<LvGridColumn<R, Object?>> columns = view.columns;
     final List<R>? rows = widget.rows;
     final LvGridCellValue? cellValue = widget.cellValue;
     final int rowCount = _rowCount;
@@ -990,7 +1252,8 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         maxXIndex: columns.length - 1,
         maxYIndex: shownCount,
         builder: (BuildContext context, ChildVicinity vicinity) {
-          final LvGridColumn<R, Object?> column = columns[vicinity.xIndex];
+          final int place = vicinity.xIndex;
+          final LvGridColumn<R, Object?> column = columns[place];
           if (vicinity.yIndex == 0) {
             return column._buildHeader(
               theme,
@@ -999,6 +1262,18 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
                   : null,
               filtered: controller._filters.containsKey(column.id),
               onTap: column.sortable ? () => _toggleSort(column.id) : null,
+              gestures: _HeaderGestures(
+                onResizeStart: () => _startResize(place),
+                onResize: (double delta) => _resize(place, delta),
+                onResizeEnd: _endResize,
+                onFit: () => _fit(place),
+                onMoveStart: (Offset at) => _startMove(place, at),
+                onMove: _move,
+                onMoveEnd: _endMove,
+                onMoveCancel: _cancelMove,
+              ),
+              dragging: _moving == place,
+              actions: _headerActions(place, column),
             );
           }
           final int position = vicinity.yIndex - 1;
@@ -1022,15 +1297,13 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
           }
           final Object? value = rows != null
               ? column._valueOf(rows[row])
-              : cellValue!(row, vicinity.xIndex);
+              : cellValue!(row, view.source[place]);
           final Widget cell = column._buildCell(context, value, row, theme);
           if (selection == null) return cell;
           return Semantics(selected: controller.isSelected(row), child: cell);
         },
       ),
-      columnWidths: <double>[
-        for (final LvGridColumn<R, Object?> c in columns) c.width,
-      ],
+      columnWidths: view.widths,
       rowCount: shownCount,
       dataRowCount: rowCount,
       rowHeight: widget.rowHeight,
@@ -1052,6 +1325,8 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
             },
       focusPosition: _ringShown ? _focusPosition : null,
       focusColumn: _focusColumn,
+      link: _link,
+      dropX: _dropX,
     );
 
     return Shortcuts(
@@ -1072,6 +1347,14 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
             (_ActivateIntent _) =>
                 _focusGroup != null ? _toggleFocusedGroup() : _sortByFocused(),
             enabled: () => _focusPosition == -1 || _focusGroup != null,
+          ),
+          _MoveColumnIntent: _GridAction<_MoveColumnIntent>(
+            (_MoveColumnIntent intent) => _moveFocused(intent.by),
+            enabled: () => _focusPosition != null,
+          ),
+          _ResizeColumnIntent: _GridAction<_ResizeColumnIntent>(
+            (_ResizeColumnIntent intent) => _resizeFocused(intent.by),
+            enabled: () => _focusPosition != null,
           ),
           _SelectAllIntent: _GridAction<_SelectAllIntent>(
             (_SelectAllIntent _) => _shownOrder == null
@@ -1099,6 +1382,53 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       ),
     );
   }
+}
+
+/// The columns of a grid in the order shown, and how wide they are.
+final class _ColumnView<R> {
+  _ColumnView(this.columns, this.source, this.widths);
+
+  final List<LvGridColumn<R, Object?>> columns;
+
+  /// The place in [LvDataGrid.columns] of each column shown.
+  final List<int> source;
+
+  final List<double> widths;
+
+  /// The widths of the columns whose cells size rows and may be as tall
+  /// as they are narrow, by id. A default cell of one line is as tall at
+  /// any width.
+  Map<String, double> get sizingWidths => <String, double>{
+    for (int i = 0; i < columns.length; i++)
+      if (columns[i].sizesRow &&
+          (columns[i].maxLines != 1 || columns[i].cellBuilder != null))
+        columns[i].id: widths[i],
+  };
+}
+
+/// How much a key or a screen reader's action widens or narrows a column.
+const double _resizeStep = 16;
+
+const CustomSemanticsAction _moveLeftAction = CustomSemanticsAction(
+  label: 'Move column left',
+);
+const CustomSemanticsAction _moveRightAction = CustomSemanticsAction(
+  label: 'Move column right',
+);
+const CustomSemanticsAction _widenAction = CustomSemanticsAction(
+  label: 'Widen column',
+);
+const CustomSemanticsAction _narrowAction = CustomSemanticsAction(
+  label: 'Narrow column',
+);
+const CustomSemanticsAction _fitAction = CustomSemanticsAction(
+  label: 'Fit column to its content',
+);
+
+/// Where the grid's state finds its render object, to measure cells for a
+/// fit.
+class _GridLink {
+  _RenderGrid? grid;
 }
 
 /// Rows inserted or removed since the last layout while unsorted. Layout
@@ -1134,6 +1464,8 @@ class _GridScrollView extends TwoDimensionalScrollView {
     required this.selectedAt,
     required this.focusPosition,
     required this.focusColumn,
+    required this.link,
+    required this.dropX,
   }) : super(
          verticalDetails: ScrollableDetails.vertical(controller: vertical),
          horizontalDetails: ScrollableDetails.horizontal(
@@ -1156,6 +1488,8 @@ class _GridScrollView extends TwoDimensionalScrollView {
   final bool Function(int position)? selectedAt;
   final int? focusPosition;
   final int focusColumn;
+  final _GridLink link;
+  final double? dropX;
 
   @override
   Widget buildViewport(
@@ -1186,6 +1520,8 @@ class _GridScrollView extends TwoDimensionalScrollView {
       selectedAt: selectedAt,
       focusPosition: focusPosition,
       focusColumn: focusColumn,
+      link: link,
+      dropX: dropX,
     );
   }
 }
@@ -1214,6 +1550,8 @@ class _GridViewport extends TwoDimensionalViewport {
     required this.selectedAt,
     required this.focusPosition,
     required this.focusColumn,
+    required this.link,
+    required this.dropX,
   });
 
   final List<double> columnWidths;
@@ -1231,6 +1569,8 @@ class _GridViewport extends TwoDimensionalViewport {
   final bool Function(int position)? selectedAt;
   final int? focusPosition;
   final int focusColumn;
+  final _GridLink link;
+  final double? dropX;
 
   @override
   RenderTwoDimensionalViewport createRenderObject(BuildContext context) {
@@ -1258,6 +1598,8 @@ class _GridViewport extends TwoDimensionalViewport {
       selectedAt: selectedAt,
       focusPosition: focusPosition,
       focusColumn: focusColumn,
+      link: link,
+      dropX: dropX,
     );
   }
 
@@ -1288,6 +1630,8 @@ class _GridViewport extends TwoDimensionalViewport {
       ..dataRowCount = dataRowCount
       ..selectedAt = selectedAt
       ..focusPosition = focusPosition
-      ..focusColumn = focusColumn;
+      ..focusColumn = focusColumn
+      ..link = link
+      ..dropX = dropX;
   }
 }
