@@ -28,6 +28,7 @@ part 'filter.dart';
 part 'group.dart';
 part 'header_group.dart';
 part 'keys.dart';
+part 'pager.dart';
 part 'render_grid.dart';
 part 'row_heights.dart';
 part 'selection.dart';
@@ -71,8 +72,10 @@ typedef LvGridCellValue = Object? Function(int row, int column);
 ///
 /// When the rows change in place, tell the grid through an
 /// [LvGridController], which also holds the sort, the filters and the
-/// selection, and exports the rows shown as CSV ([LvGridController.csv]).
-/// A new list, or new columns, only need a rebuild.
+/// selection, shows the rows a page at a time ([LvGridController.pageSize],
+/// with an [LvGridPager] to turn them), and exports the rows shown as CSV
+/// ([LvGridController.csv]). A new list, or new columns, only need a
+/// rebuild.
 ///
 /// Colours, text styles and padding come from [LvGridThemeData], through
 /// the nearest [LvTheme].
@@ -275,6 +278,19 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   /// Counts rows inserted, removed and reset, so an export can tell.
   int _shapeVersion = 0;
 
+  /// The rows of the page shown, and what they were cut from: the order of
+  /// every row shown (`null` for all rows in the data's own), its length,
+  /// the page and its size.
+  Int32List? _pageRows;
+  Int32List? _pageOf;
+
+  /// The page size and page the controller asked for when last heard.
+  int? _seenPageSize;
+  int _seenPage = 0;
+  int _pageTotal = -1;
+  int _pageAt = -1;
+  int _pageSize = -1;
+
   final _GridLink _link = _GridLink();
 
   /// The columns as shown, and what they were worked out from.
@@ -319,6 +335,8 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     _controller
       ..addListener(_onControllerChanged)
       .._grid = this;
+    _seenPageSize = _controller._pageSize;
+    _seenPage = _controller._page;
     if (_reordered) _scheduleRefresh();
     FocusManager.instance.addHighlightModeListener(_onHighlightMode);
   }
@@ -459,6 +477,14 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     if (_controller.sort != _appliedSort ||
         _controller._filterVersion != _appliedFilters) {
       _scheduleRefresh();
+    }
+    final LvGridController controller = _controller;
+    if (controller._pageSize != _seenPageSize ||
+        controller._page != _seenPage) {
+      // Another page starts at its top.
+      _seenPageSize = controller._pageSize;
+      _seenPage = controller._page;
+      if (_vertical.hasClients) _vertical.jumpTo(0);
     }
     if (_controller._collapseVersion != _appliedCollapse) {
       _appliedCollapse = _controller._collapseVersion;
@@ -617,15 +643,21 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   }
 
   /// The rows as shown, as CSV text: see [LvGridController.csv].
-  Stream<String> _csv({required bool selectedOnly}) async* {
+  Stream<String> _csv({
+    required bool selectedOnly,
+    required bool pageOnly,
+  }) async* {
     await _orderReady();
     const String gone = 'The grid was disposed during the CSV export.';
     if (!mounted) throw StateError(gone);
     final _ColumnView<R> view = _columnView;
     final int rowCount = _rowCount;
     final int shape = _shapeVersion;
-    // Grouped, the groups hold every row that passes, collapsed or not.
-    final Int32List? order = _groups?.rows ?? _shownOrder;
+    // Grouped, the groups hold every row that passes, collapsed or not. A
+    // page's rows may include group header rows, which are skipped.
+    final Int32List? order = pageOnly
+        ? _shownOrder
+        : _groups?.rows ?? _allOrder;
     yield* _csvChunks<R>(
       columns: view.columns,
       readers: <Object? Function(int row)>[
@@ -774,11 +806,51 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     if (shown != _ringShown) setState(() => _ringShown = shown);
   }
 
-  /// The order rows are shown in, or `null` for all of them in the data's
-  /// own. An order made for another row count is out of date.
-  Int32List? get _shownOrder => _orderRows == _rowCount ? _order : null;
+  /// The order of every row shown, on every page, or `null` for all of
+  /// them in the data's own. An order made for another row count is out of
+  /// date.
+  Int32List? get _allOrder => _orderRows == _rowCount ? _order : null;
 
-  /// How many rows are shown.
+  /// How many rows are shown, on every page; a group's header row counts.
+  int get _allCount => _allOrder?.length ?? _rowCount;
+
+  /// How many pages there are, and the page shown: the controller's, or the
+  /// last when it asks for one past it.
+  (int, int) get _pages {
+    final int? size = _controller._pageSize;
+    if (size == null) return (1, 0);
+    final int count = math.max(1, (_allCount + size - 1) ~/ size);
+    return (count, math.min(_controller._page, count - 1));
+  }
+
+  /// The order rows are shown in: the page shown, while the controller has
+  /// a page size, or `null` for all rows in the data's own.
+  Int32List? get _shownOrder {
+    final Int32List? all = _allOrder;
+    final int? size = _controller._pageSize;
+    if (size == null) return all;
+    final int total = all?.length ?? _rowCount;
+    final int page = _pages.$2;
+    if (!identical(all, _pageOf) ||
+        total != _pageTotal ||
+        page != _pageAt ||
+        size != _pageSize) {
+      final int start = math.min(total, page * size);
+      final int end = math.min(total, start + size);
+      // A view, kept until the page changes: what reads the order keeps
+      // its work for the same list.
+      _pageRows = all == null
+          ? Int32List.fromList(<int>[for (int i = start; i < end; i++) i])
+          : Int32List.sublistView(all, start, end);
+      _pageOf = all;
+      _pageTotal = total;
+      _pageAt = page;
+      _pageSize = size;
+    }
+    return _pageRows;
+  }
+
+  /// How many rows are shown: on the page, while paged.
   int get _shownCount => _shownOrder?.length ?? _rowCount;
 
   /// The data row at display [position]; `-(g + 1)` for the header row of
@@ -1673,14 +1745,24 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         : columns
               .where((LvGridColumn<R, Object?> c) => c.id == groups.columnId)
               .firstOrNull;
-    // Data rows that pass, collapsed or not; group header rows don't count.
-    final int passing = groups?.rows.length ?? shownCount;
-    if (controller._shownRows.value != passing) {
+    // Data rows that pass, collapsed or not, on every page; group header
+    // rows don't count.
+    int passingNow() {
+      final Int32List? all = _allOrder;
+      return (all == null ? null : _groups)?.rows.length ?? _allCount;
+    }
+
+    final (int pageCount, int page) = _pages;
+    if (controller._shownRows.value != passingNow() ||
+        controller._pageCount.value != pageCount ||
+        controller._page != page) {
       WidgetsBinding.instance.addPostFrameCallback((Duration _) {
         if (mounted && identical(controller, _controller)) {
-          final Int32List? now = _shownOrder;
-          controller._shownRows.value =
-              (now == null ? null : _groups)?.rows.length ?? _shownCount;
+          controller._shownRows.value = passingNow();
+          final (int pageCount, int page) = _pages;
+          controller._pageCount.value = pageCount;
+          // A page past the last shows the last: say so.
+          controller.page = page;
         }
       });
     }

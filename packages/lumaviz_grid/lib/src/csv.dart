@@ -66,7 +66,8 @@ Future<int> _nextSlice() {
 /// line of the columns' labels, then a line per row.
 ///
 /// The row at position `i` is `order[i]`, or `i` when [order] is `null`;
-/// with [selected], only the rows in it are written. [readers] read each
+/// negative entries, group header rows, are skipped, and with [selected],
+/// only the rows in it are written. [readers] read each
 /// column's value in a data row. Each slice works for as long as
 /// [_nextSlice] allows and comes out as one chunk; after the frame that
 /// follows, [check] throws if the rows can no longer be read.
@@ -97,7 +98,7 @@ Stream<String> _csvChunks<R>({
         ..start();
     }
     final int row = order == null ? i : order[i];
-    if (selected != null && !selected[row]) continue;
+    if (row < 0 || (selected != null && !selected[row])) continue;
     for (int c = 0; c < columns.length; c++) {
       if (c > 0) out.writeCharCode(_comma);
       _writeCsvField(out, columns[c]._csvText(readers[c](row)));

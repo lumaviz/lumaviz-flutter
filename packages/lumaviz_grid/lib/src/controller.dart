@@ -58,6 +58,11 @@ final class LvGridSort {
 /// and [clearSelection] do it in code, with or without one. Rows inserted
 /// or removed move the selection with them, and [reset] clears it.
 ///
+/// **Pages.** With a [pageSize], the grid shows one [page] of the rows at a
+/// time, counted in the order shown, a group's header row as one; an
+/// [LvGridPager] turns the pages. A new sort, filter, search or grouping
+/// goes back to the first page.
+///
 /// **Export.** [csv] writes the rows the grid shows as CSV text, in their
 /// order and with the columns in theirs, a chunk after each frame.
 ///
@@ -103,6 +108,10 @@ class LvGridController extends ChangeNotifier {
   /// The grid this controller drives, which [csv] reads.
   _LvDataGridState<Object?>? _grid;
 
+  int? _pageSize;
+  int _page = 0;
+  final ValueNotifier<int> _pageCount = ValueNotifier<int>(1);
+
   /// The current sort, or `null` for the data's own order.
   LvGridSort? get sort => _sort;
   LvGridSort? _sort;
@@ -112,6 +121,7 @@ class LvGridController extends ChangeNotifier {
     final LvGridSort next = LvGridSort(columnId, ascending: ascending);
     if (next == _sort) return;
     _sort = next;
+    _page = 0;
     notifyListeners();
   }
 
@@ -119,6 +129,7 @@ class LvGridController extends ChangeNotifier {
   void clearSort() {
     if (_sort == null) return;
     _sort = null;
+    _page = 0;
     notifyListeners();
   }
 
@@ -167,6 +178,55 @@ class LvGridController extends ChangeNotifier {
   /// them. Grouped, it counts the data rows that pass, those in collapsed
   /// groups too, and not the groups' header rows.
   ValueListenable<int?> get shownRowCount => _shownRows;
+
+  /// How many rows a page holds, or `null` to show every row at once, the
+  /// default.
+  ///
+  /// Pages hold the rows in the order shown, after the filters, the search
+  /// and the sort; while grouped, a group's header row counts as a row, and
+  /// a collapsed group's rows take no room. The grid's frozen rows are the
+  /// first rows of each page. Setting it goes back to the first page.
+  int? get pageSize => _pageSize;
+  set pageSize(int? value) {
+    assert(value == null || value > 0, 'A page holds at least one row.');
+    if (value == _pageSize) return;
+    _pageSize = value;
+    _page = 0;
+    notifyListeners();
+  }
+
+  /// The page shown, from 0, while [pageSize] is set.
+  ///
+  /// A page past the last shows the last one, and the grid sets [page] to
+  /// it after the frame. A new sort, filter, search or grouping goes back
+  /// to 0; rows inserted or removed keep the page.
+  int get page => _page;
+  set page(int value) {
+    assert(value >= 0, 'Pages count from 0.');
+    if (value == _page) return;
+    _page = value;
+    notifyListeners();
+  }
+
+  /// How many pages the rows shown make: 1 without a [pageSize] or with no
+  /// rows. Updated after the frame that shows them, like [shownRowCount].
+  ValueListenable<int> get pageCount => _pageCount;
+
+  /// Shows the next page, if there is one.
+  void nextPage() {
+    if (_page < _pageCount.value - 1) page = _page + 1;
+  }
+
+  /// Shows the page before, if there is one.
+  void previousPage() {
+    if (_page > 0) page = _page - 1;
+  }
+
+  /// Shows the first page.
+  void firstPage() => page = 0;
+
+  /// Shows the last page.
+  void lastPage() => page = _pageCount.value - 1;
 
   /// The column the rows are grouped by, or `null`.
   String? get groupedBy => _groupedBy;
@@ -289,6 +349,7 @@ class LvGridController extends ChangeNotifier {
 
   void _filterChanged() {
     _filterVersion++;
+    _page = 0;
     notifyListeners();
   }
 
@@ -335,7 +396,8 @@ class LvGridController extends ChangeNotifier {
   /// one or to join: `await controller.csv().join()`.
   ///
   /// The rows come in the grid's order, after the filters and the search,
-  /// with the rows of collapsed groups and without the group header rows;
+  /// with the rows of collapsed groups and without the group header rows,
+  /// from every page; with [pageOnly], only the rows of the page shown, and
   /// with [selectedOnly], only the selected ones among them. The columns
   /// come in the order shown, under a header line of their labels. A sort,
   /// filter or grouping still being worked out is waited for.
@@ -356,12 +418,12 @@ class LvGridController extends ChangeNotifier {
   /// such text with [LvGridColumn.csv].
   ///
   /// Throws a [StateError] when no grid is using this controller.
-  Stream<String> csv({bool selectedOnly = false}) {
+  Stream<String> csv({bool selectedOnly = false, bool pageOnly = false}) {
     final _LvDataGridState<Object?>? grid = _grid;
     if (grid == null) {
       throw StateError('No LvDataGrid is using this controller.');
     }
-    return grid._csv(selectedOnly: selectedOnly);
+    return grid._csv(selectedOnly: selectedOnly, pageOnly: pageOnly);
   }
 
   /// [count] rows were inserted, the first of them at [index].
@@ -402,6 +464,7 @@ class LvGridController extends ChangeNotifier {
   @override
   void dispose() {
     _shownRows.dispose();
+    _pageCount.dispose();
     super.dispose();
   }
 
