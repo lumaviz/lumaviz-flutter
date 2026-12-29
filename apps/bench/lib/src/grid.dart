@@ -50,6 +50,10 @@ class GridFeed {
   /// for a sort at the gate's size.
   final ValueNotifier<int> rows;
 
+  /// How many rows stay under the header: none, or a few for the frozen
+  /// scroll scenario.
+  final ValueNotifier<int> frozenRows = ValueNotifier<int>(0);
+
   final ScrollController vertical = ScrollController();
   final ScrollController horizontal = ScrollController();
   final LvGridController controller = LvGridController();
@@ -161,20 +165,20 @@ class BenchGrid extends StatelessWidget {
   final GridFeed feed;
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<int>(
-    valueListenable: feed.rows,
-    builder: (BuildContext context, int rows, Widget? _) =>
-        LvDataGrid<int>.indexed(
-          rowCount: rows,
-          columns: feed.columns,
-          cellValue: feed.cellValue,
-          controller: feed.controller,
-          verticalController: feed.vertical,
-          horizontalController: feed.horizontal,
-          pinnedColumns: 1,
-          rowSizing: feed.contentRows
-              ? LvGridRowSizing.content
-              : LvGridRowSizing.fixed,
-        ),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge(<Listenable>[feed.rows, feed.frozenRows]),
+    builder: (BuildContext context, Widget? _) => LvDataGrid<int>.indexed(
+      rowCount: feed.rows.value,
+      frozenRows: feed.frozenRows.value,
+      columns: feed.columns,
+      cellValue: feed.cellValue,
+      controller: feed.controller,
+      verticalController: feed.vertical,
+      horizontalController: feed.horizontal,
+      pinnedColumns: 1,
+      rowSizing: feed.contentRows
+          ? LvGridRowSizing.content
+          : LvGridRowSizing.fixed,
+    ),
   );
 }

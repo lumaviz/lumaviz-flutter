@@ -33,6 +33,7 @@ const List<String> _scenarios = <String>[
   'fling',
   'scroll_x',
   'resize',
+  'scroll_frozen',
   'refresh',
   'hover',
 ];
