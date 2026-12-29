@@ -55,6 +55,8 @@ const List<String> _sorts = <String>[
   'group_text_100k',
   'group_kinds',
   'group_text',
+  'csv_100k',
+  'csv',
 ];
 
 Map<String, Map<String, dynamic>> _load(File file) {

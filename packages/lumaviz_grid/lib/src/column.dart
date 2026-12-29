@@ -41,6 +41,7 @@ final class LvGridColumn<R, V> {
     this.onCommit,
     this.validate,
     this.editorBuilder,
+    this.csv,
   }) : assert(width > 0, 'A column must have a positive width.'),
        assert(maxLines == null || maxLines > 0),
        assert(minWidth > 0 && minWidth <= maxWidth);
@@ -148,6 +149,14 @@ final class LvGridColumn<R, V> {
   /// Builds the cell's editor in place of the built-in one. See
   /// [LvGridEditorBuilder].
   final LvGridEditorBuilder<V>? editorBuilder;
+
+  /// The text of this column's values in [LvGridController.csv], in place
+  /// of the default: numbers as Dart writes them, without a trailing `.0`
+  /// (`1234.5`, `3`), the same on the web; dates in ISO 8601; `true` and
+  /// `false`; strings as they are; and any other value through [formatter],
+  /// or its `toString()`. A blank value, `null` or NaN, is always an empty
+  /// field, and this is not called for it.
+  final String Function(V value)? csv;
 
   bool get _searchable => searchable ?? <V>[] is List<String?>;
 
@@ -268,6 +277,23 @@ final class LvGridColumn<R, V> {
     final int Function(V a, V b)? compare = this.compare;
     if (compare == null) return null;
     return (Object? a, Object? b) => compare(a as V, b as V);
+  }
+
+  /// The text of [value] in a CSV export.
+  String _csvText(Object? value) {
+    if (value == null || (value is double && value.isNaN)) return '';
+    final String Function(V value)? csv = this.csv;
+    if (csv != null) return csv(value as V);
+    if (value is String) return value;
+    if (value is double) {
+      // As the web writes them: whole numbers without `.0`, and no -0.
+      if (value == 0) return '0';
+      final String text = value.toString();
+      return text.endsWith('.0') ? text.substring(0, text.length - 2) : text;
+    }
+    if (value is int || value is bool) return value.toString();
+    if (value is DateTime) return value.toIso8601String();
+    return _text(value as V);
   }
 
   String _text(V value) {

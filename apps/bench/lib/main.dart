@@ -10,8 +10,8 @@
 // lumaviz_stream candidate runs the stream scenario in place of pan, zoom
 // and full_redraw, lumaviz_sparklines runs scroll and refresh, and
 // lumaviz_grid (POINTS rows) runs scroll, fling, scroll_x, resize, the
-// sorts, the filters, the groupings, scroll_frozen, scroll_x_groups and
-// scroll_editable.
+// sorts, the filters, the groupings, scroll_frozen, scroll_x_groups,
+// scroll_editable and the CSV exports.
 // ignore_for_file: avoid_print
 
 import 'dart:async';
@@ -351,6 +351,88 @@ Future<void> _grid(FrameRecorder recorder, GridFeed grid) async {
     vertical.jumpTo(extent * i / (_steps - 1));
   });
   grid.editable.value = false;
+
+  // Export every row shown as CSV, at the gate's size and at every row.
+  await _csv('csv_100k', recorder, grid, gate);
+  if (all > gate) await _csv('csv', recorder, grid, all);
+  grid.rows.value = all;
+}
+
+/// Exports the first [rows] rows of [grid] as CSV while a frame is asked
+/// for on every vsync, and records the wall time from the call to the
+/// stream's end, the longest gap between frames, and the frames.
+Future<void> _csv(
+  String name,
+  FrameRecorder recorder,
+  GridFeed grid,
+  int rows,
+) async {
+  grid.rows.value = rows;
+  grid.vertical.jumpTo(0);
+  await SchedulerBinding.instance.endOfFrame;
+
+  const int lead = 10;
+  double wallMs = 0;
+  double maxGapMs = 0;
+  int chars = 0;
+  int chunks = 0;
+  bool capped = false;
+  final List<double> gaps = <double>[];
+  final List<FrameTiming> frames = await recorder.record(() {
+    final Completer<void> finished = Completer<void>();
+    final Stopwatch wall = Stopwatch();
+    StreamSubscription<String>? export;
+    int ticks = 0;
+    Duration? last;
+    void tick(Duration stamp) {
+      if (finished.isCompleted) return;
+      if (last != null) {
+        final double gap = durationMs(stamp - last!);
+        gaps.add(gap);
+        if (ticks > lead) maxGapMs = math.max(maxGapMs, gap);
+      }
+      last = stamp;
+      ticks++;
+      if (ticks == lead) {
+        // Start from inside a frame, as an app's button would.
+        wall.start();
+        export = grid.controller.csv().listen(
+          (String chunk) {
+            chars += chunk.length;
+            chunks++;
+          },
+          onDone: () {
+            wallMs = durationMs(wall.elapsed);
+            if (!finished.isCompleted) finished.complete();
+          },
+        );
+      }
+      if (wall.isRunning && wall.elapsed.inSeconds >= _capSeconds) {
+        capped = true;
+        unawaited(export?.cancel());
+        finished.complete();
+        return;
+      }
+      SchedulerBinding.instance.scheduleFrameCallback(tick);
+    }
+
+    SchedulerBinding.instance
+      ..scheduleFrameCallback(tick)
+      ..scheduleFrame();
+    return finished.future;
+  });
+  final List<double> sorted = List<double>.of(gaps)..sort();
+  _emit(
+    summarize(name, frames, <String, Object?>{
+      'rows': rows,
+      'wallMs': wallMs,
+      'maxGapMs': maxGapMs,
+      'vsyncMs': sorted.isEmpty ? null : sorted[sorted.length ~/ 2],
+      'chars': chars,
+      'chunks': chunks,
+      'capped': capped,
+    }),
+  );
 }
 
 /// Sorts the first [rows] rows of [grid] by [column], ascending: see

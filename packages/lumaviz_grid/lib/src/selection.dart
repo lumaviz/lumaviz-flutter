@@ -63,6 +63,11 @@ final class _RowBits {
 
   bool get isEmpty => count == 0;
 
+  /// A copy that later changes to this set leave alone.
+  _RowBits _copy() => _RowBits()
+    .._words = Uint32List.fromList(_words)
+    .._count = _count;
+
   /// The rows in the set, in ascending order.
   Iterable<int> get rows sync* {
     for (int i = 0; i < _words.length; i++) {
