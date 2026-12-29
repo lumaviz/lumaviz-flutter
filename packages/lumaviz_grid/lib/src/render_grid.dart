@@ -10,7 +10,9 @@ part of 'data_grid.dart';
 /// 100-row one. Column edges are prefix sums, searched by bisection.
 ///
 /// Children are addressed by [ChildVicinity]: `xIndex` is the column,
-/// `yIndex` is 0 for the header row and `row + 1` for data rows.
+/// `yIndex` is 0 for the header row and `row + 1` for data rows. Group
+/// headers are in the header row too, after the columns: span `k` of
+/// [headerSpans] is at `xIndex` column count + `k`.
 ///
 /// From the top, the viewport has three bands: the header row, the frozen
 /// rows, and the rows that scroll. A row at display position `p` that
@@ -32,6 +34,9 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     required this._rowCount,
     required this._rowHeight,
     required this._headerHeight,
+    required this._headerRowHeight,
+    required this._headerLevels,
+    required this._headerSpans,
     required this._pinnedColumns,
     required this._frozenRows,
     required this._theme,
@@ -81,11 +86,42 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     markNeedsLayout();
   }
 
+  /// The height of the whole header: every header row.
   double get headerHeight => _headerHeight;
   double _headerHeight;
   set headerHeight(double value) {
     if (value == _headerHeight) return;
     _headerHeight = value;
+    markNeedsLayout();
+  }
+
+  /// The height of one header row.
+  double get headerRowHeight => _headerRowHeight;
+  double _headerRowHeight;
+  set headerRowHeight(double value) {
+    if (value == _headerRowHeight) return;
+    _headerRowHeight = value;
+    _lineTops = null;
+    markNeedsLayout();
+  }
+
+  /// Per column: how many group rows sit above its header.
+  List<int> get headerLevels => _headerLevels;
+  List<int> _headerLevels;
+  set headerLevels(List<int> value) {
+    if (listEquals(value, _headerLevels)) return;
+    _headerLevels = value;
+    _lineTops = null;
+    markNeedsLayout();
+  }
+
+  /// The group headers, over runs of columns.
+  List<_HeaderSpan> get headerSpans => _headerSpans;
+  List<_HeaderSpan> _headerSpans;
+  set headerSpans(List<_HeaderSpan> value) {
+    if (listEquals(value, _headerSpans)) return;
+    _headerSpans = value;
+    _lineTops = null;
     markNeedsLayout();
   }
 
@@ -300,6 +336,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
   List<double> _offsets = const <double>[0];
 
   void _computeOffsets() {
+    _lineTops = null;
     final List<double> offsets = List<double>.filled(
       _columnWidths.length + 1,
       0,
@@ -312,6 +349,40 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
 
   int get _columnCount => _columnWidths.length;
   int get _pinned => math.min(_pinnedColumns, _columnCount);
+
+  /// The top of the header of [column], below its groups' rows.
+  double _headerTopOf(int column) => column < _headerLevels.length
+      ? _headerLevels[column] * _headerRowHeight
+      : 0;
+
+  /// Whether a child sits among the pinned columns.
+  bool _pinnedChild(ChildVicinity vicinity) {
+    final int x = vicinity.xIndex;
+    if (vicinity.yIndex == 0 && x >= _columnCount) {
+      final int span = x - _columnCount;
+      return span < _headerSpans.length && _headerSpans[span].first < _pinned;
+    }
+    return x < _pinned;
+  }
+
+  /// Per column: where the grid line at its end edge starts in the header,
+  /// at the top of the highest header that ends there.
+  List<double>? _lineTops;
+  List<double> get _headerLineTops {
+    final List<double>? known = _lineTops;
+    if (known != null && known.length == _columnCount) return known;
+    final List<double> tops = <double>[
+      for (int c = 0; c < _columnCount; c++) _headerTopOf(c),
+    ];
+    for (final _HeaderSpan span in _headerSpans) {
+      if (span.last >= _columnCount) continue;
+      tops[span.last] = math.min(
+        tops[span.last],
+        span.level * _headerRowHeight,
+      );
+    }
+    return _lineTops = tops;
+  }
 
   // What the last layout pass placed, for painting.
   late int _laidOutRowCount = _rowCount;
@@ -497,10 +568,37 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
 
     if (_headerHeight > 0) {
       for (int c = firstColumn; c <= lastColumn; c++) {
-        _place(c, 0, _offsets[c] - hPixels, 0, _headerHeight);
+        final double top = _headerTopOf(c);
+        _place(c, 0, _offsets[c] - hPixels, top, _headerHeight - top);
       }
       for (int c = 0; c < pinned; c++) {
-        _place(c, 0, _offsets[c], 0, _headerHeight);
+        final double top = _headerTopOf(c);
+        _place(c, 0, _offsets[c], top, _headerHeight - top);
+      }
+      for (int k = 0; k < _headerSpans.length; k++) {
+        final _HeaderSpan span = _headerSpans[k];
+        if (span.last >= _columnCount) continue;
+        final bool pinnedSpan = span.first < pinned;
+        // A scrolling group's header is laid out while any of its columns
+        // is.
+        if (!pinnedSpan &&
+            (span.last < firstColumn || span.first > lastColumn)) {
+          continue;
+        }
+        final RenderBox? child = buildOrObtainChildFor(
+          ChildVicinity(xIndex: _columnCount + k, yIndex: 0),
+        );
+        if (child == null) continue;
+        child.layout(
+          BoxConstraints.tightFor(
+            width: _offsets[span.last + 1] - _offsets[span.first],
+            height: _headerRowHeight,
+          ),
+        );
+        parentDataOf(child).layoutOffset = Offset(
+          _offsets[span.first] - (pinnedSpan ? 0 : hPixels),
+          span.level * _headerRowHeight,
+        );
       }
     }
 
@@ -832,7 +930,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
       if (data.isVisible &&
           _bandOf(vicinity) == band &&
           (_isGroupRow(vicinity.yIndex - 1) ||
-              (vicinity.xIndex < _pinned) == inPinned)) {
+              _pinnedChild(vicinity) == inPinned)) {
         final bool hit = result.addWithPaintOffset(
           offset: data.paintOffset,
           position: position,
@@ -920,14 +1018,24 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
               pinned: false,
               top: 0,
               bottom: header,
+              tops: _headerLineTops,
             );
+            _paintSpanLines(context.canvas, offset, pinned: false);
             _paintFocus(context.canvas, offset, _Band.header, pinned: false);
           },
           oldLayer: _scrollingHeaderClip.layer,
         );
         _paintCells(context, offset, _Band.header, pinned: true);
         final Canvas canvas = context.canvas;
-        _paintColumnLines(canvas, offset, pinned: true, top: 0, bottom: header);
+        _paintColumnLines(
+          canvas,
+          offset,
+          pinned: true,
+          top: 0,
+          bottom: header,
+          tops: _headerLineTops,
+        );
+        _paintSpanLines(canvas, offset, pinned: true);
         if (theme.dividerColor.a > 0) {
           _fill.color = theme.dividerColor;
           canvas.drawRect(
@@ -1142,8 +1250,8 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     final double top;
     final double height;
     if (band == _Band.header) {
-      top = 0;
-      height = _headerHeight;
+      top = _headerTopOf(column);
+      height = _headerHeight - top;
     } else {
       if (!shown) return;
       top = _headerHeight + _laidOutTop(position) - shift;
@@ -1173,7 +1281,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
       final ChildVicinity vicinity = data.vicinity;
       if (data.isVisible &&
           _bandOf(vicinity) == band &&
-          (vicinity.xIndex < _pinned) == pinned &&
+          _pinnedChild(vicinity) == pinned &&
           !_isGroupRow(vicinity.yIndex - 1)) {
         context.paintChild(child, offset + data.paintOffset!);
       }
@@ -1196,13 +1304,15 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     }
   }
 
-  /// The grid lines at the end edge of each pinned or scrolling column.
+  /// The grid lines at the end edge of each pinned or scrolling column,
+  /// from [top], or per column from [tops].
   void _paintColumnLines(
     Canvas canvas,
     Offset offset, {
     required bool pinned,
     required double top,
     required double bottom,
+    List<double>? tops,
   }) {
     if (_theme.gridLineColor.a == 0 || bottom <= top) return;
     _fill.color = _theme.gridLineColor;
@@ -1213,8 +1323,31 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
       // The line after the last pinned column is the divider's place.
       if (pinned && c == _pinned - 1) continue;
       final double end = _offsets[c + 1] - shift;
+      final double from = tops == null ? top : tops[c];
       canvas.drawRect(
-        Rect.fromLTWH(offset.dx + end - 1, offset.dy + top, 1, bottom - top),
+        Rect.fromLTWH(offset.dx + end - 1, offset.dy + from, 1, bottom - from),
+        _fill,
+      );
+    }
+  }
+
+  /// The grid line under each pinned or scrolling group header.
+  void _paintSpanLines(Canvas canvas, Offset offset, {required bool pinned}) {
+    if (_theme.gridLineColor.a == 0 || _headerSpans.isEmpty) return;
+    _fill.color = _theme.gridLineColor;
+    final double shift = pinned ? 0 : horizontalOffset.pixels;
+    for (final _HeaderSpan span in _headerSpans) {
+      if (span.last >= _columnCount || (span.first < _pinned) != pinned) {
+        continue;
+      }
+      final double left = _offsets[span.first] - shift;
+      canvas.drawRect(
+        Rect.fromLTWH(
+          offset.dx + left,
+          offset.dy + (span.level + 1) * _headerRowHeight - 1,
+          _offsets[span.last + 1] - _offsets[span.first],
+          1,
+        ),
         _fill,
       );
     }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
 import 'package:lumaviz_grid/lumaviz_grid.dart';
@@ -53,6 +55,30 @@ class GridFeed {
   /// How many rows stay under the header: none, or a few for the frozen
   /// scroll scenario.
   final ValueNotifier<int> frozenRows = ValueNotifier<int>(0);
+
+  /// The group headers over the columns: none, or [groupsOfFour] for the
+  /// grouped sideways scroll scenario.
+  final ValueNotifier<List<LvGridHeaderGroup>> headerGroups =
+      ValueNotifier<List<LvGridHeaderGroup>>(const <LvGridHeaderGroup>[]);
+
+  /// Two rows of group headers: one over every column after the pinned id
+  /// column, and below it one over each run of four.
+  late final List<LvGridHeaderGroup> groupsOfFour = <LvGridHeaderGroup>[
+    LvGridHeaderGroup(
+      label: 'All',
+      groups: <LvGridHeaderGroup>[
+        for (int first = 1; first < columns.length; first += 4)
+          LvGridHeaderGroup(
+            label:
+                'Columns $first to ${math.min(first + 3, columns.length - 1)}',
+            columns: <String>[
+              for (int c = first; c < math.min(first + 4, columns.length); c++)
+                columns[c].id,
+            ],
+          ),
+      ],
+    ),
+  ];
 
   final ScrollController vertical = ScrollController();
   final ScrollController horizontal = ScrollController();
@@ -166,10 +192,15 @@ class BenchGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge(<Listenable>[feed.rows, feed.frozenRows]),
+    listenable: Listenable.merge(<Listenable>[
+      feed.rows,
+      feed.frozenRows,
+      feed.headerGroups,
+    ]),
     builder: (BuildContext context, Widget? _) => LvDataGrid<int>.indexed(
       rowCount: feed.rows.value,
       frozenRows: feed.frozenRows.value,
+      headerGroups: feed.headerGroups.value,
       columns: feed.columns,
       cellValue: feed.cellValue,
       controller: feed.controller,

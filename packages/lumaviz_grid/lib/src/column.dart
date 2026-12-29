@@ -225,96 +225,113 @@ final class LvGridColumn<R, V> {
       child: Align(alignment: alignment, child: content),
     );
     if (dragging) cell = ColoredBox(color: theme.selectionColor, child: cell);
-    final _HeaderGestures? g = gestures;
-    final bool moves = g != null && reorderable;
-    final Widget header = Semantics(
-      header: true,
-      button: onTap != null,
+    return _headerChrome(
+      cell,
+      gestures: gestures,
+      moves: reorderable,
+      resizes: resizable,
+      onTap: onTap,
       value: value.isEmpty ? null : value,
-      customSemanticsActions: actions == null || actions.isEmpty
-          ? null
-          : actions,
-      child: RawGestureDetector(
-        behavior: HitTestBehavior.opaque,
-        gestures: <Type, GestureRecognizerFactory>{
-          if (onTap != null)
-            TapGestureRecognizer:
-                GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-                  TapGestureRecognizer.new,
-                  (TapGestureRecognizer t) => t.onTap = onTap,
-                ),
-          // A mouse drags a header right away; on touch a drag scrolls, so
-          // a header moves after a long press.
-          if (moves)
-            HorizontalDragGestureRecognizer:
-                GestureRecognizerFactoryWithHandlers<
-                  HorizontalDragGestureRecognizer
-                >(
-                  () => HorizontalDragGestureRecognizer(
-                    supportedDevices: const <PointerDeviceKind>{
-                      PointerDeviceKind.mouse,
-                    },
-                  ),
-                  (HorizontalDragGestureRecognizer d) => d
-                    ..onStart = ((DragStartDetails e) =>
-                        g.onMoveStart(e.globalPosition))
-                    ..onUpdate = ((DragUpdateDetails e) =>
-                        g.onMove(e.globalPosition))
-                    ..onEnd = ((DragEndDetails _) => g.onMoveEnd())
-                    ..onCancel = g.onMoveCancel,
-                ),
-          if (moves)
-            LongPressGestureRecognizer:
-                GestureRecognizerFactoryWithHandlers<
-                  LongPressGestureRecognizer
-                >(
-                  LongPressGestureRecognizer.new,
-                  (LongPressGestureRecognizer l) => l
-                    ..onLongPressStart = ((LongPressStartDetails e) =>
-                        g.onMoveStart(e.globalPosition))
-                    ..onLongPressMoveUpdate = ((LongPressMoveUpdateDetails e) =>
-                        g.onMove(e.globalPosition))
-                    ..onLongPressEnd = ((LongPressEndDetails _) =>
-                        g.onMoveEnd())
-                    ..onLongPressCancel = g.onMoveCancel,
-                ),
-        },
-        child: cell,
-      ),
+      actions: actions,
     );
-    if (g == null || !resizable) return header;
-    return Stack(
-      fit: StackFit.expand,
-      children: <Widget>[
-        header,
-        PositionedDirectional(
-          end: 0,
-          top: 0,
-          bottom: 0,
-          width: _resizeHandleWidth,
-          child: ExcludeSemantics(
-            child: MouseRegion(
-              cursor: SystemMouseCursors.resizeColumn,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                // A click on the edge doesn't sort.
-                onTap: () {},
-                // The edge follows the pointer from where it went down.
-                dragStartBehavior: DragStartBehavior.down,
-                onDoubleTap: g.onFit,
-                onHorizontalDragStart: (DragStartDetails _) =>
-                    g.onResizeStart(),
-                onHorizontalDragUpdate: (DragUpdateDetails e) =>
-                    g.onResize(e.primaryDelta ?? 0),
-                onHorizontalDragEnd: (DragEndDetails _) => g.onResizeEnd(),
-                onHorizontalDragCancel: g.onResizeEnd,
+  }
+}
+
+/// A header cell's gestures and semantics: [onTap], moving its column or
+/// group by a mouse drag or a long press when [moves], and an edge at its
+/// end that resizes when [resizes].
+Widget _headerChrome(
+  Widget cell, {
+  required _HeaderGestures? gestures,
+  required bool moves,
+  required bool resizes,
+  VoidCallback? onTap,
+  String? value,
+  Map<CustomSemanticsAction, VoidCallback>? actions,
+}) {
+  final _HeaderGestures? g = gestures;
+  final bool drags = g != null && moves;
+  final Widget header = Semantics(
+    header: true,
+    button: onTap != null,
+    value: value,
+    customSemanticsActions: actions == null || actions.isEmpty ? null : actions,
+    child: RawGestureDetector(
+      behavior: HitTestBehavior.opaque,
+      gestures: <Type, GestureRecognizerFactory>{
+        if (onTap != null)
+          TapGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+                TapGestureRecognizer.new,
+                (TapGestureRecognizer t) => t.onTap = onTap,
               ),
+        // A mouse drags a header right away; on touch a drag scrolls, so
+        // a header moves after a long press.
+        if (drags)
+          HorizontalDragGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<
+                HorizontalDragGestureRecognizer
+              >(
+                () => HorizontalDragGestureRecognizer(
+                  supportedDevices: const <PointerDeviceKind>{
+                    PointerDeviceKind.mouse,
+                  },
+                ),
+                (HorizontalDragGestureRecognizer d) => d
+                  ..onStart = ((DragStartDetails e) =>
+                      g.onMoveStart(e.globalPosition))
+                  ..onUpdate = ((DragUpdateDetails e) =>
+                      g.onMove(e.globalPosition))
+                  ..onEnd = ((DragEndDetails _) => g.onMoveEnd())
+                  ..onCancel = g.onMoveCancel,
+              ),
+        if (drags)
+          LongPressGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+                LongPressGestureRecognizer.new,
+                (LongPressGestureRecognizer l) => l
+                  ..onLongPressStart = ((LongPressStartDetails e) =>
+                      g.onMoveStart(e.globalPosition))
+                  ..onLongPressMoveUpdate = ((LongPressMoveUpdateDetails e) =>
+                      g.onMove(e.globalPosition))
+                  ..onLongPressEnd = ((LongPressEndDetails _) => g.onMoveEnd())
+                  ..onLongPressCancel = g.onMoveCancel,
+              ),
+      },
+      child: cell,
+    ),
+  );
+  if (g == null || !resizes) return header;
+  return Stack(
+    fit: StackFit.expand,
+    children: <Widget>[
+      header,
+      PositionedDirectional(
+        end: 0,
+        top: 0,
+        bottom: 0,
+        width: _resizeHandleWidth,
+        child: ExcludeSemantics(
+          child: MouseRegion(
+            cursor: SystemMouseCursors.resizeColumn,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              // A click on the edge doesn't sort.
+              onTap: () {},
+              // The edge follows the pointer from where it went down.
+              dragStartBehavior: DragStartBehavior.down,
+              onDoubleTap: g.onFit,
+              onHorizontalDragStart: (DragStartDetails _) => g.onResizeStart(),
+              onHorizontalDragUpdate: (DragUpdateDetails e) =>
+                  g.onResize(e.primaryDelta ?? 0),
+              onHorizontalDragEnd: (DragEndDetails _) => g.onResizeEnd(),
+              onHorizontalDragCancel: g.onResizeEnd,
             ),
           ),
         ),
-      ],
-    );
-  }
+      ),
+    ],
+  );
 }
 
 /// How wide the strip at a header's end edge is that resizes its column:

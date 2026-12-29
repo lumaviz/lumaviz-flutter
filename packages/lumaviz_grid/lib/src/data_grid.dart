@@ -22,6 +22,7 @@ part 'column.dart';
 part 'controller.dart';
 part 'filter.dart';
 part 'group.dart';
+part 'header_group.dart';
 part 'keys.dart';
 part 'render_grid.dart';
 part 'row_heights.dart';
@@ -42,7 +43,8 @@ typedef LvGridCellValue = Object? Function(int row, int column);
 /// grid builds widgets only for the cells in the viewport and its cache
 /// area, and keeps nothing per row.
 ///
-/// The header row stays on top while the rows scroll, the first
+/// The header row stays on top while the rows scroll, with [headerGroups]
+/// stacked above it, the first
 /// [frozenRows] rows stay under it, and the first [pinnedColumns] columns
 /// stay at the start while the others scroll sideways. Rows are [rowHeight] tall, or, with [LvGridRowSizing.content],
 /// as tall as their content: heights are kept per data row, so a sort keeps
@@ -93,6 +95,7 @@ class LvDataGrid<R> extends StatefulWidget {
     this.headerHeight = 40,
     this.pinnedColumns = 0,
     this.frozenRows = 0,
+    this.headerGroups = const <LvGridHeaderGroup>[],
     this.rowSizing = LvGridRowSizing.fixed,
     this.selection,
     this.verticalController,
@@ -116,6 +119,7 @@ class LvDataGrid<R> extends StatefulWidget {
     this.headerHeight = 40,
     this.pinnedColumns = 0,
     this.frozenRows = 0,
+    this.headerGroups = const <LvGridHeaderGroup>[],
     this.rowSizing = LvGridRowSizing.fixed,
     this.selection,
     this.verticalController,
@@ -165,8 +169,14 @@ class LvDataGrid<R> extends StatefulWidget {
   /// lives in [controller], so it can also be set in code.
   final LvGridSelectionBehavior? selection;
 
-  /// The height of the header row. Zero hides it.
+  /// The height of the header row, and of each row of [headerGroups].
+  /// Zero hides the header.
   final double headerHeight;
+
+  /// Headers over groups of columns, stacked above the columns' own
+  /// headers: each level of groups adds a header row. A group's columns
+  /// stay together when they move. See [LvGridHeaderGroup].
+  final List<LvGridHeaderGroup> headerGroups;
 
   /// How many columns, from the start, stay in place while the others
   /// scroll sideways.
@@ -263,10 +273,11 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   double _resizeFrom = 0;
   double _resizeBy = 0;
 
-  /// The column being dragged to another place, as a place in the view,
-  /// and the edge between columns it would go to.
-  int? _moving;
+  /// The column or group being dragged to another place, and the edge
+  /// between columns it would go to.
+  _Block? _moving;
   int? _dropEdge;
+  List<LvGridHeaderGroup>? _viewGroups;
 
   ScrollController get _vertical =>
       widget.verticalController ?? (_ownVertical ??= ScrollController());
@@ -753,6 +764,11 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
 
   /// How many rows the grid froze, and their height, as last laid out.
   int get _frozenCount => _link.grid?.frozenCount ?? 0;
+
+  /// The height of the whole header: a row for the columns, and one for
+  /// each level of groups.
+  double get _headerExtent =>
+      widget.headerHeight * (1 + _columnView.header.depth);
   double get _frozenExtent => _link.grid?.frozenExtent ?? 0;
 
   /// The columns as shown: in the order [LvGridController.columnOrder]
@@ -768,7 +784,8 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         identical(all, _viewOf) &&
         identical(controller, _viewController) &&
         controller._columnVersion == _viewVersion &&
-        pinned == _viewPinned) {
+        pinned == _viewPinned &&
+        identical(widget.headerGroups, _viewGroups)) {
       return old;
     }
     List<int> source = List<int>.generate(all.length, (int i) => i);
@@ -791,6 +808,11 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       <LvGridColumn<R, Object?>>[for (final int i in source) all[i]],
       source,
       <double>[for (final int i in source) all[i]._widthFrom(set[all[i].id])],
+      _HeaderLayout.of(
+        <String>[for (final int i in source) all[i].id],
+        pinned,
+        widget.headerGroups,
+      ),
     );
     if (old != null) {
       // Focus stays on its column, wherever the column went.
@@ -813,6 +835,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     _viewController = controller;
     _viewVersion = controller._columnVersion;
     _viewPinned = pinned;
+    _viewGroups = widget.headerGroups;
     return view;
   }
 
@@ -877,8 +900,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     _resizeColumn(_focusColumn.clamp(0, count - 1), by);
   }
 
-  /// The places in the view [column] can move to: its side of the pinned
-  /// columns.
+  /// The places in the view on [column]'s side of the pinned columns.
   (int, int) _sideOf(int column) {
     final int pinned = _pinned;
     return column < pinned
@@ -886,67 +908,126 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         : (pinned, _columnView.columns.length - 1);
   }
 
-  /// Moves the column at [from], a place in the view, to [to], on its
-  /// side of the pinned columns.
-  void _moveColumn(int from, int to) {
-    final _ColumnView<R> view = _columnView;
-    final (int lo, int hi) = _sideOf(from);
-    to = to.clamp(lo, hi);
-    if (to == from || !view.columns[from].reorderable) return;
-    final List<String> ids = <String>[
-      for (final LvGridColumn<R, Object?> c in view.columns) c.id,
+  /// The column at [place] as a block that moves.
+  _Block _blockOf(int place) =>
+      (first: place, last: place, level: _columnView.header.levelOf(place));
+
+  /// A group's header as a block that moves.
+  _Block _blockOfSpan(_HeaderSpan span) =>
+      (first: span.first, last: span.last, level: span.level);
+
+  /// Whether every column of [block] can move.
+  bool _movable(_Block block) {
+    final List<LvGridColumn<R, Object?>> columns = _columnView.columns;
+    for (int c = block.first; c <= block.last; c++) {
+      if (!columns[c].reorderable) return false;
+    }
+    return true;
+  }
+
+  /// The edges between columns that [block] can move to: between it and
+  /// its siblings, within its group, on its side of the pinned columns.
+  List<int> _dropEdges(_Block block) {
+    final _HeaderLayout header = _columnView.header;
+    final (int sideLo, int sideHi) = _sideOf(block.first);
+    int lo = sideLo;
+    int hi = sideHi;
+    if (block.level > 0) {
+      // The run of the group the block is in.
+      lo = block.first;
+      hi = block.last;
+      while (lo > sideLo && header.splits(lo, block.level - 1)) {
+        lo--;
+      }
+      while (hi < sideHi && header.splits(hi + 1, block.level - 1)) {
+        hi++;
+      }
+    }
+    return <int>[
+      for (int edge = lo; edge <= hi + 1; edge++)
+        if (edge == lo || edge == hi + 1 || !header.splits(edge, block.level))
+          edge,
     ];
-    ids.insert(to, ids.removeAt(from));
+  }
+
+  /// Where [block] goes one step to the start and to the end, past its
+  /// sibling there; `null` where it can't go.
+  (int?, int?) _stepsOf(_Block block) {
+    if (!_movable(block)) return (null, null);
+    int? before;
+    int? after;
+    for (final int edge in _dropEdges(block)) {
+      if (edge < block.first) before = edge;
+      if (edge > block.last + 1 && after == null) after = edge;
+    }
+    return (before, after);
+  }
+
+  /// Moves [block] to [edge], an edge between the view's columns.
+  void _moveBlock(_Block block, int edge) {
+    if (edge >= block.first && edge <= block.last + 1) return;
+    if (!_movable(block)) return;
+    final List<String> ids = <String>[
+      for (final LvGridColumn<R, Object?> c in _columnView.columns) c.id,
+    ];
+    final List<String> moved = ids.sublist(block.first, block.last + 1);
+    ids.removeRange(block.first, block.last + 1);
+    ids.insertAll(edge > block.last ? edge - moved.length : edge, moved);
     _controller.columnOrder = ids;
   }
 
   void _moveFocused(int by) {
     final int count = _columnView.columns.length;
     if (count == 0) return;
-    final int column = _focusColumn.clamp(0, count - 1);
-    _moveColumn(column, column + by);
+    final _Block block = _blockOf(_focusColumn.clamp(0, count - 1));
+    final (int? before, int? after) = _stepsOf(block);
+    final int? to = by < 0 ? before : after;
+    if (to != null) _moveBlock(block, to);
     // Working the view out again moves focus with its column.
     _columnView;
     _reveal(-1, _focusColumn);
   }
 
-  void _startMove(int column, Offset global) {
-    if (!_columnView.columns[column].reorderable) return;
-    _moving = column;
+  void _startMove(_Block block, Offset global) {
+    if (!_movable(block)) return;
+    _moving = block;
     _move(global);
   }
 
-  /// Follows a dragged header: the edge nearest the pointer, on the
-  /// dragged column's side, is where it would go.
+  /// Follows a dragged header: of the edges the column or group can go
+  /// to, the one nearest the pointer.
   void _move(Offset global) {
-    final int? column = _moving;
+    final _Block? block = _moving;
     final RenderObject? box = context.findRenderObject();
-    if (column == null || box is! RenderBox || !box.hasSize) return;
+    if (block == null || box is! RenderBox || !box.hasSize) return;
     final double x = box.globalToLocal(global).dx;
     final List<double> edges = _columnEdges;
     final int pinned = _pinned;
-    final bool inPinned = column < pinned;
+    final bool inPinned = block.first < pinned;
     final double into = inPinned || !_horizontal.hasClients
         ? x
         : math.max(x, edges[pinned]) + _horizontal.position.pixels;
-    final (int lo, int hi) = _sideOf(column);
-    int edge = lo;
-    for (int c = lo; c <= hi; c++) {
-      if (into > (edges[c] + edges[c + 1]) / 2) edge = c + 1;
+    int? nearest;
+    double distance = double.infinity;
+    for (final int edge in _dropEdges(block)) {
+      final double d = (edges[edge] - into).abs();
+      if (d < distance) {
+        distance = d;
+        nearest = edge;
+      }
     }
-    if (edge != _dropEdge) setState(() => _dropEdge = edge);
+    if (nearest != _dropEdge) setState(() => _dropEdge = nearest);
   }
 
   void _endMove() {
-    final int? column = _moving;
+    final _Block? block = _moving;
     final int? edge = _dropEdge;
     setState(() {
       _moving = null;
       _dropEdge = null;
     });
-    if (column == null || edge == null) return;
-    // Dropped after itself, a column lands one place earlier.
-    _moveColumn(column, edge > column ? edge - 1 : edge);
+    if (block == null || edge == null) return;
+    _moveBlock(block, edge);
   }
 
   void _cancelMove() {
@@ -963,10 +1044,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   void _reveal(int position, int column, {bool again = true}) {
     if (position >= _frozenCount && _vertical.hasClients) {
       final ScrollPosition v = _vertical.position;
-      final double body = math.max(
-        0.0,
-        v.viewportDimension - widget.headerHeight,
-      );
+      final double body = math.max(0.0, v.viewportDimension - _headerExtent);
       final double top = _rowTop(position);
       final double hi = top - _frozenExtent;
       final double lo = top + _rowSpan(position) - body;
@@ -1045,7 +1123,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         ? math.max(
             0.0,
             _vertical.position.viewportDimension -
-                widget.headerHeight -
+                _headerExtent -
                 _frozenExtent,
           )
         : 0;
@@ -1136,9 +1214,10 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   /// or `null` over the header or past the rows and columns.
   (int, int)? _cellAt(Offset local) {
     if (!_vertical.hasClients || !_horizontal.hasClients) return null;
-    if (local.dy < widget.headerHeight || _shownCount == 0) return null;
+    final double header = _headerExtent;
+    if (local.dy < header || _shownCount == 0) return null;
     // The frozen rows don't scroll.
-    final double below = local.dy - widget.headerHeight;
+    final double below = local.dy - header;
     final double y = below < _frozenExtent
         ? below
         : below + _vertical.position.pixels;
@@ -1189,10 +1268,10 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   /// Where the line showing a dragged column's new place goes, from the
   /// grid's left, or `null` while no column is dragged.
   double? get _dropX {
-    final int? column = _moving;
+    final _Block? block = _moving;
     final int? edge = _dropEdge;
-    if (column == null || edge == null) return null;
-    final bool pinned = column < _pinned;
+    if (block == null || edge == null) return null;
+    final bool pinned = block.first < _pinned;
     final double x = _edgeOnScreen(edge, pinned: pinned);
     // The scrolling columns' first edge is where the pinned ones end.
     return pinned ? x : math.max(x, _columnEdges[_pinned]);
@@ -1203,17 +1282,25 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     int place,
     LvGridColumn<R, Object?> column,
   ) {
-    final (int lo, int hi) = _sideOf(place);
+    final _Block block = _blockOf(place);
+    final (int? before, int? after) = _stepsOf(block);
     return <CustomSemanticsAction, VoidCallback>{
-      if (column.reorderable && place > lo)
-        _moveLeftAction: () => _moveColumn(place, place - 1),
-      if (column.reorderable && place < hi)
-        _moveRightAction: () => _moveColumn(place, place + 1),
+      if (before != null) _moveLeftAction: () => _moveBlock(block, before),
+      if (after != null) _moveRightAction: () => _moveBlock(block, after),
       if (column.resizable) ...<CustomSemanticsAction, VoidCallback>{
         _widenAction: () => _resizeColumn(place, _resizeStep),
         _narrowAction: () => _resizeColumn(place, -_resizeStep),
         _fitAction: () => _fit(place),
       },
+    };
+  }
+
+  /// What a screen reader can do on a group's header.
+  Map<CustomSemanticsAction, VoidCallback> _groupActions(_Block block) {
+    final (int? before, int? after) = _stepsOf(block);
+    return <CustomSemanticsAction, VoidCallback>{
+      if (before != null) _moveGroupLeftAction: () => _moveBlock(block, before),
+      if (after != null) _moveGroupRightAction: () => _moveBlock(block, after),
     };
   }
 
@@ -1274,10 +1361,38 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       vertical: _vertical,
       horizontal: _horizontal,
       delegate: TwoDimensionalChildBuilderDelegate(
-        maxXIndex: columns.length - 1,
+        maxXIndex: columns.length - 1 + view.header.spans.length,
         maxYIndex: shownCount,
         builder: (BuildContext context, ChildVicinity vicinity) {
           final int place = vicinity.xIndex;
+          if (place >= columns.length) {
+            // A group's header, in the header row.
+            final int k = place - columns.length;
+            if (vicinity.yIndex != 0 || k >= view.header.spans.length) {
+              return const SizedBox.shrink();
+            }
+            final _HeaderSpan span = view.header.spans[k];
+            final _Block block = _blockOfSpan(span);
+            final int last = span.last;
+            return _buildHeaderGroup(
+              span.group,
+              theme,
+              gestures: _HeaderGestures(
+                onResizeStart: () => _startResize(last),
+                onResize: (double delta) => _resize(last, delta),
+                onResizeEnd: _endResize,
+                onFit: () => _fit(last),
+                onMoveStart: (Offset at) => _startMove(block, at),
+                onMove: _move,
+                onMoveEnd: _endMove,
+                onMoveCancel: _cancelMove,
+              ),
+              moves: _movable(block),
+              resizes: columns[last].resizable,
+              dragging: _moving == block,
+              actions: _groupActions(block),
+            );
+          }
           final LvGridColumn<R, Object?> column = columns[place];
           if (vicinity.yIndex == 0) {
             return column._buildHeader(
@@ -1292,12 +1407,12 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
                 onResize: (double delta) => _resize(place, delta),
                 onResizeEnd: _endResize,
                 onFit: () => _fit(place),
-                onMoveStart: (Offset at) => _startMove(place, at),
+                onMoveStart: (Offset at) => _startMove(_blockOf(place), at),
                 onMove: _move,
                 onMoveEnd: _endMove,
                 onMoveCancel: _cancelMove,
               ),
-              dragging: _moving == place,
+              dragging: _moving == _blockOf(place),
               actions: _headerActions(place, column),
             );
           }
@@ -1332,7 +1447,10 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       rowCount: shownCount,
       dataRowCount: rowCount,
       rowHeight: widget.rowHeight,
-      headerHeight: widget.headerHeight,
+      headerHeight: widget.headerHeight > 0 ? _headerExtent : 0,
+      headerRowHeight: widget.headerHeight,
+      headerLevels: view.header.levels(columns.length),
+      headerSpans: view.header.spans,
       pinnedColumns: widget.pinnedColumns,
       frozenRows: widget.frozenRows,
       theme: theme,
@@ -1412,7 +1530,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
 
 /// The columns of a grid in the order shown, and how wide they are.
 final class _ColumnView<R> {
-  _ColumnView(this.columns, this.source, this.widths);
+  _ColumnView(this.columns, this.source, this.widths, this.header);
 
   final List<LvGridColumn<R, Object?>> columns;
 
@@ -1420,6 +1538,9 @@ final class _ColumnView<R> {
   final List<int> source;
 
   final List<double> widths;
+
+  /// Where the group headers go over the columns.
+  final _HeaderLayout header;
 
   /// The widths of the columns whose cells size rows and may be as tall
   /// as they are narrow, by id. A default cell of one line is as tall at
@@ -1432,6 +1553,11 @@ final class _ColumnView<R> {
   };
 }
 
+/// Columns that move together, as places [first] to [last] of the view: a
+/// column, or a group's run. Its siblings are the columns and groups at
+/// header row [level] within the group above it.
+typedef _Block = ({int first, int last, int level});
+
 /// How much a key or a screen reader's action widens or narrows a column.
 const double _resizeStep = 16;
 
@@ -1440,6 +1566,12 @@ const CustomSemanticsAction _moveLeftAction = CustomSemanticsAction(
 );
 const CustomSemanticsAction _moveRightAction = CustomSemanticsAction(
   label: 'Move column right',
+);
+const CustomSemanticsAction _moveGroupLeftAction = CustomSemanticsAction(
+  label: 'Move group left',
+);
+const CustomSemanticsAction _moveGroupRightAction = CustomSemanticsAction(
+  label: 'Move group right',
 );
 const CustomSemanticsAction _widenAction = CustomSemanticsAction(
   label: 'Widen column',
@@ -1479,6 +1611,9 @@ class _GridScrollView extends TwoDimensionalScrollView {
     required this.rowCount,
     required this.rowHeight,
     required this.headerHeight,
+    required this.headerRowHeight,
+    required this.headerLevels,
+    required this.headerSpans,
     required this.pinnedColumns,
     required this.frozenRows,
     required this.theme,
@@ -1504,6 +1639,9 @@ class _GridScrollView extends TwoDimensionalScrollView {
   final int rowCount;
   final double rowHeight;
   final double headerHeight;
+  final double headerRowHeight;
+  final List<int> headerLevels;
+  final List<_HeaderSpan> headerSpans;
   final int pinnedColumns;
   final int frozenRows;
   final LvGridThemeData theme;
@@ -1537,6 +1675,9 @@ class _GridScrollView extends TwoDimensionalScrollView {
       rowCount: rowCount,
       rowHeight: rowHeight,
       headerHeight: headerHeight,
+      headerRowHeight: headerRowHeight,
+      headerLevels: headerLevels,
+      headerSpans: headerSpans,
       pinnedColumns: pinnedColumns,
       frozenRows: frozenRows,
       theme: theme,
@@ -1568,6 +1709,9 @@ class _GridViewport extends TwoDimensionalViewport {
     required this.rowCount,
     required this.rowHeight,
     required this.headerHeight,
+    required this.headerRowHeight,
+    required this.headerLevels,
+    required this.headerSpans,
     required this.pinnedColumns,
     required this.frozenRows,
     required this.theme,
@@ -1588,6 +1732,9 @@ class _GridViewport extends TwoDimensionalViewport {
   final int rowCount;
   final double rowHeight;
   final double headerHeight;
+  final double headerRowHeight;
+  final List<int> headerLevels;
+  final List<_HeaderSpan> headerSpans;
   final int pinnedColumns;
   final int frozenRows;
   final LvGridThemeData theme;
@@ -1618,6 +1765,9 @@ class _GridViewport extends TwoDimensionalViewport {
       rowCount: rowCount,
       rowHeight: rowHeight,
       headerHeight: headerHeight,
+      headerRowHeight: headerRowHeight,
+      headerLevels: headerLevels,
+      headerSpans: headerSpans,
       pinnedColumns: pinnedColumns,
       frozenRows: frozenRows,
       theme: theme,
@@ -1652,6 +1802,9 @@ class _GridViewport extends TwoDimensionalViewport {
       ..rowCount = rowCount
       ..rowHeight = rowHeight
       ..headerHeight = headerHeight
+      ..headerRowHeight = headerRowHeight
+      ..headerLevels = headerLevels
+      ..headerSpans = headerSpans
       ..pinnedColumns = pinnedColumns
       ..frozenRows = frozenRows
       ..theme = theme
