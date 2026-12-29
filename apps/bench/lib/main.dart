@@ -11,7 +11,7 @@
 // and full_redraw, lumaviz_sparklines runs scroll and refresh, and
 // lumaviz_grid (POINTS rows) runs scroll, fling, scroll_x, resize, the
 // sorts, the filters, the groupings, scroll_frozen, scroll_x_groups,
-// scroll_editable and the CSV exports.
+// scroll_editable, the CSV exports and page_turn.
 // ignore_for_file: avoid_print
 
 import 'dart:async';
@@ -356,6 +356,14 @@ Future<void> _grid(FrameRecorder recorder, GridFeed grid) async {
   await _csv('csv_100k', recorder, grid, gate);
   if (all > gate) await _csv('csv', recorder, grid, all);
   grid.rows.value = all;
+
+  // A new page of 100 rows each frame.
+  grid.controller.pageSize = 100;
+  await SchedulerBinding.instance.endOfFrame;
+  await _frames('page_turn', recorder, _steps, (int i) {
+    grid.controller.page = i + 1;
+  });
+  grid.controller.pageSize = null;
 }
 
 /// Exports the first [rows] rows of [grid] as CSV while a frame is asked

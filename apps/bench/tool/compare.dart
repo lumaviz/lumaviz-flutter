@@ -36,6 +36,7 @@ const List<String> _scenarios = <String>[
   'scroll_frozen',
   'scroll_x_groups',
   'scroll_editable',
+  'page_turn',
   'refresh',
   'hover',
 ];

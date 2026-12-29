@@ -5,9 +5,9 @@
 /// leading columns and frozen rows, stacked headers, content-sized rows,
 /// columns that resize and reorder, editable cells, and keyboard focus on
 /// every cell, themed by `LvGridThemeData`. An `LvGridController` holds the
-/// sort, the filters, the grouping, the selection and the columns' widths
-/// and order, hears of rows that change in place, and exports the rows
-/// shown as CSV. Pagination comes next.
+/// sort, the filters, the grouping, the selection, the columns' widths and
+/// order, and the page shown, hears of rows that change in place, and
+/// exports the rows shown as CSV; an `LvGridPager` turns the pages.
 library;
 
 export 'src/data_grid.dart'
@@ -21,6 +21,8 @@ export 'src/data_grid.dart'
         LvGridEditorBuilder,
         LvGridFilter,
         LvGridHeaderGroup,
+        LvGridPager,
+        LvGridPagerLabel,
         LvGridRowSizing,
         LvGridSelectionBehavior,
         LvGridSelectionMode,
