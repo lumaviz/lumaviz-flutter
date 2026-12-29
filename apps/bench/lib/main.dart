@@ -10,7 +10,7 @@
 // lumaviz_stream candidate runs the stream scenario in place of pan, zoom
 // and full_redraw, lumaviz_sparklines runs scroll and refresh, and
 // lumaviz_grid (POINTS rows) runs scroll, fling, scroll_x, resize, the
-// sorts, the filters, the groupings and scroll_frozen.
+// sorts, the filters, the groupings, scroll_frozen and scroll_x_groups.
 // ignore_for_file: avoid_print
 
 import 'dart:async';
@@ -23,7 +23,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-import 'package:lumaviz_grid/lumaviz_grid.dart' show LvGridFilter;
+import 'package:lumaviz_grid/lumaviz_grid.dart'
+    show LvGridFilter, LvGridHeaderGroup;
 
 import 'src/app.dart';
 import 'src/candidates.dart';
@@ -331,6 +332,17 @@ Future<void> _grid(FrameRecorder recorder, GridFeed grid) async {
     vertical.jumpTo(extent * i / (_steps - 1));
   });
   grid.frozenRows.value = 0;
+
+  // Across every column and back, half way down, under two rows of group
+  // headers.
+  vertical.jumpTo(extent / 2);
+  grid.headerGroups.value = grid.groupsOfFour;
+  await _frames('scroll_x_groups', recorder, _steps, (int i) {
+    final double t = i / (_steps - 1);
+    horizontal.jumpTo(width * (t < 0.5 ? t * 2 : 2 - t * 2));
+  });
+  grid.headerGroups.value = const <LvGridHeaderGroup>[];
+  horizontal.jumpTo(0);
 }
 
 /// Sorts the first [rows] rows of [grid] by [column], ascending: see
