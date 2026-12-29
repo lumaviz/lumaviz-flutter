@@ -36,6 +36,8 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     required this._selectedAt,
     required this._focusPosition,
     required this._focusColumn,
+    required this._link,
+    required this._dropX,
   }) {
     _computeOffsets();
   }
@@ -176,6 +178,66 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     if (value == _focusColumn) return;
     _focusColumn = value;
     markNeedsPaint();
+  }
+
+  /// Where the grid's state finds this render object, to measure cells.
+  _GridLink get link => _link;
+  _GridLink _link;
+  set link(_GridLink value) {
+    if (identical(value, _link)) return;
+    if (identical(_link.grid, this)) _link.grid = null;
+    _link = value;
+    if (attached) _link.grid = this;
+  }
+
+  /// Where a dragged column would go: a line at this distance from the
+  /// viewport's left edge, or `null` while no column is dragged.
+  double? get dropX => _dropX;
+  double? _dropX;
+  set dropX(double? value) {
+    if (value == _dropX) return;
+    _dropX = value;
+    markNeedsPaint();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _link.grid = this;
+  }
+
+  @override
+  void detach() {
+    if (identical(_link.grid, this)) _link.grid = null;
+    super.detach();
+  }
+
+  /// The widest that [column]'s header and its cells on screen want to be,
+  /// by their intrinsic widths. Group header rows don't count.
+  double fitWidth(int column) {
+    double widest = 0;
+    final RenderBox? header = getChildFor(
+      ChildVicinity(xIndex: column, yIndex: 0),
+    );
+    if (header != null) {
+      widest = header.getMaxIntrinsicWidth(double.infinity);
+    }
+    final double top = verticalOffset.pixels;
+    final double bottom =
+        top + math.max(0.0, viewportDimension.height - _headerHeight);
+    for (
+      int position = _rowAt(top);
+      position < _rowCount && _rowTop(position) < bottom;
+      position++
+    ) {
+      if (_isGroupRow(position)) continue;
+      final RenderBox? cell = getChildFor(
+        ChildVicinity(xIndex: column, yIndex: position + 1),
+      );
+      if (cell == null) continue;
+      widest = math.max(widest, cell.getMaxIntrinsicWidth(double.infinity));
+    }
+    return widest;
   }
 
   bool get _content => _rowSizing == LvGridRowSizing.content;
@@ -783,6 +845,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     if (header <= 0) {
       _headerClip.layer = null;
       _scrollingHeaderClip.layer = null;
+      _paintDrop(context.canvas, offset);
       return;
     }
     _headerClip.layer = context.pushClipRect(
@@ -831,6 +894,23 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
         _paintFocus(canvas, offset, header: true, pinned: true);
       },
       oldLayer: _headerClip.layer,
+    );
+    _paintDrop(context.canvas, offset);
+  }
+
+  /// The line where a dragged column would go, the full height of the
+  /// grid, in the focus colour.
+  void _paintDrop(Canvas canvas, Offset offset) {
+    final double? x = _dropX;
+    if (x == null || _theme.focusColor.a == 0) return;
+    _fill.color = _theme.focusColor;
+    final double height = math.min(
+      viewportDimension.height,
+      _headerHeight + _rowsExtent - verticalOffset.pixels,
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(offset.dx + x - 1, offset.dy, 2, math.max(0.0, height)),
+      _fill,
     );
   }
 

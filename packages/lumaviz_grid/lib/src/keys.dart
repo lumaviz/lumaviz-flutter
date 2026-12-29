@@ -39,6 +39,21 @@ class _ActivateIntent extends Intent {
   const _ActivateIntent();
 }
 
+/// Moves the column with focus [by] places, on its side of the pinned
+/// columns.
+class _MoveColumnIntent extends Intent {
+  const _MoveColumnIntent(this.by);
+
+  final int by;
+}
+
+/// Makes the column with focus [by] pixels wider.
+class _ResizeColumnIntent extends Intent {
+  const _ResizeColumnIntent(this.by);
+
+  final double by;
+}
+
 class _SelectAllIntent extends Intent {
   const _SelectAllIntent();
 }
@@ -47,46 +62,58 @@ class _ClearSelectionIntent extends Intent {
   const _ClearSelectionIntent();
 }
 
-const Map<ShortcutActivator, Intent> _gridShortcuts =
-    <ShortcutActivator, Intent>{
-      SingleActivator(LogicalKeyboardKey.arrowUp): _MoveIntent(-1, 0),
-      SingleActivator(LogicalKeyboardKey.arrowDown): _MoveIntent(1, 0),
-      SingleActivator(LogicalKeyboardKey.arrowLeft): _MoveIntent(0, -1),
-      SingleActivator(LogicalKeyboardKey.arrowRight): _MoveIntent(0, 1),
-      SingleActivator(LogicalKeyboardKey.arrowUp, shift: true): _MoveIntent(
-        -1,
-        0,
-        extend: true,
-      ),
-      SingleActivator(LogicalKeyboardKey.arrowDown, shift: true): _MoveIntent(
-        1,
-        0,
-        extend: true,
-      ),
-      SingleActivator(LogicalKeyboardKey.pageUp): _PageIntent(-1),
-      SingleActivator(LogicalKeyboardKey.pageDown): _PageIntent(1),
-      SingleActivator(LogicalKeyboardKey.home): _EdgeIntent(_Edge.rowStart),
-      SingleActivator(LogicalKeyboardKey.end): _EdgeIntent(_Edge.rowEnd),
-      SingleActivator(LogicalKeyboardKey.home, control: true): _EdgeIntent(
-        _Edge.gridStart,
-      ),
-      SingleActivator(LogicalKeyboardKey.end, control: true): _EdgeIntent(
-        _Edge.gridEnd,
-      ),
-      SingleActivator(LogicalKeyboardKey.home, meta: true): _EdgeIntent(
-        _Edge.gridStart,
-      ),
-      SingleActivator(LogicalKeyboardKey.end, meta: true): _EdgeIntent(
-        _Edge.gridEnd,
-      ),
-      SingleActivator(LogicalKeyboardKey.space): _SelectIntent(),
-      SingleActivator(LogicalKeyboardKey.enter): _ActivateIntent(),
-      SingleActivator(LogicalKeyboardKey.numpadEnter): _ActivateIntent(),
-      SingleActivator(LogicalKeyboardKey.keyA, control: true):
-          _SelectAllIntent(),
-      SingleActivator(LogicalKeyboardKey.keyA, meta: true): _SelectAllIntent(),
-      SingleActivator(LogicalKeyboardKey.escape): _ClearSelectionIntent(),
-    };
+const Map<ShortcutActivator, Intent>
+_gridShortcuts = <ShortcutActivator, Intent>{
+  SingleActivator(LogicalKeyboardKey.arrowUp): _MoveIntent(-1, 0),
+  SingleActivator(LogicalKeyboardKey.arrowDown): _MoveIntent(1, 0),
+  SingleActivator(LogicalKeyboardKey.arrowLeft): _MoveIntent(0, -1),
+  SingleActivator(LogicalKeyboardKey.arrowRight): _MoveIntent(0, 1),
+  SingleActivator(LogicalKeyboardKey.arrowUp, shift: true): _MoveIntent(
+    -1,
+    0,
+    extend: true,
+  ),
+  SingleActivator(LogicalKeyboardKey.arrowDown, shift: true): _MoveIntent(
+    1,
+    0,
+    extend: true,
+  ),
+  SingleActivator(LogicalKeyboardKey.pageUp): _PageIntent(-1),
+  SingleActivator(LogicalKeyboardKey.pageDown): _PageIntent(1),
+  SingleActivator(LogicalKeyboardKey.home): _EdgeIntent(_Edge.rowStart),
+  SingleActivator(LogicalKeyboardKey.end): _EdgeIntent(_Edge.rowEnd),
+  SingleActivator(LogicalKeyboardKey.home, control: true): _EdgeIntent(
+    _Edge.gridStart,
+  ),
+  SingleActivator(LogicalKeyboardKey.end, control: true): _EdgeIntent(
+    _Edge.gridEnd,
+  ),
+  SingleActivator(LogicalKeyboardKey.home, meta: true): _EdgeIntent(
+    _Edge.gridStart,
+  ),
+  SingleActivator(LogicalKeyboardKey.end, meta: true): _EdgeIntent(
+    _Edge.gridEnd,
+  ),
+  SingleActivator(LogicalKeyboardKey.space): _SelectIntent(),
+  SingleActivator(LogicalKeyboardKey.enter): _ActivateIntent(),
+  SingleActivator(LogicalKeyboardKey.numpadEnter): _ActivateIntent(),
+  SingleActivator(LogicalKeyboardKey.keyA, control: true): _SelectAllIntent(),
+  SingleActivator(LogicalKeyboardKey.keyA, meta: true): _SelectAllIntent(),
+  SingleActivator(LogicalKeyboardKey.escape): _ClearSelectionIntent(),
+  SingleActivator(LogicalKeyboardKey.arrowLeft, control: true, shift: true):
+      _MoveColumnIntent(-1),
+  SingleActivator(LogicalKeyboardKey.arrowRight, control: true, shift: true):
+      _MoveColumnIntent(1),
+  SingleActivator(LogicalKeyboardKey.arrowLeft, meta: true, shift: true):
+      _MoveColumnIntent(-1),
+  SingleActivator(LogicalKeyboardKey.arrowRight, meta: true, shift: true):
+      _MoveColumnIntent(1),
+  SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): _ResizeColumnIntent(
+    -_resizeStep,
+  ),
+  SingleActivator(LogicalKeyboardKey.arrowRight, alt: true):
+      _ResizeColumnIntent(_resizeStep),
+};
 
 /// An action that runs [onInvoke], and leaves the key to others while
 /// [enabled] says no.

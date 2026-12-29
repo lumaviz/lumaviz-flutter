@@ -46,6 +46,11 @@ final class LvGridSort {
 /// [collapseAllGroups] and [expandAllGroups] change that, as do taps and
 /// keys on a group's header.
 ///
+/// **Columns.** [columnWidths] and [columnOrder] hold the widths and the
+/// order the user gave the columns by dragging, or the app by
+/// [setColumnWidth] and [columnOrder]. They go by column id, so an app can
+/// save and restore them, and they outlive changes to the column list.
+///
 /// **Selection.** [selectedRows] holds data rows, so a sort keeps them.
 /// A filter keeps them too, even for rows it hides.
 /// The grid selects through taps and keys when it has an
@@ -85,6 +90,12 @@ class LvGridController extends ChangeNotifier {
 
   /// Goes up whenever a filter, the search or the grouping changes.
   int _filterVersion = 0;
+
+  final Map<String, double> _widths = <String, double>{};
+  List<String>? _columnOrder;
+
+  /// Goes up whenever a column's width or the column order changes.
+  int _columnVersion = 0;
 
   /// The current sort, or `null` for the data's own order.
   LvGridSort? get sort => _sort;
@@ -215,6 +226,55 @@ class LvGridController extends ChangeNotifier {
 
   void _collapseChanged() {
     _collapseVersion++;
+    notifyListeners();
+  }
+
+  /// The widths set by column id, by a resize or [setColumnWidth]. Columns
+  /// without one have their [LvGridColumn.width].
+  Map<String, double> get columnWidths =>
+      UnmodifiableMapView<String, double>(_widths);
+
+  /// Makes the column [columnId] [width] wide, within its
+  /// [LvGridColumn.minWidth] and [LvGridColumn.maxWidth].
+  void setColumnWidth(String columnId, double width) {
+    assert(width > 0, 'A column must have a positive width.');
+    if (_widths[columnId] == width) return;
+    _widths[columnId] = width;
+    _columnsChanged();
+  }
+
+  /// Gives the column [columnId] its [LvGridColumn.width] again.
+  void clearColumnWidth(String columnId) {
+    if (_widths.remove(columnId) == null) return;
+    _columnsChanged();
+  }
+
+  /// Gives every column its [LvGridColumn.width] again.
+  void clearColumnWidths() {
+    if (_widths.isEmpty) return;
+    _widths.clear();
+    _columnsChanged();
+  }
+
+  /// The column ids in the order the columns are shown, or `null` for the
+  /// order of [LvDataGrid.columns].
+  ///
+  /// Ids the grid has no column for are passed over, and columns it leaves
+  /// out keep their place after the others. Columns stay on their side of
+  /// [LvDataGrid.pinnedColumns]: the first columns of [LvDataGrid.columns]
+  /// stay pinned, in the order this gives them.
+  List<String>? get columnOrder =>
+      _columnOrder == null ? null : List<String>.unmodifiable(_columnOrder!);
+  set columnOrder(List<String>? ids) {
+    if (ids == null ? _columnOrder == null : listEquals(ids, _columnOrder)) {
+      return;
+    }
+    _columnOrder = ids == null ? null : List<String>.of(ids);
+    _columnsChanged();
+  }
+
+  void _columnsChanged() {
+    _columnVersion++;
     notifyListeners();
   }
 
