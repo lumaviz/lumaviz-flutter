@@ -186,6 +186,8 @@ Target 120 Hz: build, layout and paint share 8.3 ms. Publish p95 numbers per rel
 | Grid | Sort 100k rows | < 100 ms, off the UI isolate |
 | Gauges | Pointer animation | Only the pointer layer repaints |
 
+**Grid on the Pixel 7 Pro (Dec 30, 2026), known misses.** A fling over fixed rows has a p95 of 6.2 ms and 100,000 numbers sort in 44 ms (74 ms with content-sized rows): both pass. Two don't: 100,000 rows of text sort in 142 ms (183 ms with content-sized rows) with all sorting off the UI isolate, and a fling over content-sized rows has a p95 of 9.5 ms. They are recorded as known misses for the `lumaviz_grid` 0.1.0 decision; the runs are in `apps/bench/results/summary.md` ("Grid on the phone").
+
 **Techniques:** Lumaviz never keeps an object per row, cell or point: charts read the app's typed columns without copying (`Float64List`; 1M points ≈ 16 MB for x+y, owned by the app) or its models through mappers, binary-search the visible window, downsample per pixel column with LTTB or min-max, cache axes in their own layer, and stream into a ring buffer. The grid returns sort, filter and group results as index arrays computed in `Isolate.run`, so rows are never copied. Gauges use a static face layer and a live pointer layer. Profile on Impeller.
 
 ## Customisation model
@@ -283,6 +285,7 @@ Don't publish empty placeholder packages; pub.dev treats that as name-squatting.
 - [ ] Read Syncfusion's licence for a benchmark-publication clause before publishing any comparison.
 - [ ] Measure charts and gauges on the three reference phones against the budgets, for a 0.1.x release (0.1.0 was measured on a Mac and a Pixel 7 Pro).
 - [ ] Measure the grid on the three reference phones before `lumaviz_grid` 0.1.0 (skipped for ADR-0003).
+- [ ] Decide on `lumaviz_grid` 0.1.0 with the grid's two known misses on the Pixel 7 Pro: the 100,000-row text sort (142 ms) and a fling over content-sized rows (9.5 ms p95).
 - [ ] Revisit the CI matrix once outside contributions start.
 - [ ] Decide how to announce Lumaviz at 0.1.0.
 - [ ] Recruit a co-maintainer by Mar 21, 2027.

@@ -48,11 +48,18 @@ List<LvGridColumn<_Note, Object?>> _columns({
   ),
 ];
 
+/// The rectangle of the first cell that shows [text]: the box its text is
+/// padded and aligned in.
+Rect _cell(WidgetTester tester, String text) {
+  final RenderBox cell =
+      tester.renderObject<RenderBox>(find.text(text).first).parent!
+          as RenderBox;
+  return cell.localToGlobal(Offset.zero) & cell.size;
+}
+
 /// The rectangle of the row that shows [id], from its id cell, which
 /// fills the row.
-Rect _row(WidgetTester tester, String id) => tester.getRect(
-  find.ancestor(of: find.text(id), matching: find.byType(Padding)).first,
-);
+Rect _row(WidgetTester tester, String id) => _cell(tester, id);
 
 void main() {
   late List<_Note> notes;
@@ -84,19 +91,7 @@ void main() {
     expect(_row(tester, 'r2').top, _row(tester, 'r1').bottom);
     expect(_row(tester, 'r2').height, _least);
     // The notes cell fills its row too.
-    expect(
-      tester
-          .getRect(
-            find
-                .ancestor(
-                  of: find.text('short'),
-                  matching: find.byType(Padding),
-                )
-                .first,
-          )
-          .height,
-      _least,
-    );
+    expect(_cell(tester, 'short').height, _least);
   });
 
   testWidgets('a row keeps its height as the grid scrolls sideways', (

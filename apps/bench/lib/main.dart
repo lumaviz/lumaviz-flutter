@@ -47,6 +47,19 @@ const bool _autoExit = bool.fromEnvironment('AUTO_EXIT', defaultValue: true);
 /// clocks change speed within a second.
 const int _steps = int.fromEnvironment('STEPS', defaultValue: 120);
 
+/// The scenarios to run, by name and comma-separated, such as
+/// `fling,sort_number_100k`; empty runs them all. For profiling one
+/// scenario on a device without the rest.
+const String _only = String.fromEnvironment('SCENARIOS');
+final Set<String> _wanted = <String>{
+  for (final String name in _only.split(','))
+    if (name.trim().isNotEmpty) name.trim(),
+};
+bool _wants(String scenario) => _wanted.isEmpty || _wanted.contains(scenario);
+
+/// How many times the grid's scenarios run, for profiling a short one.
+const int _repeat = int.fromEnvironment('REPEAT', defaultValue: 1);
+
 /// Frames of the stream scenario: 10 s at 60 Hz.
 const int _streamFrames = 600;
 
@@ -130,7 +143,9 @@ Future<void> main() async {
   final GridFeed? grid = data.grid;
 
   if (grid != null) {
-    await _grid(recorder, grid);
+    for (int i = 0; i < _repeat; i++) {
+      await _grid(recorder, grid);
+    }
   } else if (feed != null) {
     // Live data in real time, the chart following the newest points.
     await _stream(recorder, feed);
@@ -244,14 +259,14 @@ Future<void> _grid(FrameRecorder recorder, GridFeed grid) async {
     ('_100k', gate),
     if (all > gate) ('', all),
   ]) {
-    final double top = grid.topHalfPercent(kGridNumberColumn, rows);
+    late final double top = grid.topHalfPercent(kGridNumberColumn, rows);
     await _reorder(
       'filter_number$suffix',
       recorder,
       grid,
       rows: rows,
       what: '${grid.columnId(kGridNumberColumn)} >= top 0.5%',
-      watch: grid.firstKept(
+      watch: () => grid.firstKept(
         (int row) => grid.numberOf(row, kGridNumberColumn) >= top,
         rows,
       ),
@@ -266,7 +281,7 @@ Future<void> _grid(FrameRecorder recorder, GridFeed grid) async {
       grid,
       rows: rows,
       what: "${grid.columnId(kGridTextColumn)} contains '$kGridTextFilter'",
-      watch: grid.firstKept(
+      watch: () => grid.firstKept(
         (int row) =>
             GridFeed.nameOf(row).toLowerCase().contains(kGridTextFilter),
         rows,
@@ -283,7 +298,7 @@ Future<void> _grid(FrameRecorder recorder, GridFeed grid) async {
       grid,
       rows: rows,
       what: "search '$kGridSearch'",
-      watch: grid.firstKept((int row) {
+      watch: () => grid.firstKept((int row) {
         final String name = GridFeed.nameOf(row).toLowerCase();
         return words.every(name.contains);
       }, rows),
@@ -305,7 +320,8 @@ Future<void> _grid(FrameRecorder recorder, GridFeed grid) async {
       grid,
       rows: rows,
       what: '$name as 12 kinds',
-      watch: grid.firstKept((int row) => GridFeed.kindOf(row) == 'alpha', rows),
+      watch: () =>
+          grid.firstKept((int row) => GridFeed.kindOf(row) == 'alpha', rows),
       start: () => grid.controller.groupBy(name),
     );
     grid.kinds = false;
@@ -315,7 +331,7 @@ Future<void> _grid(FrameRecorder recorder, GridFeed grid) async {
       grid,
       rows: rows,
       what: '$name, a group per row',
-      watch: grid.firstAfterSort(kGridTextColumn, rows),
+      watch: () => grid.firstAfterSort(kGridTextColumn, rows),
       start: () => grid.controller.groupBy(name),
     );
   }
@@ -389,6 +405,7 @@ Future<void> _csv(
   GridFeed grid,
   int rows,
 ) async {
+  if (!_wants(name)) return;
   grid.rows.value = rows;
   grid.vertical.jumpTo(0);
   await SchedulerBinding.instance.endOfFrame;
@@ -471,14 +488,14 @@ Future<void> _sort(
   grid,
   rows: rows,
   what: grid.columnId(column),
-  watch: grid.firstAfterSort(column, rows),
+  watch: () => grid.firstAfterSort(column, rows),
   start: () => grid.controller.sortBy(grid.columnId(column)),
 );
 
 /// Shows the first [rows] rows of [grid], unsorted and unfiltered, then
 /// calls [start] (a sort or a filter) while a frame is asked for on every
 /// vsync, as an animation would. Records the wall time from [start] to the
-/// end of the frame that shows [watch], the data row it puts first, and
+/// end of the frame that shows the data row [watch] says it puts first, and
 /// the longest gap between frames: what the work cost the UI thread.
 Future<void> _reorder(
   String name,
@@ -486,9 +503,11 @@ Future<void> _reorder(
   GridFeed grid, {
   required int rows,
   required String what,
-  required int watch,
+  required int Function() watch,
   required void Function() start,
 }) async {
+  if (!_wants(name)) return;
+  final int first = watch();
   grid.controller
     ..clearSort()
     ..clearFilters()
@@ -497,7 +516,7 @@ Future<void> _reorder(
   grid.rows.value = rows;
   grid.vertical.jumpTo(0);
   await SchedulerBinding.instance.endOfFrame;
-  grid.watchRow = watch;
+  grid.watchRow = first;
   grid.seen = false;
 
   const int lead = 10;
@@ -557,7 +576,7 @@ Future<void> _reorder(
       'vsyncMs': sorted.isEmpty ? null : sorted[sorted.length ~/ 2],
       'capped': capped,
       // A first row already on screen would end the wait before the sort.
-      'reliable': watch > 64,
+      'reliable': first > 64,
     }),
   );
 }
@@ -565,6 +584,7 @@ Future<void> _reorder(
 /// Sends a hover event per frame, moving across the window, and records the
 /// frames. The view is left at the full range.
 Future<void> _hover(FrameRecorder recorder, FlutterView view) async {
+  if (!_wants('hover')) return;
   final Size size = view.physicalSize / view.devicePixelRatio;
   const int device = 7;
   GestureBinding.instance.handlePointerEvent(
@@ -615,6 +635,7 @@ Future<void> _hover(FrameRecorder recorder, FlutterView view) async {
 /// Appends the points due to [feed]'s series at the start of each frame, in
 /// real time, for [_streamFrames] frames, and records the frames.
 Future<void> _stream(FrameRecorder recorder, StreamFeed feed) async {
+  if (!_wants('stream')) return;
   int done = 0;
   int appended = 0;
   bool stalled = false;
@@ -676,6 +697,7 @@ Future<void> _frames(
   int count,
   void Function(int step) step,
 ) async {
+  if (!_wants(name)) return;
   int done = 0;
   bool capped = false;
   bool stalled = false;

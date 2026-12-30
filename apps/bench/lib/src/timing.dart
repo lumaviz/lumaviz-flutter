@@ -32,9 +32,26 @@ class FrameRecorder {
     }
   }
 
+  /// Keeps the UI thread busy for [duration] without asking for a frame,
+  /// so a scenario starts at the clock speed a touch would give it rather
+  /// than the idle one [settle] leaves. Phones lower their clocks within
+  /// tens of milliseconds of idle and take a few hundred to raise them
+  /// again, which a scenario's first frames would otherwise measure.
+  Future<void> warmUp([
+    Duration duration = const Duration(milliseconds: 300),
+  ]) async {
+    final Stopwatch busy = Stopwatch()..start();
+    while (busy.elapsed < duration) {
+      final int until = busy.elapsedMicroseconds + 4000;
+      while (busy.elapsedMicroseconds < until) {}
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
+
   /// Runs [action] alone and returns exactly the frames it produced.
   Future<List<FrameTiming>> record(Future<void> Function() action) async {
     await settle();
+    await warmUp();
     _frames.clear();
     await action();
     await settle();

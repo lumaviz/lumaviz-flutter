@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'dart:ui' show Display;
 
 import 'package:flutter/foundation.dart'
     show
         TargetPlatform,
         ValueListenable,
+        clampDouble,
         compute,
         defaultTargetPlatform,
         listEquals,
@@ -20,6 +22,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
 
+part 'cell_text.dart';
 part 'column.dart';
 part 'controller.dart';
 part 'csv.dart';
@@ -226,6 +229,26 @@ class LvDataGrid<R> extends StatefulWidget {
 }
 
 class _LvDataGridState<R> extends State<LvDataGrid<R>> {
+  /// The cells' text settings from the last build, kept while they stay
+  /// the same so cells keep their paragraphs' styles.
+  _CellStyles? _cellStyles;
+
+  /// Wraps [build] so every child but a text cell has a [RepaintBoundary],
+  /// as [TwoDimensionalChildBuilderDelegate.addRepaintBoundaries] would
+  /// give it. Text cells are many and small, and repaint only with the
+  /// grid.
+  static TwoDimensionalIndexedWidgetBuilder _layered(
+    TwoDimensionalIndexedWidgetBuilder build,
+  ) => (BuildContext context, ChildVicinity vicinity) {
+    final Widget? child = build(context, vicinity);
+    if (child == null ||
+        child is _CellBox ||
+        child is Semantics && child.child is _CellBox) {
+      return child;
+    }
+    return RepaintBoundary(child: child);
+  };
+
   ScrollController? _ownVertical;
   ScrollController? _ownHorizontal;
   LvGridController? _ownController;
@@ -265,6 +288,10 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   /// How many data rows there were when [_order] was made, kept up to date
   /// as rows come and go.
   int _orderRows = 0;
+
+  /// How many sorts, filters and groupings have arrived, for
+  /// [_RenderGrid.newOrders].
+  int _newOrders = 0;
 
   /// The sort and the filters [_order] was, or is being, computed for.
   LvGridSort? _appliedSort;
@@ -774,6 +801,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
           controller._toggled,
         );
         _orderRows = rowCount;
+        _newOrders++;
       });
       return;
     }
@@ -789,6 +817,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       _groups = null;
       _order = order;
       _orderRows = rowCount;
+      _newOrders++;
     });
   }
 
@@ -1760,6 +1789,16 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     final LvGridThemeData theme = LvTheme.of(context).grid;
     final _ColumnView<R> view = _columnView;
     final List<LvGridColumn<R, Object?>> columns = view.columns;
+    final _CellStyles cellStyles = _cellStyles = _CellStyles.resolve(
+      context,
+      style: theme.cellTextStyle,
+      padding: theme.cellPadding,
+      previous: _cellStyles,
+    );
+    final List<_CellStyle> cellText = <_CellStyle>[
+      for (final LvGridColumn<R, Object?> c in columns)
+        cellStyles.of(c.maxLines, c.alignment),
+    ];
     final List<R>? rows = widget.rows;
     final LvGridCellValue? cellValue = widget.cellValue;
     final int rowCount = _rowCount;
@@ -1834,9 +1873,12 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         // No cell is kept alive out of view: an editor that scrolls away
         // commits, like one that loses focus.
         addAutomaticKeepAlives: false,
+        // Text cells draw into the grid's layer; [_layered] gives the other
+        // children a layer each, as this delegate would.
+        addRepaintBoundaries: false,
         maxXIndex: columns.length - 1 + view.header.spans.length,
         maxYIndex: shownCount,
-        builder: (BuildContext context, ChildVicinity vicinity) {
+        builder: _layered((BuildContext context, ChildVicinity vicinity) {
           final int place = vicinity.xIndex;
           if (place >= columns.length) {
             // A group's header, in the header row.
@@ -1929,7 +1971,13 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
           final Object? value = rows != null
               ? column._valueOf(rows[row])
               : cellValue!(row, view.source[place]);
-          final Widget cell = column._buildCell(context, value, row, theme);
+          final Widget cell = column._buildCell(
+            context,
+            value,
+            row,
+            theme,
+            cellText[place],
+          );
           final bool editable = view.editable[place];
           if (selection == null && !editable) return cell;
           return Semantics(
@@ -1941,7 +1989,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
                 : null,
             child: cell,
           );
-        },
+        }),
       ),
       columnWidths: view.widths,
       rowCount: shownCount,
@@ -1961,6 +2009,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       ],
       heights: _heights,
       order: order,
+      newOrders: _newOrders,
       selectedAt: selection == null
           ? null
           : (int p) {
@@ -2151,6 +2200,7 @@ class _GridScrollView extends TwoDimensionalScrollView {
     required this.sizesRow,
     required this.heights,
     required this.order,
+    required this.newOrders,
     required this.dataRowCount,
     required this.selectedAt,
     required this.focusPosition,
@@ -2180,6 +2230,10 @@ class _GridScrollView extends TwoDimensionalScrollView {
   final List<bool> sizesRow;
   final _RowHeights heights;
   final Int32List? order;
+
+  /// How many sorts, filters and groupings have arrived: the render object
+  /// lays out a new one without its cache area at first.
+  final int newOrders;
   final int dataRowCount;
   final bool Function(int position)? selectedAt;
   final int? focusPosition;
@@ -2216,6 +2270,7 @@ class _GridScrollView extends TwoDimensionalScrollView {
       sizesRow: sizesRow,
       heights: heights,
       order: order,
+      newOrders: newOrders,
       dataRowCount: dataRowCount,
       selectedAt: selectedAt,
       focusPosition: focusPosition,
@@ -2250,6 +2305,7 @@ class _GridViewport extends TwoDimensionalViewport {
     required this.sizesRow,
     required this.heights,
     required this.order,
+    required this.newOrders,
     required this.dataRowCount,
     required this.selectedAt,
     required this.focusPosition,
@@ -2273,6 +2329,10 @@ class _GridViewport extends TwoDimensionalViewport {
   final List<bool> sizesRow;
   final _RowHeights heights;
   final Int32List? order;
+
+  /// How many sorts, filters and groupings have arrived: the render object
+  /// lays out a new one without its cache area at first.
+  final int newOrders;
   final int dataRowCount;
   final bool Function(int position)? selectedAt;
   final int? focusPosition;
@@ -2306,6 +2366,7 @@ class _GridViewport extends TwoDimensionalViewport {
       sizesRow: sizesRow,
       heights: heights,
       order: order,
+      newOrders: newOrders,
       dataRowCount: dataRowCount,
       selectedAt: selectedAt,
       focusPosition: focusPosition,
@@ -2343,6 +2404,7 @@ class _GridViewport extends TwoDimensionalViewport {
       ..sizesRow = sizesRow
       ..heights = heights
       ..order = order
+      ..newOrders = newOrders
       ..dataRowCount = dataRowCount
       ..selectedAt = selectedAt
       ..focusPosition = focusPosition
