@@ -1,5 +1,5 @@
 name: lumaviz_material
-description: "Lumaviz charts and gauges in Material apps: colours and text from your material_ui ColorScheme and TextTheme, in light and dark mode."
+description: "Lumaviz charts, gauges and data grids in Material apps: colours and text from your material_ui ColorScheme and TextTheme, in light and dark mode."
 version: 0.1.2
 repository: https://github.com/lumaviz/lumaviz-flutter/tree/main/packages/lumaviz_material
 issue_tracker: https://github.com/lumaviz/lumaviz-flutter/issues

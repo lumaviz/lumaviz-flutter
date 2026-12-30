@@ -352,7 +352,7 @@ final class LvGaugeThemeData {
 /// grid lines stay faint: they guide the eye along a row but carry no value
 /// of their own. Rows have no background of their own, so the grid shows
 /// what is behind it. The `lumaviz_material` and `lumaviz_cupertino`
-/// adapters will fill these from the app's design system.
+/// adapters fill these from the app's design system.
 @immutable
 final class LvGridThemeData {
   /// Creates grid tokens.

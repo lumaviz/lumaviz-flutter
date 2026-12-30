@@ -26,17 +26,29 @@ import 'package:material_ui/material_ui.dart';
 /// | Gauge needles and markers | onSurface |
 /// | Gauge bars | primary |
 /// | Gauge focus ring | secondary |
+/// | Grid header | surfaceContainerHigh, with onSurface text in the title small style |
+/// | Grid cells | onSurface text, in the body medium style |
+/// | Grid stripes | onSurface at 4% |
+/// | Grid dividers | outlineVariant |
+/// | Grid selection | primary at 12% |
+/// | Grid focus ring, drop line | secondary |
+/// | Grid group headers | surfaceContainerHighest |
+/// | Grid edit errors | error |
 ///
-/// Schemes that leave outlineVariant or surfaceContainerHighest unset, such
-/// as ones from [ColorScheme.light], get onSurface at low opacity for grid
-/// lines and gauge axis lines instead. Sizes such as line widths and tick
-/// lengths keep [LvChartThemeData]'s and [LvGaugeThemeData]'s defaults.
+/// Schemes that leave outlineVariant, surfaceContainerHigh or
+/// surfaceContainerHighest unset, such as ones from [ColorScheme.light], get
+/// onSurface at low opacity for those instead. Sizes such as line widths and
+/// tick lengths keep [LvChartThemeData]'s and [LvGaugeThemeData]'s defaults;
+/// the grid keeps [LvGridThemeData]'s padding and its look: stripes, no grid
+/// lines (set [LvGridThemeData.gridLineColor], to outlineVariant for one,
+/// to draw them).
 abstract final class LvMaterialTokens {
   /// Tokens for [theme], from its [ThemeData.colorScheme] and
   /// [ThemeData.textTheme].
   static LvThemeData fromTheme(ThemeData theme) => LvThemeData(
     chart: chart(theme.colorScheme, textTheme: theme.textTheme),
     gauge: gauge(theme.colorScheme, textTheme: theme.textTheme),
+    grid: grid(theme.colorScheme, textTheme: theme.textTheme),
   );
 
   /// Series colours for [scheme], seven of them.
@@ -131,6 +143,30 @@ abstract final class LvMaterialTokens {
     barColor: scheme.primary,
     focusColor: scheme.secondary,
   );
+
+  /// Data grid tokens for [scheme], with text styles from [textTheme].
+  ///
+  /// Colours and text come from the scheme; the padding, the stripes and
+  /// the absence of grid lines stay as in [LvGridThemeData]. A [textTheme]
+  /// without the styles used here gives plain 12-pixel text, as for charts.
+  static LvGridThemeData grid(
+    ColorScheme scheme, {
+    TextTheme textTheme = const TextTheme(),
+  }) => LvGridThemeData(
+    headerColor: _container(scheme, scheme.surfaceContainerHigh, 0.06),
+    headerTextStyle: (textTheme.titleSmall ?? _plain).copyWith(
+      color: scheme.onSurface,
+    ),
+    cellTextStyle: (textTheme.bodyMedium ?? _plain).copyWith(
+      color: scheme.onSurface,
+    ),
+    stripeColor: scheme.onSurface.withValues(alpha: 0.04),
+    dividerColor: _subtleLine(scheme),
+    selectionColor: scheme.primary.withValues(alpha: 0.12),
+    focusColor: scheme.secondary,
+    groupHeaderColor: _container(scheme, scheme.surfaceContainerHighest, 0.1),
+    errorColor: scheme.error,
+  );
 }
 
 const int _paletteLength = 7;
@@ -148,6 +184,13 @@ const TextStyle _plain = TextStyle(fontSize: 12);
 Color _subtleLine(ColorScheme scheme) => scheme.outlineVariant == scheme.outline
     ? scheme.onSurface.withValues(alpha: 0.12)
     : scheme.outlineVariant;
+
+/// [container], or onSurface at [alpha] where the scheme left it unset (it
+/// then falls back to the surface colour).
+Color _container(ColorScheme scheme, Color container, double alpha) =>
+    container == scheme.surface
+    ? scheme.onSurface.withValues(alpha: alpha)
+    : container;
 
 /// The WCAG contrast ratio of [a] and [b], from 1 to 21.
 double _contrast(Color a, Color b) {
