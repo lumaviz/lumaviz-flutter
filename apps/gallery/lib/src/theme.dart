@@ -91,4 +91,19 @@ const LvThemeData _darkComponents = LvThemeData(
     barColor: Color(0xFF56B4E9),
     focusColor: Color(0xFF56B4E9),
   ),
+  grid: LvGridThemeData(
+    headerColor: Color(0xFF1F2937),
+    headerTextStyle: TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: Color(0xFFF3F4F6),
+    ),
+    cellTextStyle: TextStyle(fontSize: 13, color: Color(0xFFE5E7EB)),
+    stripeColor: Color(0x0AF3F4F6),
+    dividerColor: Color(0xFF374151),
+    selectionColor: Color(0x3356B4E9),
+    focusColor: Color(0xFF56B4E9),
+    groupHeaderColor: Color(0xFF273244),
+    errorColor: Color(0xFFF87171),
+  ),
 );

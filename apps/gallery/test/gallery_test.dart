@@ -4,9 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lumaviz_charts/lumaviz_charts.dart';
 import 'package:lumaviz_gallery/previews.dart' as previews;
 import 'package:lumaviz_gallery/src/app.dart';
+import 'package:lumaviz_gallery/src/demos/grid.dart';
 import 'package:lumaviz_gallery/src/demos/live.dart';
 import 'package:lumaviz_gallery/src/theme.dart';
 import 'package:lumaviz_gallery/src/widgets.dart';
+import 'package:lumaviz_grid/lumaviz_grid.dart';
 
 void main() {
   void sizeView(WidgetTester tester, Size size) {
@@ -91,6 +93,53 @@ void main() {
         .single;
     expect(chart.xRange.$2, greaterThan(0.4));
     await tester.pumpWidget(const SizedBox());
+  });
+
+  test('#/grid opens the data grid', () {
+    expect(demos[parseRoute('/grid').demo].title, 'Data grid');
+    expect(parseRoute('/grid').component, isNull);
+  });
+
+  test('orders are the same every time, with no row objects', () {
+    final OrderData a = OrderData(1000);
+    final OrderData b = OrderData(1000);
+    expect(a.prices, b.prices);
+    expect(a.customerOf(7), b.customerOf(7));
+    for (int row = 0; row < a.length; row++) {
+      expect(a.quantities[row], inInclusiveRange(1, 24));
+      expect(a.totalOf(row), a.quantities[row] * a.prices[row]);
+    }
+    expect(a.cellValue(0, 0), 1);
+    expect(a.cellValue(0, 4), isA<DateTime>());
+  });
+
+  testWidgets('the grid page switches sizes, pages and direction', (
+    WidgetTester tester,
+  ) async {
+    sizeView(tester, const Size(1280, 900));
+    await tester.pumpWidget(
+      GalleryApp(
+        initialDemo: demos.indexWhere((Demo d) => d.title == 'Data grid'),
+      ),
+    );
+    expect(find.text('100,000 orders'), findsOneWidget);
+    await tester.tap(find.text('10K rows'));
+    await tester.pump();
+    expect(find.text('10,000 orders'), findsOneWidget);
+
+    await tester.tap(find.text('Pages of 100'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(LvGridPager), findsOneWidget);
+    expect(find.text('Page 1 of 100'), findsOneWidget);
+
+    await tester.tap(find.text('Right to left'));
+    await tester.pump();
+    expect(
+      Directionality.of(tester.element(find.byType(LvDataGrid<int>))),
+      TextDirection.rtl,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('every preview builds', (WidgetTester tester) async {

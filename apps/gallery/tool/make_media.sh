@@ -43,7 +43,8 @@ webp() { # <image> <package> [name]
     -o "$root/packages/$2/screenshots/${3:-$1}.webp"
 }
 mkdir -p "$root/packages/lumaviz_charts/screenshots" \
-  "$root/packages/lumaviz_gauges/screenshots"
+  "$root/packages/lumaviz_gauges/screenshots" \
+  "$root/packages/lumaviz_grid/screenshots"
 for name in line-million line-area-step bar scatter time-axis live sparklines \
   custom-renderers line-area-step-dark; do
   webp "$name" lumaviz_charts
@@ -51,7 +52,11 @@ done
 for name in radial-gauges linear-gauges; do
   webp "$name" lumaviz_gauges
 done
+for name in grid grid-groups grid-rtl-dark; do
+  webp "$name" lumaviz_grid
+done
 
 ls -l "$images" "$clips"
 du -sh "$root/packages/lumaviz_charts/screenshots" \
-  "$root/packages/lumaviz_gauges/screenshots"
+  "$root/packages/lumaviz_gauges/screenshots" \
+  "$root/packages/lumaviz_grid/screenshots"

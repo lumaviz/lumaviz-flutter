@@ -4,7 +4,7 @@
 //
 // The Playground page changes every option of every component and shows
 // the code; links open it on one: #/playground/chart, sparkline,
-// radial-gauge or linear-gauge.
+// radial-gauge or linear-gauge. #/grid opens the data grid.
 //
 // Widget previews of the same components are in lib/previews.dart:
 //

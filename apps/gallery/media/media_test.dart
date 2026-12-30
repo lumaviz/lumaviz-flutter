@@ -21,9 +21,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lumaviz_charts/lumaviz_charts.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
 import 'package:lumaviz_gallery/src/data.dart';
+import 'package:lumaviz_gallery/src/demos/grid.dart';
 import 'package:lumaviz_gallery/src/demos/renderers.dart';
 import 'package:lumaviz_gallery/src/theme.dart';
 import 'package:lumaviz_gauges/lumaviz_gauges.dart';
+import 'package:lumaviz_grid/lumaviz_grid.dart';
 
 const double _ratio = 2;
 const String _font = 'Roboto';
@@ -195,6 +197,68 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await _capture(tester, 'linear-gauges');
     });
+
+    testWidgets('grid', (WidgetTester tester) async {
+      final LvGridController controller = LvGridController();
+      addTearDown(controller.dispose);
+      await _show(
+        tester,
+        title: '1,000,000 orders, sorted by total',
+        size: _gridSize,
+        _ordersGrid(_orders, controller),
+      );
+      controller.sortBy('total', ascending: false);
+      await _settle(tester);
+      // Select three rows from a tap and the keyboard, which shows the
+      // focus ring.
+      await tester.tap(find.byType(LvDataGrid<int>));
+      await _gridKeys(tester, <LogicalKeyboardKey>[
+        LogicalKeyboardKey.arrowDown,
+        LogicalKeyboardKey.space,
+        LogicalKeyboardKey.arrowDown,
+        LogicalKeyboardKey.space,
+        LogicalKeyboardKey.arrowRight,
+        LogicalKeyboardKey.arrowRight,
+      ]);
+      await _capture(tester, 'grid');
+    });
+
+    testWidgets('grid-groups', (WidgetTester tester) async {
+      final LvGridController controller = LvGridController();
+      addTearDown(controller.dispose);
+      await _show(
+        tester,
+        title: 'Grouped by status, searched for "lima"',
+        size: _gridSize,
+        _ordersGrid(_orders, controller),
+      );
+      controller
+        ..search = 'lima'
+        ..groupBy('status');
+      await _settle(tester);
+      controller.setGroupCollapsed('Delivered', true);
+      controller.setGroupCollapsed('New', true);
+      await _settle(tester);
+      await _capture(tester, 'grid-groups');
+    });
+
+    testWidgets('grid-rtl-dark', (WidgetTester tester) async {
+      final LvGridController controller = LvGridController();
+      addTearDown(controller.dispose);
+      await _show(
+        tester,
+        title: 'Right to left, in a dark theme',
+        size: _gridSize,
+        colors: GalleryColors.dark,
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: _ordersGrid(_orders, controller),
+        ),
+      );
+      controller.selectRows(<int>[2, 3]);
+      await _settle(tester);
+      await _capture(tester, 'grid-rtl-dark');
+    });
   });
 
   group('clips', () {
@@ -287,6 +351,55 @@ void main() {
       await clip.hold(0.5);
     });
 
+    testWidgets('grid-scroll', (WidgetTester tester) async {
+      final LvGridController controller = LvGridController();
+      final ScrollController vertical = ScrollController();
+      final ScrollController horizontal = ScrollController();
+      addTearDown(controller.dispose);
+      addTearDown(vertical.dispose);
+      addTearDown(horizontal.dispose);
+      await _show(
+        tester,
+        title: 'Scroll, sort and group 1,000,000 rows',
+        _ordersGrid(
+          _orders,
+          controller,
+          vertical: vertical,
+          horizontal: horizontal,
+        ),
+      );
+      final _Clip clip = _Clip(tester, 'grid-scroll');
+      await clip.hold(0.6);
+      // Down through the million rows and back, steadily at each end.
+      final double end = vertical.position.maxScrollExtent;
+      await clip.run(2.5, (double t) => vertical.jumpTo(end * _ease(t)));
+      await clip.hold(0.5);
+      await clip.run(1.5, (double t) => vertical.jumpTo(end * (1 - _ease(t))));
+      await clip.hold(0.3);
+      final double across = horizontal.position.maxScrollExtent;
+      await clip.run(1, (double t) => horizontal.jumpTo(across * _ease(t)));
+      await clip.run(
+        1,
+        (double t) => horizontal.jumpTo(across * (1 - _ease(t))),
+      );
+      await clip.hold(0.3);
+      // Sort by customer, both ways, then group by status; the isolate's
+      // work runs between the frames.
+      Future<void> settle(double t) => tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.tap(find.text('Customer'));
+      await clip.run(2, settle);
+      await tester.tap(find.text('Customer'));
+      await clip.run(2, settle);
+      controller.groupBy('status');
+      await clip.run(1.5, settle);
+      controller.setGroupCollapsed('New', true);
+      await clip.run(0.4, settle);
+      controller.setGroupCollapsed('Paid', true);
+      await clip.run(1, settle);
+    });
+
     testWidgets('gauges', (WidgetTester tester) async {
       final ValueNotifier<double> speed = ValueNotifier<double>(0);
       final ValueNotifier<double> fuel = ValueNotifier<double>(90);
@@ -357,6 +470,10 @@ LvThemeData _themed(LvThemeData t) => t.copyWith(
     legendTextStyle: _withFont(t.chart.legendTextStyle),
   ),
   gauge: t.gauge.copyWith(labelStyle: _withFont(t.gauge.labelStyle)),
+  grid: t.grid.copyWith(
+    headerTextStyle: _withFont(t.grid.headerTextStyle),
+    cellTextStyle: _withFont(t.grid.cellTextStyle),
+  ),
 );
 
 Future<void> _show(
@@ -438,6 +555,48 @@ Future<void> _hoverValue(WidgetTester tester, double x, double y) async {
   await tester.pump();
 }
 
+/// Wide enough for every column of [_ordersGrid].
+const Size _gridSize = Size(960, 480);
+
+/// The gallery's orders grid, as on its Data grid page.
+Widget _ordersGrid(
+  OrderData data,
+  LvGridController controller, {
+  ScrollController? vertical,
+  ScrollController? horizontal,
+}) => LvDataGrid<int>.indexed(
+  rowCount: data.length,
+  columns: data.columns(),
+  cellValue: data.cellValue,
+  controller: controller,
+  pinnedColumns: 1,
+  headerGroups: OrderData.headerGroups,
+  verticalController: vertical,
+  horizontalController: horizontal,
+  selection: const LvGridSelectionBehavior(mode: LvGridSelectionMode.multiple),
+);
+
+/// Lets a sort, filter or grouping finish: its slices run after frames,
+/// and its isolate between them.
+Future<void> _settle(WidgetTester tester) async {
+  for (int i = 0; i < 150; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+  }
+}
+
+Future<void> _gridKeys(
+  WidgetTester tester,
+  List<LogicalKeyboardKey> keys,
+) async {
+  for (final LogicalKeyboardKey key in keys) {
+    await tester.sendKeyEvent(key);
+    await tester.pump();
+  }
+}
+
 Future<void> _capture(WidgetTester tester, String name, {String? dir}) async {
   final RenderRepaintBoundary boundary = tester
       .renderObject<RenderRepaintBoundary>(find.byKey(_frameKey));
@@ -492,6 +651,7 @@ class _Clip {
 // --- Data -----------------------------------------------------------------
 
 final LvXYColumns _million = randomWalk(1000000, step: 0.8);
+final OrderData _orders = OrderData(1000000);
 final LvXYColumns _demand = randomWalk(400, seed: 2, start: 40, step: 4);
 final LvXYColumns _capacity = randomWalk(400, seed: 3, start: 60, step: 4);
 final LvXYIndexed _targets = LvXYIndexed(

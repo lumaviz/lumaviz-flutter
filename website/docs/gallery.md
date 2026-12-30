@@ -1,15 +1,21 @@
 ---
-title: Live gallery of Flutter charts and gauges
-description: Try Lumaviz Flutter charts and gauges in your browser. Zoom into a million points, stream live data, drag gauge pointers, and change every option in the playground, with the code to copy.
+title: Live gallery of Flutter charts, data grid and gauges
+description: Try Lumaviz Flutter charts, data grid and gauges in your browser. Zoom into a million points, stream live data, sort and group a million rows, drag gauge pointers, and change every option in the playground.
 ---
 
 # Live gallery
 
-The gallery app runs in your browser: zoom and pan over a million points, watch live data stream in, drag gauge pointers, and switch between light and dark.
+The gallery app runs in your browser: zoom and pan over a million points, watch live data stream in, sort, search and group a million rows in the [data grid](https://lumaviz.github.io/lumaviz-flutter/demo/#/grid), drag gauge pointers, and switch between light and dark.
 
 [Open the gallery full screen](../demo/){ .md-button .md-button--primary }
 
 <iframe src="../demo/" title="Lumaviz gallery" width="100%" height="720" style="border: 1px solid var(--md-default-fg-color--lightest); border-radius: 6px;" loading="lazy"></iframe>
+
+## Data grid
+
+The gallery's **Data grid** page shows orders in a grid, 100,000 to start, with buttons for 10,000 and 1,000,000. Sort by any column, search, group by status, select rows, edit quantities, turn on pages, switch to right to left, and export the rows as CSV. [Open it directly](https://lumaviz.github.io/lumaviz-flutter/demo/#/grid).
+
+In a browser, a text sort over a million rows pauses the page for a moment: the web gives Flutter no background isolate. In a native app the sort runs off the UI thread.
 
 ## Playground
 

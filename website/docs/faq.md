@@ -39,7 +39,11 @@ No. Charts read typed lists (`Float64List`) or your own objects through mappers,
 
 ## Is there a data grid or table?
 
-A data grid, `lumaviz_grid`, is next on the plan. It isn't released yet.
+Yes: [`lumaviz_grid`](grid/index.md). `LvDataGrid` is a Flutter data table for a million rows. It sorts, filters, searches and groups them, selects and edits them, pins rows and columns, shows pages, exports CSV and lays out right to left. It reads your own list or an index callback in place and keeps no object per row or cell.
+
+## How many rows can a Flutter table handle?
+
+A million rows and more. The grid builds widgets only for the cells on screen, so scrolling costs the same at a million rows as at a hundred: a fling over 1,000,000 rows × 20 columns takes about 2.5 ms a frame on a Mac. See [the grid's performance](grid/performance.md).
 
 ## How do I report a bug or ask for a feature?
 

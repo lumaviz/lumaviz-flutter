@@ -8,6 +8,7 @@ Free, fast Flutter components for large datasets: **charts, a data grid and gaug
 
 ```sh
 flutter pub add lumaviz_charts lumaviz_core   # charts
+flutter pub add lumaviz_grid lumaviz_core     # data grid
 flutter pub add lumaviz_gauges                # gauges
 ```
 
@@ -15,9 +16,9 @@ flutter pub add lumaviz_gauges                # gauges
 
 [![Zooming into a line chart of one million points](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/clips/zoom-pan.gif)](https://lumaviz.github.io/lumaviz-flutter/charts/zoom-and-pan/)
 
-| [Charts](https://lumaviz.github.io/lumaviz-flutter/charts/) | [Real-time](https://lumaviz.github.io/lumaviz-flutter/charts/real-time/) | [Gauges](https://lumaviz.github.io/lumaviz-flutter/gauges/) |
+| [Charts](https://lumaviz.github.io/lumaviz-flutter/charts/) | [Data grid](https://lumaviz.github.io/lumaviz-flutter/grid/) | [Gauges](https://lumaviz.github.io/lumaviz-flutter/gauges/) |
 | :---: | :---: | :---: |
-| [![Line, area and step series with a trackball](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/line-area-step.png)](https://lumaviz.github.io/lumaviz-flutter/charts/series/) | [![Three sensors streaming 1,000 points a second](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/live.png)](https://lumaviz.github.io/lumaviz-flutter/charts/real-time/) | [![A speedometer, a thermostat and a progress ring](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/radial-gauges.png)](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/) |
+| [![Line, area and step series with a trackball](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/line-area-step.png)](https://lumaviz.github.io/lumaviz-flutter/charts/series/) | [![A million orders in a data grid, sorted by total](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/grid.png)](https://lumaviz.github.io/lumaviz-flutter/grid/) | [![A speedometer, a thermostat and a progress ring](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/radial-gauges.png)](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/) |
 
 The [gallery](apps/gallery) shows every component: `cd apps/gallery && flutter run -d chrome`.
 
@@ -36,7 +37,7 @@ The [gallery](apps/gallery) shows every component: `cd apps/gallery && flutter r
 | `lumaviz_core` | Shared engine | Scales, data sources, theme tokens, behaviours |
 | `lumaviz_charts` | Cartesian charts | Line, area, bar, scatter and step; zoom and pan; trackball; live streaming; downsampling |
 | `lumaviz_gauges` | Gauges | Radial and linear gauges; ranges; pointers; annotations |
-| `lumaviz_grid` | Data grid | Sort, filter, group; pinned rows and columns; editing; keyboard navigation; content-sized rows |
+| `lumaviz_grid` | Data grid | Sort, filter, search, group; pinned rows and columns; editing; keyboard navigation; content-sized rows; pages; CSV export; right to left |
 | `lumaviz_material` | Adapter | Material themes onto Lumaviz tokens |
 | `lumaviz_cupertino` | Adapter | Cupertino themes onto Lumaviz tokens |
 
