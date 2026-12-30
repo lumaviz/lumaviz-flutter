@@ -28,6 +28,7 @@ part 'filter.dart';
 part 'group.dart';
 part 'header_group.dart';
 part 'keys.dart';
+part 'pacing.dart';
 part 'pager.dart';
 part 'render_grid.dart';
 part 'row_heights.dart';
@@ -76,6 +77,13 @@ typedef LvGridCellValue = Object? Function(int row, int column);
 /// with an [LvGridPager] to turn them), and exports the rows shown as CSV
 /// ([LvGridController.csv]). A new list, or new columns, only need a
 /// rebuild.
+///
+/// In a right-to-left [Directionality], the grid mirrors: the columns run
+/// from the right edge, with the pinned ones there, and the horizontal
+/// scroll position counts from it, as a horizontal list's does. Header
+/// groups, resize edges, the drop line, group headers and the focus ring
+/// mirror with them, arrow keys and the column shortcuts follow the screen,
+/// and screen readers read from the right.
 ///
 /// Colours, text styles and padding come from [LvGridThemeData], through
 /// the nearest [LvTheme].
@@ -208,8 +216,9 @@ class LvDataGrid<R> extends StatefulWidget {
   /// this is `null`.
   final ScrollController? verticalController;
 
-  /// Controls the horizontal scroll position. The grid makes its own when
-  /// this is `null`.
+  /// Controls the horizontal scroll position, which counts from the start
+  /// edge: from the right in a right-to-left grid. The grid makes its own
+  /// when this is `null`.
   final ScrollController? horizontalController;
 
   @override
@@ -687,6 +696,8 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     bool cancelled() => !mounted || generation != _generation;
     final List<LvGridColumn<R, Object?>> columns = widget.columns;
     final int rowCount = _rowCount;
+    // Every step below shares one clock of slices between frames.
+    final _Slices slices = _Slices();
 
     int columnOf(String id) =>
         columns.indexWhere((LvGridColumn<R, Object?> c) => c.id == id);
@@ -711,6 +722,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         ],
         terms: terms,
         cancelled: cancelled,
+        slices: slices,
       );
       if (kept == null || cancelled()) return;
     }
@@ -728,6 +740,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         valueAt: rows == null ? read : (int i) => read(rows[i]),
         ascending: sort!.ascending,
         cancelled: cancelled,
+        slices: slices,
         compare: columns[column]._comparator,
       );
       if (sorted == null || cancelled()) return;
@@ -742,6 +755,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         valueAt: _reader(groupColumn),
         ascending: column != groupColumn || sort!.ascending,
         cancelled: cancelled,
+        slices: slices,
         compare: columns[groupColumn]._comparator,
       );
       if (groups == null || cancelled()) return;
@@ -957,6 +971,22 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
 
   int get _pinned => math.min(widget.pinnedColumns, widget.columns.length);
 
+  /// Whether the columns run from the right edge, as the ambient
+  /// [Directionality] says.
+  bool get _rtl => Directionality.of(context) == TextDirection.rtl;
+
+  /// [dx], a distance from the grid's left edge, as a distance from its
+  /// start edge: from the right in a right-to-left grid.
+  double _fromStart(double dx) {
+    if (!_rtl) return dx;
+    final RenderObject? box = context.findRenderObject();
+    return box is RenderBox && box.hasSize ? box.size.width - dx : dx;
+  }
+
+  /// A step of [by] columns or pixels to the right on screen, as a step
+  /// towards the end: to the left in a right-to-left grid, the end there.
+  T _onScreen<T extends num>(T by) => _rtl ? -by as T : by;
+
   /// How many rows the grid froze, and their height, as last laid out.
   int get _frozenCount => _link.grid?.frozenCount ?? 0;
 
@@ -1035,7 +1065,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   }
 
   /// Where the edge [edge] between columns of the view is on screen, from
-  /// the grid's left; [pinned] when it is measured among the pinned
+  /// the grid's start edge; [pinned] when it is measured among the pinned
   /// columns, which don't scroll.
   double _edgeOnScreen(int edge, {required bool pinned}) {
     final List<double> edges = _columnEdges;
@@ -1089,10 +1119,13 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     );
   }
 
+  /// Resizes the column with focus by [by] pixels, as a key moves its end
+  /// edge to the right on screen: in a right-to-left grid, that edge is on
+  /// the left, and moving it right narrows the column.
   void _resizeFocused(double by) {
     final int count = _columnView.columns.length;
     if (count == 0) return;
-    _resizeColumn(_focusColumn.clamp(0, count - 1), by);
+    _resizeColumn(_focusColumn.clamp(0, count - 1), _onScreen(by));
   }
 
   /// The places in the view on [column]'s side of the pinned columns.
@@ -1176,7 +1209,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     if (count == 0) return;
     final _Block block = _blockOf(_focusColumn.clamp(0, count - 1));
     final (int? before, int? after) = _stepsOf(block);
-    final int? to = by < 0 ? before : after;
+    final int? to = _onScreen(by) < 0 ? before : after;
     if (to != null) _moveBlock(block, to);
     // Working the view out again moves focus with its column.
     _columnView;
@@ -1195,7 +1228,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     final _Block? block = _moving;
     final RenderObject? box = context.findRenderObject();
     if (block == null || box is! RenderBox || !box.hasSize) return;
-    final double x = box.globalToLocal(global).dx;
+    final double x = _fromStart(box.globalToLocal(global).dx);
     final List<double> edges = _columnEdges;
     final int pinned = _pinned;
     final bool inPinned = block.first < pinned;
@@ -1295,18 +1328,22 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     _reveal(position, _focusGroup == null ? column : -1);
   }
 
+  /// Arrow keys move focus on screen: Right goes towards the end in a
+  /// left-to-right grid and towards the start in a right-to-left one.
   void _onMove(_MoveIntent intent) {
     final int? position = _focusPosition;
     if (position == null) return _focusAt(0, 0);
+    final int columns = _onScreen(intent.columns);
     final _GroupKey? group = _focusGroup;
     if (group != null && intent.rows == 0) {
-      // Left collapses a group, Right expands it.
-      _controller.setGroupCollapsed(group.value, intent.columns < 0);
+      // Towards the start collapses a group, towards the end expands it,
+      // as its chevron points: Left and Right, mirrored from right to left.
+      _controller.setGroupCollapsed(group.value, columns < 0);
       return;
     }
     _focusAt(
       position + intent.rows,
-      _focusColumn + intent.columns,
+      _focusColumn + columns,
       extend: intent.extend,
     );
   }
@@ -1419,9 +1456,8 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     if (y >= _rowsTotal) return null;
     final List<double> edges = _columnEdges;
     final int pinned = _pinned;
-    final double x = local.dx < edges[pinned]
-        ? local.dx
-        : local.dx + _horizontal.position.pixels;
+    final double dx = _fromStart(local.dx);
+    final double x = dx < edges[pinned] ? dx : dx + _horizontal.position.pixels;
     if (x < 0 || x >= edges.last) return null;
     int column = 0;
     while (column < edges.length - 2 && edges[column + 1] <= x) {
@@ -1676,7 +1712,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   }
 
   /// Where the line showing a dragged column's new place goes, from the
-  /// grid's left, or `null` while no column is dragged.
+  /// grid's start edge, or `null` while no column is dragged.
   double? get _dropX {
     final _Block? block = _moving;
     final int? edge = _dropEdge;
@@ -1688,15 +1724,18 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   }
 
   /// What a screen reader can do on the header of the column at [place].
+  /// Left and right are on screen: towards the end is left in a
+  /// right-to-left grid.
   Map<CustomSemanticsAction, VoidCallback> _headerActions(
     int place,
     LvGridColumn<R, Object?> column,
   ) {
     final _Block block = _blockOf(place);
     final (int? before, int? after) = _stepsOf(block);
+    final (int? left, int? right) = _rtl ? (after, before) : (before, after);
     return <CustomSemanticsAction, VoidCallback>{
-      if (before != null) _moveLeftAction: () => _moveBlock(block, before),
-      if (after != null) _moveRightAction: () => _moveBlock(block, after),
+      if (left != null) _moveLeftAction: () => _moveBlock(block, left),
+      if (right != null) _moveRightAction: () => _moveBlock(block, right),
       if (column.resizable) ...<CustomSemanticsAction, VoidCallback>{
         _widenAction: () => _resizeColumn(place, _resizeStep),
         _narrowAction: () => _resizeColumn(place, -_resizeStep),
@@ -1705,12 +1744,14 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     };
   }
 
-  /// What a screen reader can do on a group's header.
+  /// What a screen reader can do on a group's header, left and right on
+  /// screen.
   Map<CustomSemanticsAction, VoidCallback> _groupActions(_Block block) {
     final (int? before, int? after) = _stepsOf(block);
+    final (int? left, int? right) = _rtl ? (after, before) : (before, after);
     return <CustomSemanticsAction, VoidCallback>{
-      if (before != null) _moveGroupLeftAction: () => _moveBlock(block, before),
-      if (after != null) _moveGroupRightAction: () => _moveBlock(block, after),
+      if (left != null) _moveGroupLeftAction: () => _moveBlock(block, left),
+      if (right != null) _moveGroupRightAction: () => _moveBlock(block, right),
     };
   }
 
@@ -1782,9 +1823,13 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       _measuredFor = measuredFor;
     }
 
+    // A drag on a header's end edge moves it on screen: to the left widens
+    // a column in a right-to-left grid, where that edge is on the left.
+    final bool rtl = _rtl;
     final Widget grid = _GridScrollView(
       vertical: _vertical,
       horizontal: _horizontal,
+      rtl: rtl,
       delegate: TwoDimensionalChildBuilderDelegate(
         // No cell is kept alive out of view: an editor that scrolls away
         // commits, like one that loses focus.
@@ -1807,7 +1852,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
               theme,
               gestures: _HeaderGestures(
                 onResizeStart: () => _startResize(last),
-                onResize: (double delta) => _resize(last, delta),
+                onResize: (double delta) => _resize(last, rtl ? -delta : delta),
                 onResizeEnd: _endResize,
                 onFit: () => _fit(last),
                 onMoveStart: (Offset at) => _startMove(block, at),
@@ -1832,7 +1877,8 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
               onTap: column.sortable ? () => _toggleSort(column.id) : null,
               gestures: _HeaderGestures(
                 onResizeStart: () => _startResize(place),
-                onResize: (double delta) => _resize(place, delta),
+                onResize: (double delta) =>
+                    _resize(place, rtl ? -delta : delta),
                 onResizeEnd: _endResize,
                 onFit: () => _fit(place),
                 onMoveStart: (Offset at) => _startMove(_blockOf(place), at),
@@ -1860,6 +1906,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
               label: text == null || text.isEmpty ? '(blank)' : text,
               count: groups.countOf(group),
               collapsed: collapsed,
+              rtl: rtl,
               onToggle: () => controller.setGroupCollapsed(key, !collapsed),
             );
           }
@@ -2080,10 +2127,14 @@ class _GridAnchor {
   }
 }
 
+/// The grid's scroll view. In a right-to-left grid ([rtl]) the horizontal
+/// axis points left: its position counts from the right edge, where the
+/// first columns are, as a horizontal list's does.
 class _GridScrollView extends TwoDimensionalScrollView {
   _GridScrollView({
     required ScrollController vertical,
     required ScrollController horizontal,
+    required bool rtl,
     required super.delegate,
     required this.columnWidths,
     required this.rowCount,
@@ -2110,6 +2161,7 @@ class _GridScrollView extends TwoDimensionalScrollView {
          verticalDetails: ScrollableDetails.vertical(controller: vertical),
          horizontalDetails: ScrollableDetails.horizontal(
            controller: horizontal,
+           reverse: rtl,
          ),
        );
 
@@ -2145,7 +2197,7 @@ class _GridScrollView extends TwoDimensionalScrollView {
       verticalOffset: verticalOffset,
       verticalAxisDirection: AxisDirection.down,
       horizontalOffset: horizontalOffset,
-      horizontalAxisDirection: AxisDirection.right,
+      horizontalAxisDirection: horizontalDetails.direction,
       delegate: delegate,
       mainAxis: mainAxis,
       clipBehavior: clipBehavior,

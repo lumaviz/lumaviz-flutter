@@ -1,6 +1,6 @@
 ---
-title: Getting started with Flutter charts and gauges
-description: Add a Flutter line chart or gauge with Lumaviz in a few minutes. Install the packages, draw your first chart from your own data, then add zoom, a trackball and a gauge.
+title: Getting started with Flutter charts, data grid and gauges
+description: Add a Flutter line chart, data grid or gauge with Lumaviz in a few minutes. Install the packages, draw your first chart from your own data, add zoom and a trackball, then a data table and a gauge.
 ---
 
 # Getting started
@@ -11,6 +11,7 @@ Lumaviz needs Flutter 3.47 or later.
 
 ```sh
 flutter pub add lumaviz_charts lumaviz_core   # charts
+flutter pub add lumaviz_grid lumaviz_core     # data grid
 flutter pub add lumaviz_gauges                # gauges
 ```
 
@@ -84,6 +85,30 @@ LvCartesianChart(
 
 With these, the chart also takes keyboard focus: + and - zoom, the arrow keys pan and step through points. See [Zoom and pan](charts/zoom-and-pan.md) and [Trackball and tooltip](charts/trackball-and-tooltip.md).
 
+## Your first data grid
+
+A grid reads your rows in place too. Each column reads its cells through a mapper:
+
+```dart
+import 'package:lumaviz_grid/lumaviz_grid.dart';
+
+LvDataGrid<Sale>(
+  rows: sales,
+  columns: <LvGridColumn<Sale, Object?>>[
+    LvGridColumn<Sale, double>(id: 'day', label: 'Day', value: (Sale s) => s.day),
+    LvGridColumn<Sale, double>(
+      id: 'total',
+      label: 'Total',
+      value: (Sale s) => s.total,
+      formatter: const LvNumberFormatter(decimals: 2),
+      alignment: AlignmentDirectional.centerEnd,
+    ),
+  ],
+)
+```
+
+A tap on a header sorts by its column, and a million rows scroll as smoothly as ten. See [Data grid](grid/index.md).
+
 ## Your first gauge
 
 ```dart
@@ -115,4 +140,4 @@ Change `speed` and the needle animates to it. See [Radial gauge](gauges/radial-g
 
 - Browse every component in the [live gallery](gallery.md), and change every option, with the code to copy, in its [playground](gallery.md#playground).
 - Match your app's look with [Theming](theming.md), including dark mode and Material or Cupertino themes.
-- Working with big data? Read [Large datasets](charts/large-datasets.md).
+- Working with big data? Read [Large datasets](charts/large-datasets.md) and the [grid's performance](grid/performance.md).

@@ -1,6 +1,6 @@
 # lumaviz_material
 
-Maps Material themes (`material_ui`) onto Lumaviz theme tokens, so Lumaviz charts and gauges follow a Material app's colours and type, in light and dark.
+Maps Material themes (`material_ui`) onto Lumaviz theme tokens, so Lumaviz charts, gauges and data grids follow a Material app's colours and type, in light and dark.
 
 Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-Clause, with no licence key, and built on Flutter's widgets layer.
 
@@ -26,7 +26,7 @@ MaterialApp(
 )
 ```
 
-Every Lumaviz chart and gauge below it now takes its colours and text styles from `Theme.of(context)`. When the theme changes (light to dark, a new seed colour) the tokens follow, through each frame of the app's theme animation.
+Every Lumaviz chart, gauge and data grid below it now takes its colours and text styles from `Theme.of(context)`. When the theme changes (light to dark, a new seed colour) the tokens follow, through each frame of the app's theme animation.
 
 `adjust` changes the tokens before the components get them. It receives the tokens for the current theme, so the change follows light and dark:
 

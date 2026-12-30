@@ -24,7 +24,7 @@ LvTheme(
 )
 ```
 
-`LvChartThemeData` holds the palette, axis, grid and trackball colours, label, tooltip and legend text styles, and line width. `LvGaugeThemeData` holds the axis line, tick, label, range, pointer, bar and focus ring styles. Every theme class has `copyWith`, `lerp` and value equality, so a theme animates smoothly. A series, axis or pointer can still override its own colour.
+`LvChartThemeData` holds the palette, axis, grid and trackball colours, label, tooltip and legend text styles, and line width. `LvGaugeThemeData` holds the axis line, tick, label, range, pointer, bar and focus ring styles. `LvGridThemeData` holds the data grid's header, cell, stripe, grid line, divider, selection, focus, group header and error styles, and its cell padding ([grid theming](grid/theming.md)). Every theme class has `copyWith`, `lerp` and value equality, so a theme animates smoothly. A series, axis or pointer can still override its own colour.
 
 ## Dark mode
 
@@ -55,7 +55,7 @@ MaterialApp(
 )
 ```
 
-Charts and gauges below `LvMaterialTheme` take their colours and text from the `ColorScheme` and `TextTheme`, and follow light, dark and animated theme changes. The palette starts with primary and tertiary, then spreads further hues around the colour wheel, each with at least 3:1 contrast against the surface.
+Charts, gauges and data grids below `LvMaterialTheme` take their colours and text from the `ColorScheme` and `TextTheme`, and follow light, dark and animated theme changes. The palette starts with primary and tertiary, then spreads further hues around the colour wheel, each with at least 3:1 contrast against the surface.
 
 The adapter reads the theme of `material_ui`, the Material library that left the Flutter SDK in 3.47. An app still importing `package:flutter/material.dart` has a different `Theme` class; move to `material_ui` first (`dart fix --apply --code=migrate_design_widgets`).
 

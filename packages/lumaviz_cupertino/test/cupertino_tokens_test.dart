@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
@@ -11,6 +13,12 @@ Color pick(CupertinoDynamicColor color, {bool dark = false, bool hc = false}) =>
       (true, false) => color.darkColor,
       (true, true) => color.darkHighContrastColor,
     };
+
+double contrast(Color a, Color b) {
+  final double la = a.computeLuminance();
+  final double lb = b.computeLuminance();
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+}
 
 void main() {
   const CupertinoThemeData theme = CupertinoThemeData();
@@ -79,6 +87,50 @@ void main() {
         expect(gauge.barColor, resolved(CupertinoColors.systemBlue));
       });
 
+      test('maps grid tokens onto system colours', () {
+        final LvGridThemeData grid = tokens.grid;
+        expect(
+          grid.headerColor,
+          resolved(CupertinoColors.secondarySystemBackground),
+        );
+        expect(grid.headerTextStyle.color, resolved(CupertinoColors.label));
+        expect(grid.headerTextStyle.fontWeight, FontWeight.w600);
+        expect(grid.cellTextStyle.color, resolved(CupertinoColors.label));
+        expect(
+          grid.stripeColor,
+          resolved(CupertinoColors.quaternarySystemFill),
+        );
+        expect(grid.dividerColor, resolved(CupertinoColors.separator));
+        expect(
+          grid.selectionColor,
+          resolved(CupertinoColors.systemBlue).withValues(alpha: 0.15),
+        );
+        expect(grid.focusColor, tokens.gauge.focusColor);
+        expect(grid.groupHeaderColor, resolved(CupertinoColors.systemGrey5));
+        expect(
+          grid.errorColor,
+          pick(CupertinoColors.systemRed, dark: dark, hc: true),
+        );
+        // The grid keeps core's look: its padding, and no grid lines.
+        const LvGridThemeData core = LvGridThemeData();
+        expect(grid.cellPadding, core.cellPadding);
+        expect(grid.gridLineColor, core.gridLineColor);
+      });
+
+      test('grid text and edit errors read at 4.5:1 on the header', () {
+        final LvGridThemeData grid = tokens.grid;
+        final Color label = grid.headerTextStyle.color!;
+        expect(contrast(label, grid.headerColor), greaterThanOrEqualTo(4.5));
+        expect(
+          contrast(label, grid.groupHeaderColor),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          contrast(grid.errorColor, grid.headerColor),
+          greaterThanOrEqualTo(4.5),
+        );
+      });
+
       test('colours are plain, so equal tokens compare equal', () {
         final List<Color> colors = <Color>[
           ...tokens.chart.palette,
@@ -86,6 +138,12 @@ void main() {
           tokens.chart.gridLineColor,
           tokens.gauge.pointerColor,
           ...tokens.gauge.rangeColors,
+          tokens.grid.headerColor,
+          tokens.grid.stripeColor,
+          tokens.grid.dividerColor,
+          tokens.grid.groupHeaderColor,
+          tokens.grid.errorColor,
+          tokens.grid.cellTextStyle.color!,
         ];
         expect(colors.whereType<CupertinoDynamicColor>(), isEmpty);
         expect(
@@ -148,7 +206,8 @@ void main() {
     expect(grey, hasLength(11));
   });
 
-  test('text follows the theme font at caption and footnote sizes', () {
+  test('text follows the theme font at caption, footnote and subheadline '
+      'sizes', () {
     const CupertinoThemeData custom = CupertinoThemeData(
       textTheme: CupertinoTextThemeData(
         textStyle: TextStyle(fontFamily: 'Brand', fontSize: 17),
@@ -161,6 +220,10 @@ void main() {
     expect(tokens.chart.tooltipTextStyle.fontSize, 13);
     expect(tokens.gauge.labelStyle.fontFamily, 'Brand');
     expect(tokens.gauge.labelStyle.fontSize, 11);
+    expect(tokens.grid.headerTextStyle.fontFamily, 'Brand');
+    expect(tokens.grid.headerTextStyle.fontSize, 13);
+    expect(tokens.grid.cellTextStyle.fontFamily, 'Brand');
+    expect(tokens.grid.cellTextStyle.fontSize, 15);
   });
 
   test('the focus ring is a lighter, translucent primary', () {

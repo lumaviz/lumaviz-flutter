@@ -1,6 +1,6 @@
 # lumaviz_cupertino
 
-Maps Cupertino themes (`cupertino_ui`) onto Lumaviz theme tokens, so Lumaviz charts and gauges follow an iOS-style app's look: its primary colour, Apple's system colours, light and dark appearance, and increased contrast.
+Maps Cupertino themes (`cupertino_ui`) onto Lumaviz theme tokens, so Lumaviz charts, gauges and data grids follow an iOS-style app's look: its primary colour, Apple's system colours, light and dark appearance, and increased contrast.
 
 Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-Clause, with no licence key, and built on Flutter's widgets layer.
 
@@ -25,7 +25,7 @@ CupertinoApp(
 )
 ```
 
-Every Lumaviz chart and gauge below it now takes its colours and text styles from `CupertinoTheme.of(context)` and the system colours. The tokens follow the theme's brightness, or the platform's when the theme leaves it unset, and switch to Apple's increased-contrast colours when that accessibility setting is on.
+Every Lumaviz chart, gauge and data grid below it now takes its colours and text styles from `CupertinoTheme.of(context)` and the system colours. The tokens follow the theme's brightness, or the platform's when the theme leaves it unset, and switch to Apple's increased-contrast colours when that accessibility setting is on.
 
 `adjust` changes the tokens before the components get them. It receives the tokens for the current theme and appearance:
 

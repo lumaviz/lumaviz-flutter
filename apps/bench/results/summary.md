@@ -309,3 +309,47 @@ A fling keeps measuring only the few rows that come into view each frame, so it 
 - Text sorts by comparison, without case. Up to 5,000 rows it runs on the UI isolate, so a small grid shows its order on the next frame. Above that it runs in a background isolate. An AOT microbenchmark on the same Mac found the copy to the isolate cheap: 0.3 ms of UI time for 50,000 strings and 5 ms for 1M, against 16 ms to sort 50,000 on the UI isolate (RFC-0001, open question 3).
 - At 1M rows the UI thread still stalls once, for 25–42 ms, while the keys are built and sent. That's outside the gate, and worth a look before 0.1.0.
 - Text at 100,000 rows (80 ms) leaves little room for a phone. The reference phones are measured before `lumaviz_grid` 0.1.0.
+
+## Grid v1 finish (Dec 30, 2026)
+
+### Frame-paced reads, Mac
+
+Three alternating rounds of main (`6f60fd9`) and the branch that paces sort, filter, search and group by frames and adds right to left, from two worktrees, on AC: `mac-1m-v1fin-main-N` and `mac-1m-v1fin-N`. Medians, fixed rows; content-sized rows show the same pattern:
+
+| 1M rows | Longest gap between frames, main → branch | Wall time, main → branch |
+| --- | --- | --- |
+| Sort, numbers | 25 → 8.3 ms | 88 → 88 ms |
+| Sort, text | 58 → 8.3 ms | 746 → 755 ms |
+| Filter, text | 50 → 8.3 ms | 146 → 171 ms |
+| Search | 33 → 8.3 ms | 171 → 188 ms |
+| Group, text | 27 → 16.7 ms | 993 → 984 ms |
+| Group, few values | 8.3 → 8.3 ms | 47 → 56 ms |
+
+- Reads that ran slice after slice with zero-delay yields, and held frames back, now leave every frame its time. Filter text and search take 17% and 10% longer for it: the same work spread over about 30 frames instead of 20. A grouping by a column of few values, and a 100,000-row number filter, take one frame more, as their read no longer fits in one slice.
+- Group text still misses one vsync (16.7 ms) in every round.
+- Scrolling, flings, resizing, paging and hover are unchanged. `scroll_x`'s p95 reads higher in two branch rounds (4.7 against 3.2–3.7 ms) with p50 lower and p99 equal: the bimodal tail seen before, where the 115th of 121 frames falls in the slow cluster.
+- The CSV export, which kept the same pacer, read about 11% slower in every round, with identical frames and about 70 more slices for 1M rows. An A/B of its loop alone (`mac-1m-csvx-N`, its old local clock, against `mac-1m-csvb-N`, a `_Slices` object) gave 5150 against 5779 ms and 5662 against 6476 ms: the export looks at the clock on every row, and the object cost it. The export keeps its own clock in locals, as before.
+- `scroll_rtl`, new and last in the run, goes across every column and back right to left: 3.5–4.7 ms p95 for fixed rows and 3.3 ms for content-sized rows, as left to right.
+
+### Pixel 7 Pro
+
+Three runs of the same branch, `pixel7pro-1m-v1fin-N`, built before the CSV export's clock went back to locals: 411 × 891 portrait at 2.625x, 120 Hz, Impeller on Vulkan, on AC, at 26–29 °C. Medians:
+
+| Scenario | Gate | Fixed rows | Content-sized rows |
+| --- | --- | --- | --- |
+| Fling, p95 | under 8 ms | **11.1 ms** (9.1–11.4; p50 5.2) | **22.2 ms** |
+| Jump through every row, p95 | (no gate) | 34.4 ms | 94.8 ms |
+| Across every column, p95 | (no gate) | 17.2 ms | 10.4 ms |
+| The same, right to left, p95 | (no gate) | 15.4 ms | 8.7 ms |
+| Sort 100,000 rows, numbers | under 100 ms, off the UI isolate | **156 ms**; longest gap 33 ms | **214 ms**; 67 ms |
+| Sort 100,000 rows, text | under 100 ms, off the UI isolate | **465 ms**; 33 ms | **466 ms**; 83 ms |
+| Sort 1M rows, numbers / text | (no gate) | 513 ms / 2.3 s; gaps 67 / 75 ms | 549 ms / 2.4 s; 75 / 75 ms |
+| Group 1M rows, text | (no gate) | 3.1 s; gap 150 ms | 3.1 s; 150 ms |
+| CSV, 1M rows | (no gate) | 12.3 s; gap 8.6 ms | 12.5 s; 8.5 ms |
+| First paint | (no gate) | 105 ms | 236 ms |
+
+### What it shows
+
+- **The grid misses two release gates on the phone:** a fling's p95 is 11.1 ms against 8 ms (9 of 121 frames over 8 ms), and sorting 100,000 rows takes 156 ms for numbers and 465 ms for text against 100 ms. `lumaviz_grid` 0.1.0 doesn't pass its gates on these numbers.
+- Slices stay short on the phone (the CSV export's longest gap is 8.6 ms), but the steps that aren't sliced, such as handing the keys to the background isolate and taking the order back, take 4 to 10 times longer than on the Mac: gaps of 33 to 150 ms.
+- Content-sized rows cost twice what fixed rows do in a fling, and a jump lands on rows never measured, at 95 ms p95.

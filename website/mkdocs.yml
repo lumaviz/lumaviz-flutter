@@ -1,9 +1,10 @@
 site_name: Lumaviz
 site_url: https://lumaviz.github.io/lumaviz-flutter/
 site_description: >-
-  Free, fast Flutter charts and gauges for large datasets. Line, area, bar,
-  scatter and step charts over a million points, live streaming, sparklines,
-  and radial and linear gauges. BSD-3-Clause, no licence key.
+  Free, fast Flutter charts, data grid and gauges for large datasets. Line,
+  area, bar, scatter and step charts over a million points, a data table that
+  sorts, filters and groups a million rows, and radial and linear gauges.
+  BSD-3-Clause, no licence key.
 site_author: Lumaviz contributors
 repo_url: https://github.com/lumaviz/lumaviz-flutter
 repo_name: lumaviz/lumaviz-flutter
@@ -84,6 +85,16 @@ nav:
       - Large datasets: charts/large-datasets.md
       - Sparklines: charts/sparklines.md
       - Custom renderers: charts/custom-renderers.md
+  - Data grid:
+      - Overview: grid/index.md
+      - Data and columns: grid/data-and-columns.md
+      - Sort, filter and search: grid/sort-filter-search.md
+      - Groups: grid/groups.md
+      - Selection and keyboard: grid/selection-and-keyboard.md
+      - Editing: grid/editing.md
+      - Pages and CSV: grid/pages-and-csv.md
+      - Theming: grid/theming.md
+      - Performance: grid/performance.md
   - Gauges:
       - Overview: gauges/index.md
       - Radial gauge: gauges/radial-gauge.md
@@ -95,6 +106,7 @@ nav:
   - FAQ: faq.md
   - API reference:
       - lumaviz_charts: https://pub.dev/documentation/lumaviz_charts/latest/
+      - lumaviz_grid: https://pub.dev/documentation/lumaviz_grid/latest/
       - lumaviz_gauges: https://pub.dev/documentation/lumaviz_gauges/latest/
       - lumaviz_core: https://pub.dev/documentation/lumaviz_core/latest/
       - lumaviz_material: https://pub.dev/documentation/lumaviz_material/latest/

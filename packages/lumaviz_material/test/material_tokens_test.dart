@@ -69,6 +69,52 @@ void main() {
         expect(gauge.axisLineWidth, const LvGaugeThemeData().axisLineWidth);
       });
 
+      test('maps grid tokens onto colour roles and text styles', () {
+        final LvGridThemeData grid = tokens.grid;
+        expect(grid.headerColor, scheme.surfaceContainerHigh);
+        expect(grid.headerTextStyle.color, scheme.onSurface);
+        expect(grid.headerTextStyle.fontSize, text.titleSmall!.fontSize);
+        expect(grid.headerTextStyle.fontWeight, text.titleSmall!.fontWeight);
+        expect(grid.cellTextStyle.color, scheme.onSurface);
+        expect(grid.cellTextStyle.fontSize, text.bodyMedium!.fontSize);
+        expect(grid.cellTextStyle.fontFamily, text.bodyMedium!.fontFamily);
+        expect(grid.stripeColor, scheme.onSurface.withValues(alpha: 0.04));
+        expect(grid.dividerColor, scheme.outlineVariant);
+        expect(grid.selectionColor, scheme.primary.withValues(alpha: 0.12));
+        expect(grid.focusColor, scheme.secondary);
+        expect(grid.groupHeaderColor, scheme.surfaceContainerHighest);
+        expect(grid.errorColor, scheme.error);
+        // The grid keeps core's look: its padding, and no grid lines.
+        const LvGridThemeData core = LvGridThemeData();
+        expect(grid.cellPadding, core.cellPadding);
+        expect(grid.gridLineColor, core.gridLineColor);
+      });
+
+      test('grid text and edit errors read at 4.5:1', () {
+        for (final Color seed in seeds) {
+          final ColorScheme s = ColorScheme.fromSeed(
+            seedColor: seed,
+            brightness: brightness,
+          );
+          final LvGridThemeData grid = LvMaterialTokens.grid(s);
+          final Color header = grid.headerTextStyle.color!;
+          expect(contrast(header, grid.headerColor), greaterThanOrEqualTo(4.5));
+          expect(
+            contrast(header, grid.groupHeaderColor),
+            greaterThanOrEqualTo(4.5),
+          );
+          expect(
+            contrast(grid.cellTextStyle.color!, s.surface),
+            greaterThanOrEqualTo(4.5),
+          );
+          expect(
+            contrast(grid.errorColor, grid.headerColor),
+            greaterThanOrEqualTo(4.5),
+            reason: 'seed $seed',
+          );
+        }
+      });
+
       test('the palette starts with primary and tertiary', () {
         final List<Color> palette = tokens.chart.palette;
         expect(palette, hasLength(7));
@@ -153,6 +199,10 @@ void main() {
     final Color subtle = scheme.onSurface.withValues(alpha: 0.12);
     expect(tokens.chart.gridLineColor, subtle);
     expect(tokens.gauge.axisLineColor, subtle);
+    final LvGridThemeData grid = LvMaterialTokens.grid(scheme);
+    expect(grid.dividerColor, subtle);
+    expect(grid.headerColor, scheme.onSurface.withValues(alpha: 0.06));
+    expect(grid.groupHeaderColor, scheme.onSurface.withValues(alpha: 0.1));
   });
 
   test('an empty text theme gives plain 12-pixel text', () {
@@ -162,5 +212,10 @@ void main() {
     expect(chart.labelStyle.fontSize, 12);
     expect(chart.legendTextStyle.fontSize, 12);
     expect(chart.tooltipTextStyle.fontSize, 12);
+    final LvGridThemeData grid = LvMaterialTokens.grid(
+      ColorScheme.fromSeed(seedColor: Colors.green),
+    );
+    expect(grid.headerTextStyle.fontSize, 12);
+    expect(grid.cellTextStyle.fontSize, 12);
   });
 }

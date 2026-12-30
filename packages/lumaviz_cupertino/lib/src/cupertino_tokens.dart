@@ -27,11 +27,21 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 /// | Gauge needles and markers | label |
 /// | Gauge bars | the primary colour |
 /// | Gauge focus ring | the primary colour, lightened as Cupertino's own focus halo is |
+/// | Grid header | secondarySystemBackground, with label text at 13 pt semibold |
+/// | Grid cells | label text at 15 pt |
+/// | Grid stripes | quaternarySystemFill |
+/// | Grid dividers | separator |
+/// | Grid selection | the primary colour at 15% |
+/// | Grid focus ring, drop line | as the gauge focus ring |
+/// | Grid group headers | systemGrey5 |
+/// | Grid edit errors | systemRed, its increased-contrast variant |
 ///
 /// Text takes the theme's [CupertinoTextThemeData.textStyle] (its font, for
-/// one), at the sizes and letter spacing Apple uses for captions and
-/// footnotes. Sizes such as line widths and tick lengths keep
-/// [LvChartThemeData]'s and [LvGaugeThemeData]'s defaults.
+/// one), at the sizes and letter spacing Apple uses for captions, footnotes
+/// and subheadlines. Sizes such as line widths and tick lengths keep
+/// [LvChartThemeData]'s and [LvGaugeThemeData]'s defaults; the grid keeps
+/// [LvGridThemeData]'s padding and its look: stripes, no grid lines (set
+/// [LvGridThemeData.gridLineColor], to separator for one, to draw them).
 abstract final class LvCupertinoTokens {
   /// Tokens for [theme] at [brightness] and, if [highContrast], with Apple's
   /// increased-contrast colours.
@@ -42,6 +52,7 @@ abstract final class LvCupertinoTokens {
   }) => LvThemeData(
     chart: chart(theme, brightness: brightness, highContrast: highContrast),
     gauge: gauge(theme, brightness: brightness, highContrast: highContrast),
+    grid: grid(theme, brightness: brightness, highContrast: highContrast),
   );
 
   /// Series colours: the theme's primary colour, then systemBlue,
@@ -130,16 +141,57 @@ abstract final class LvCupertinoTokens {
       ],
       pointerColor: resolve(CupertinoColors.label),
       barColor: primary,
-      focusColor:
-          HSLColor.fromColor(
-                primary.withValues(alpha: kCupertinoFocusColorOpacity),
-              )
-              .withLightness(kCupertinoFocusColorBrightness)
-              .withSaturation(kCupertinoFocusColorSaturation)
-              .toColor(),
+      focusColor: _focusHalo(primary),
+    );
+  }
+
+  /// Data grid tokens for [theme] at [brightness], with increased-contrast
+  /// colours if [highContrast].
+  ///
+  /// Colours and text come from the theme and Apple's system colours; the
+  /// padding, the stripes and the absence of grid lines stay as in
+  /// [LvGridThemeData]. The message of an edit that was not accepted takes
+  /// systemRed's increased-contrast variant in every setting, so it reads
+  /// at 4.5:1 on the header colour, as WCAG asks of text.
+  static LvGridThemeData grid(
+    CupertinoThemeData theme, {
+    Brightness? brightness,
+    bool highContrast = false,
+  }) {
+    final _Resolver resolve = _Resolver(theme, brightness, highContrast);
+    final Color primary = resolve(theme.primaryColor);
+    final TextStyle text = theme.textTheme.textStyle;
+    final Color label = resolve(CupertinoColors.label);
+    return LvGridThemeData(
+      headerColor: resolve(CupertinoColors.secondarySystemBackground),
+      headerTextStyle: text.copyWith(
+        fontSize: 13,
+        letterSpacing: -0.08,
+        fontWeight: FontWeight.w600,
+        color: label,
+      ),
+      cellTextStyle: text.copyWith(
+        fontSize: 15,
+        letterSpacing: -0.24,
+        color: label,
+      ),
+      stripeColor: resolve(CupertinoColors.quaternarySystemFill),
+      dividerColor: resolve(CupertinoColors.separator),
+      selectionColor: primary.withValues(alpha: 0.15),
+      focusColor: _focusHalo(primary),
+      groupHeaderColor: resolve(CupertinoColors.systemGrey5),
+      errorColor: _Resolver(theme, brightness, true)(CupertinoColors.systemRed),
     );
   }
 }
+
+/// [primary] as Cupertino's own focus halo shows it: translucent, lighter
+/// and less saturated.
+Color _focusHalo(Color primary) =>
+    HSLColor.fromColor(primary.withValues(alpha: kCupertinoFocusColorOpacity))
+        .withLightness(kCupertinoFocusColorBrightness)
+        .withSaturation(kCupertinoFocusColorSaturation)
+        .toColor();
 
 const List<CupertinoDynamicColor> _systemColors = <CupertinoDynamicColor>[
   CupertinoColors.systemBlue,

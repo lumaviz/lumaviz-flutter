@@ -11,37 +11,34 @@ part of 'data_grid.dart';
 /// benchmark (apps/bench, candidate `lumaviz_grid`) measures it per device.
 const int _textOnUiLimit = 5000;
 
-/// Rows read between two yields to the event loop, so reading a million
-/// values doesn't hold up frames.
-const int _readChunk = 32768;
-
 /// The order of the rows sorted by one column's values: `order[i]` is the
 /// data row shown at position `i`. Returns `null` once [cancelled] says a
 /// newer sort has started.
 ///
-/// Values are read on the UI isolate, once each, in chunks between frames.
-/// Numbers, dates and booleans become 64-bit keys radix-sorted in a
-/// background isolate; strings are compared without case, on the UI isolate
-/// up to [_textOnUiLimit] and in a background isolate above it. A
-/// [compare] function runs on the UI isolate. Ties keep the data's order,
-/// and `null` (or NaN) values go last in both directions.
+/// Values are read on the UI isolate, once each, a slice at a time between
+/// frames ([_Slices]). Numbers, dates and booleans become 64-bit keys
+/// radix-sorted in a background isolate; strings are compared without case,
+/// on the UI isolate up to [_textOnUiLimit] and in a background isolate
+/// above it. A [compare] function runs on the UI isolate. Ties keep the
+/// data's order, and `null` (or NaN) values go last in both directions.
 Future<Int32List?> _sortOrder({
   required int rowCount,
   required Object? Function(int row) valueAt,
   required bool ascending,
   required bool Function() cancelled,
+  required _Slices slices,
   int Function(Object? a, Object? b)? compare,
 }) async {
   final List<Object?> values = List<Object?>.filled(rowCount, null);
   final List<int> nulls = <int>[];
   final List<int> present = <int>[];
   _KeyKind? kind;
-  for (int start = 0; start < rowCount; start += _readChunk) {
-    if (start > 0) {
-      await Future<void>.delayed(Duration.zero);
+  for (int start = 0; start < rowCount; start += _sliceRows) {
+    if (slices.due) {
+      await slices.next();
       if (cancelled()) return null;
     }
-    final int end = math.min(rowCount, start + _readChunk);
+    final int end = math.min(rowCount, start + _sliceRows);
     for (int row = start; row < end; row++) {
       final Object? value = valueAt(row);
       if (value == null || (value is double && value.isNaN)) {
@@ -62,12 +59,12 @@ Future<Int32List?> _sortOrder({
     sorted = Int32List(0);
   } else if (kind == _KeyKind.text) {
     final List<String> keys = List<String>.filled(present.length, '');
-    for (int start = 0; start < present.length; start += _readChunk) {
-      if (start > 0) {
-        await Future<void>.delayed(Duration.zero);
+    for (int start = 0; start < present.length; start += _sliceRows) {
+      if (slices.due) {
+        await slices.next();
         if (cancelled()) return null;
       }
-      final int end = math.min(present.length, start + _readChunk);
+      final int end = math.min(present.length, start + _sliceRows);
       for (int i = start; i < end; i++) {
         keys[i] = values[present[i]].toString().toLowerCase();
       }
@@ -77,18 +74,29 @@ Future<Int32List?> _sortOrder({
       Int32List.fromList(present),
       ascending,
     );
-    sorted = present.length <= _textOnUiLimit
-        ? _sortStrings(job)
-        : await compute(_sortStrings, job);
+    if (present.length <= _textOnUiLimit) {
+      sorted = _sortStrings(job);
+    } else {
+      sorted = await compute(_sortStrings, job);
+      slices.restart();
+    }
   } else {
     final Float64List keys = Float64List(present.length);
-    for (int i = 0; i < present.length; i++) {
-      keys[i] = _numericKey(values[present[i]]!);
+    for (int start = 0; start < present.length; start += _sliceRows) {
+      if (slices.due) {
+        await slices.next();
+        if (cancelled()) return null;
+      }
+      final int end = math.min(present.length, start + _sliceRows);
+      for (int i = start; i < end; i++) {
+        keys[i] = _numericKey(values[present[i]]!);
+      }
     }
     sorted = await compute(
       _sortKeys,
       _KeyJob(keys, Int32List.fromList(present), ascending),
     );
+    slices.restart();
   }
   if (cancelled()) return null;
 

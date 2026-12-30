@@ -1,3 +1,7 @@
+## Unreleased
+
+- Data grids: `LvMaterialTokens.grid` maps a `ColorScheme` and `TextTheme` onto `LvGridThemeData`, and `fromTheme` (so `LvMaterialTheme`) now fills `LvThemeData.grid`. The header takes surfaceContainerHigh with onSurface text in the title small style, cells onSurface in the body medium style, stripes onSurface at 4%, dividers outlineVariant, the selection primary at 12%, the focus ring and drop line secondary, group headers surfaceContainerHighest and edit errors error. Padding, stripes and the absence of grid lines stay as in core. Needs the `lumaviz_core` release that adds `LvGridThemeData`.
+
 ## 0.1.2
 
 - Docs: the README links to the live playground, where every option can be tried and its code copied.

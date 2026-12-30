@@ -11,7 +11,7 @@
 // and full_redraw, lumaviz_sparklines runs scroll and refresh, and
 // lumaviz_grid (POINTS rows) runs scroll, fling, scroll_x, resize, the
 // sorts, the filters, the groupings, scroll_frozen, scroll_x_groups,
-// scroll_editable, the CSV exports and page_turn.
+// scroll_editable, the CSV exports, page_turn and scroll_rtl.
 // ignore_for_file: avoid_print
 
 import 'dart:async';
@@ -364,6 +364,20 @@ Future<void> _grid(FrameRecorder recorder, GridFeed grid) async {
     grid.controller.page = i + 1;
   });
   grid.controller.pageSize = null;
+
+  // Across every column and back, half way down, right to left: the
+  // columns run from the right edge and the grid mirrors what it paints.
+  // Last, so the scenarios above run as they did before it.
+  grid.direction.value = TextDirection.rtl;
+  await SchedulerBinding.instance.endOfFrame;
+  final ScrollPosition mirrored = grid.horizontal.position;
+  grid.vertical.jumpTo(extent / 2);
+  await _frames('scroll_rtl', recorder, _steps, (int i) {
+    final double t = i / (_steps - 1);
+    mirrored.jumpTo(width * (t < 0.5 ? t * 2 : 2 - t * 2));
+  });
+  mirrored.jumpTo(0);
+  grid.direction.value = TextDirection.ltr;
 }
 
 /// Exports the first [rows] rows of [grid] as CSV while a frame is asked

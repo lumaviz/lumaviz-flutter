@@ -103,8 +103,8 @@ final class _GroupKey {
 /// as a sort would order them, [ascending] or not, with the blank group
 /// last. Returns `null` once [cancelled] says newer work has started.
 ///
-/// Values are read once each, on the UI isolate, in chunks between frames,
-/// and grouped with `==`. Blank values (`null`, an empty string, NaN) make
+/// Values are read once each, on the UI isolate, a slice at a time between
+/// frames ([_Slices]), and grouped with `==`. Blank values (`null`, an empty string, NaN) make
 /// one group. The groups' values are then sorted as a column would be.
 Future<_Groups?> _groupRows({
   required String columnId,
@@ -113,6 +113,7 @@ Future<_Groups?> _groupRows({
   required Object? Function(int row) valueAt,
   required bool ascending,
   required bool Function() cancelled,
+  required _Slices slices,
   int Function(Object? a, Object? b)? compare,
 }) async {
   final int n = rows?.length ?? rowCount;
@@ -120,13 +121,12 @@ Future<_Groups?> _groupRows({
   final List<Object?> keys = <Object?>[];
   final List<int> counts = <int>[];
   final Int32List groupOf = Int32List(n);
-  final _ChunkPacer pacer = _ChunkPacer();
-  for (int start = 0; start < n; start += _readChunk) {
-    if (start > 0) {
-      await pacer.pause();
+  for (int start = 0; start < n; start += _sliceRows) {
+    if (slices.due) {
+      await slices.next();
       if (cancelled()) return null;
     }
-    final int end = math.min(n, start + _readChunk);
+    final int end = math.min(n, start + _sliceRows);
     for (int i = start; i < end; i++) {
       Object? value = valueAt(rows == null ? i : rows[i]);
       if (_isBlank(value)) value = null;
@@ -148,6 +148,7 @@ Future<_Groups?> _groupRows({
     valueAt: (int i) => keys[i],
     ascending: ascending,
     cancelled: cancelled,
+    slices: slices,
     compare: compare,
   );
   if (rank == null || cancelled()) return null;
@@ -162,12 +163,12 @@ Future<_Groups?> _groupRows({
     Int32List.sublistView(starts, 0, groups),
   );
   final Int32List out = Int32List(n);
-  for (int start = 0; start < n; start += _readChunk) {
-    if (start > 0) {
-      await pacer.pause();
+  for (int start = 0; start < n; start += _sliceRows) {
+    if (slices.due) {
+      await slices.next();
       if (cancelled()) return null;
     }
-    final int end = math.min(n, start + _readChunk);
+    final int end = math.min(n, start + _sliceRows);
     for (int i = start; i < end; i++) {
       out[next[placeOf[groupOf[i]]]++] = rows == null ? i : rows[i];
     }
@@ -175,56 +176,16 @@ Future<_Groups?> _groupRows({
   return _Groups(columnId, out, starts, keys, index, rank, placeOf);
 }
 
-/// How long a frame may wait while a grouping works before it pauses: a
-/// frame and a half at 120 Hz.
-const Duration _frameWait = Duration(milliseconds: 12);
-
-/// Lets the event loop run between two chunks of a grouping.
-///
-/// A zero delay alone can starve frames: on an M4 Pro Mac, reading a
-/// million distinct values ran 30 chunks of 6 to 7 ms back to back, about
-/// 280 ms, with one frame among them. Cheaper chunks left room for every
-/// frame. So when a frame is waiting and none has run for [_frameWait],
-/// this pauses for 1 ms, which lets that frame run first. Otherwise it
-/// doesn't pause.
-final class _ChunkPacer {
-  _ChunkPacer() {
-    _watch();
-  }
-
-  /// The time since the last frame ended, roughly.
-  final Stopwatch _sinceFrame = Stopwatch()..start();
-
-  bool _watching = false;
-
-  void _watch() {
-    if (_watching) return;
-    _watching = true;
-    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
-      _watching = false;
-      _sinceFrame.reset();
-    });
-  }
-
-  Future<void> pause() async {
-    _watch();
-    if (_sinceFrame.elapsed >= _frameWait &&
-        WidgetsBinding.instance.hasScheduledFrame) {
-      await Future<void>.delayed(const Duration(milliseconds: 1));
-    } else {
-      await Future<void>.delayed(Duration.zero);
-    }
-  }
-}
-
 /// A group's header row: a chevron, the group's value as its column shows
 /// it, and how many rows it holds. It spans the grid's width and stays put
-/// as the grid scrolls sideways.
+/// as the grid scrolls sideways. A collapsed group's chevron points towards
+/// the end: left in a right-to-left grid ([rtl]).
 Widget _buildGroupHeader(
   LvGridThemeData theme, {
   required String label,
   required int count,
   required bool collapsed,
+  required bool rtl,
   required VoidCallback onToggle,
 }) {
   final TextStyle style = theme.headerTextStyle;
@@ -241,7 +202,11 @@ Widget _buildGroupHeader(
         child: Row(
           children: <Widget>[
             _HeaderMark(
-              shape: collapsed ? _MarkShape.right : _MarkShape.down,
+              shape: !collapsed
+                  ? _MarkShape.down
+                  : rtl
+                  ? _MarkShape.left
+                  : _MarkShape.right,
               color: style.color ?? const Color(0xFF111827),
               size: (style.fontSize ?? 13) * 0.6,
             ),

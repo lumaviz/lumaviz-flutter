@@ -3,6 +3,7 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 
 import 'demos/charts.dart';
 import 'demos/gauges.dart';
+import 'demos/grid.dart';
 import 'demos/live.dart';
 import 'demos/renderers.dart';
 import 'demos/sparklines.dart';
@@ -53,6 +54,11 @@ final List<Demo> demos = <Demo>[
     (BuildContext context) => const SparklineDemo(),
   ),
   Demo(
+    'Data grid',
+    'Up to a million rows: sort, search, group, select, edit, pages, CSV.',
+    (BuildContext context) => const GridDemo(),
+  ),
+  Demo(
     'Radial gauge',
     'Arc axes, ranges, needle, marker and bar pointers, annotations.',
     (BuildContext context) => const RadialGaugeDemo(),
@@ -70,12 +76,19 @@ final List<Demo> demos = <Demo>[
 ];
 
 /// The page a link opens, such as `/playground/radial-gauge` from
-/// `#/playground/radial-gauge`, and the playground component it names.
+/// `#/playground/radial-gauge` or `/grid` from `#/grid`, and the
+/// playground component it names.
 ({int demo, String? component}) parseRoute(String route) {
   final List<String> parts = route
       .split('/')
       .where((String p) => p.isNotEmpty)
       .toList();
+  if (parts.length == 1 && parts.first == 'grid') {
+    return (
+      demo: demos.indexWhere((Demo d) => d.title == 'Data grid'),
+      component: null,
+    );
+  }
   if (parts.isNotEmpty && parts.first == 'playground') {
     return (
       demo: demos.indexWhere((Demo d) => d.title == 'Playground'),
