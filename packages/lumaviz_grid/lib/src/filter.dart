@@ -9,8 +9,8 @@ part of 'data_grid.dart';
 /// the app's data is never copied or changed.
 ///
 /// The built-in conditions are plain data. Values are read on the UI
-/// isolate in chunks between frames, as for a sort; text is matched there
-/// up to 5,000 rows and in a background isolate above that.
+/// isolate a slice at a time between frames, as for a sort; text is matched
+/// there up to 5,000 rows and in a background isolate above that.
 /// [LvGridFilter.where] runs your own test on the UI isolate.
 @immutable
 sealed class LvGridFilter {
@@ -37,8 +37,8 @@ sealed class LvGridFilter {
   const factory LvGridFilter.blank({bool blank}) = _BlankFilter;
 
   /// Rows for which [test] returns true. It is called with the cell's
-  /// value, once per row each time the grid filters, on the UI isolate in
-  /// chunks between frames.
+  /// value, once per row each time the grid filters, on the UI isolate a
+  /// slice at a time between frames.
   const factory LvGridFilter.where(bool Function(Object? value) test) =
       _WhereFilter;
 }
@@ -289,16 +289,18 @@ Int32List _keptRows(Uint8List keep) {
 /// The data rows that meet every filter and contain every search term, in
 /// data order. Returns `null` once [cancelled] says newer work has started.
 ///
-/// Values are read once each, on the UI isolate, in chunks between frames.
-/// Conditions other than text are tested as they are read, and a row that
-/// fails one is not read further. Text is matched on the UI isolate up to
-/// [_textOnUiLimit] rows and in a background isolate above that.
+/// Values are read once each, on the UI isolate, a slice at a time between
+/// frames ([_Slices]). Conditions other than text are tested as they are
+/// read, and a row that fails one is not read further. Text is matched on
+/// the UI isolate up to [_textOnUiLimit] rows and in a background isolate
+/// above that.
 Future<Int32List?> _filterRows({
   required int rowCount,
   required List<_FilterSpec> filters,
   required List<_SearchSpec> search,
   required List<String> terms,
   required bool Function() cancelled,
+  required _Slices slices,
 }) async {
   final List<_FilterSpec> direct = <_FilterSpec>[
     for (final _FilterSpec f in filters)
@@ -321,12 +323,12 @@ Future<Int32List?> _filterRows({
   ];
   final Uint8List keep = Uint8List(rowCount)..fillRange(0, rowCount, 1);
 
-  for (int start = 0; start < rowCount; start += _readChunk) {
-    if (start > 0) {
-      await Future<void>.delayed(Duration.zero);
+  for (int start = 0; start < rowCount; start += _sliceRows) {
+    if (slices.due) {
+      await slices.next();
       if (cancelled()) return null;
     }
-    final int end = math.min(rowCount, start + _readChunk);
+    final int end = math.min(rowCount, start + _sliceRows);
     rows:
     for (int row = start; row < end; row++) {
       for (int i = 0; i < direct.length; i++) {
@@ -358,8 +360,12 @@ Future<Int32List?> _filterRows({
     searchTexts,
     terms,
   );
-  final Int32List kept = rowCount <= _textOnUiLimit
-      ? _matchText(job)
-      : await compute(_matchText, job);
+  final Int32List kept;
+  if (rowCount <= _textOnUiLimit) {
+    kept = _matchText(job);
+  } else {
+    kept = await compute(_matchText, job);
+    slices.restart();
+  }
   return cancelled() ? null : kept;
 }

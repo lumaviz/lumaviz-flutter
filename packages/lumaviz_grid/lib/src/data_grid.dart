@@ -28,6 +28,7 @@ part 'filter.dart';
 part 'group.dart';
 part 'header_group.dart';
 part 'keys.dart';
+part 'pacing.dart';
 part 'pager.dart';
 part 'render_grid.dart';
 part 'row_heights.dart';
@@ -687,6 +688,8 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
     bool cancelled() => !mounted || generation != _generation;
     final List<LvGridColumn<R, Object?>> columns = widget.columns;
     final int rowCount = _rowCount;
+    // Every step below shares one clock of slices between frames.
+    final _Slices slices = _Slices();
 
     int columnOf(String id) =>
         columns.indexWhere((LvGridColumn<R, Object?> c) => c.id == id);
@@ -711,6 +714,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         ],
         terms: terms,
         cancelled: cancelled,
+        slices: slices,
       );
       if (kept == null || cancelled()) return;
     }
@@ -728,6 +732,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         valueAt: rows == null ? read : (int i) => read(rows[i]),
         ascending: sort!.ascending,
         cancelled: cancelled,
+        slices: slices,
         compare: columns[column]._comparator,
       );
       if (sorted == null || cancelled()) return;
@@ -742,6 +747,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
         valueAt: _reader(groupColumn),
         ascending: column != groupColumn || sort!.ascending,
         cancelled: cancelled,
+        slices: slices,
         compare: columns[groupColumn]._comparator,
       );
       if (groups == null || cancelled()) return;
