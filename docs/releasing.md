@@ -23,19 +23,20 @@ gh run rerun <run-id> --failed --repo lumaviz/lumaviz-flutter
 Tag the release commit twice over: one tag for the release as a whole, which the GitHub release uses, and one tag per package whose version changed, which publishes it.
 
 ```sh
-git tag -a v0.1.2 -m "Lumaviz 0.1.2" <release-commit>
-for p in lumaviz_core lumaviz_charts lumaviz_gauges lumaviz_material lumaviz_cupertino; do
-  git tag -a "$p-v0.1.2" -m "$p 0.1.2" <release-commit>
+git tag -a v0.1.3 -m "Lumaviz 0.1.3" <release-commit>
+tags="lumaviz_core-v0.1.3 lumaviz_material-v0.1.3 lumaviz_cupertino-v0.1.3 lumaviz_grid-v0.1.0"
+for t in $tags; do
+  git tag -a "$t" -m "${t%-v*} ${t##*-v}" <release-commit>
 done
-git push origin v0.1.2
-for p in lumaviz_core lumaviz_charts lumaviz_gauges lumaviz_material lumaviz_cupertino; do
-  git push origin "$p-v0.1.2"
+git push origin v0.1.3
+for t in $tags; do
+  git push origin "$t"
 done
 ```
 
-Push the tags one at a time: GitHub starts no workflow for tags when more than three are pushed at once, so a single push of all six would publish nothing.
+Each package tag carries that package's own version. Push the tags one at a time: GitHub starts no workflow for tags when more than three are pushed at once, so a single push of them all would publish nothing.
 
-Leave out the tag of a package whose version didn't change. `lumaviz_grid` stays `publish_to: none`, with no tag, until its own 0.1.0.
+Leave out the tag of a package whose version didn't change.
 
 ## 4. Publish
 
@@ -64,12 +65,13 @@ If the workflow can't run, publish from a clean checkout of the release tag, `lu
 git checkout v0.1.2
 cd packages/lumaviz_core && dart pub publish
 cd ../lumaviz_charts && dart pub publish
+cd ../lumaviz_grid && dart pub publish
 cd ../lumaviz_gauges && dart pub publish
 cd ../lumaviz_material && dart pub publish
 cd ../lumaviz_cupertino && dart pub publish
 ```
 
-Skip a package whose version didn't change. A first upload of a new package must be by hand: automated publishing is set up on a package that exists. pub.dev also creates at most four new packages in two minutes, and twelve a day, per account.
+Skip a package whose version didn't change. A first upload of a new package must be by hand: automated publishing is set up on a package that exists. Push its tag after that upload, and the Publish run finds the version on pub.dev and stops; then set up its Automated publishing. pub.dev also creates at most four new packages in two minutes, and twelve a day, per account.
 
 ## 5. After
 

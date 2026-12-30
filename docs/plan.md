@@ -284,8 +284,9 @@ Don't publish empty placeholder packages; pub.dev treats that as name-squatting.
 
 - [ ] Read Syncfusion's licence for a benchmark-publication clause before publishing any comparison.
 - [ ] Measure charts and gauges on the three reference phones against the budgets, for a 0.1.x release (0.1.0 was measured on a Mac and a Pixel 7 Pro).
-- [ ] Measure the grid on the three reference phones before `lumaviz_grid` 0.1.0 (skipped for ADR-0003).
-- [ ] Decide on `lumaviz_grid` 0.1.0 with the grid's two known misses on the Pixel 7 Pro: the 100,000-row text sort (142 ms) and a fling over content-sized rows (9.5 ms p95).
+- [ ] Measure the grid on the three reference phones against the budgets, for a 0.1.x release (0.1.0 was measured on a Mac and a Pixel 7 Pro).
+- [x] Decide on `lumaviz_grid` 0.1.0 with the grid's two known misses on the Pixel 7 Pro: released with both, recorded as known (Dec 30, 2026).
+- [ ] The grid's known misses on the Pixel 7 Pro: the 100,000-row text sort (142 ms against 100 ms) and a fling over content-sized rows (9.5 ms p95 against 8 ms); and the one or two vsyncs a 100,000-row sort or grouping misses there.
 - [ ] Revisit the CI matrix once outside contributions start.
 - [ ] Decide how to announce Lumaviz at 0.1.0.
 - [ ] Recruit a co-maintainer by Mar 21, 2027.

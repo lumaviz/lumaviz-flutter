@@ -13,9 +13,9 @@ dependencies:
   flutter:
     sdk: flutter
   lumaviz_charts: ^0.1.2
-  lumaviz_core: ^0.1.2
+  lumaviz_core: ^0.1.3
   lumaviz_gauges: ^0.1.2
-  lumaviz_grid: ^0.1.0-dev.1
+  lumaviz_grid: ^0.1.0
 
 dev_dependencies:
   flutter_test:
