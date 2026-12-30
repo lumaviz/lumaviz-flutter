@@ -503,6 +503,42 @@ void main() {
     expect(await exportedRows(tester, controller), <int>[2, 5, 0, 4, 1, 3, 6]);
   });
 
+  testWidgets('a new order lays out the rows in view first, the cache area '
+      'a frame later', (WidgetTester tester) async {
+    final LvGridController controller = LvGridController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _host(
+        LvDataGrid<int>.indexed(
+          rowCount: 100,
+          controller: controller,
+          columns: const <LvGridColumn<int, Object?>>[
+            LvGridColumn<int, int>(id: 'n', label: 'N'),
+          ],
+          cellValue: (int row, int column) => row,
+        ),
+      ),
+    );
+    // Under the 40 px header, rows 36 px tall: places 0 to 9 are in view,
+    // and 15 is in the cache area below.
+    expect(find.text('15', skipOffstage: false), findsOneWidget);
+
+    controller.sortBy('n', ascending: false);
+    for (int i = 0; i < 100 && find.text('99').evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    expect(find.text('99'), findsOneWidget);
+    expect(find.text('90'), findsOneWidget);
+    expect(find.text('84', skipOffstage: false), findsNothing);
+
+    await tester.pump();
+    expect(find.text('84', skipOffstage: false), findsOneWidget);
+    expect(find.text('15', skipOffstage: false), findsNothing);
+  });
+
   group('changes while sorted', () {
     late LvGridController controller;
 

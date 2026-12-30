@@ -289,6 +289,10 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
   /// as rows come and go.
   int _orderRows = 0;
 
+  /// How many sorts, filters and groupings have arrived, for
+  /// [_RenderGrid.newOrders].
+  int _newOrders = 0;
+
   /// The sort and the filters [_order] was, or is being, computed for.
   LvGridSort? _appliedSort;
   int _appliedFilters = 0;
@@ -797,6 +801,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
           controller._toggled,
         );
         _orderRows = rowCount;
+        _newOrders++;
       });
       return;
     }
@@ -812,6 +817,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       _groups = null;
       _order = order;
       _orderRows = rowCount;
+      _newOrders++;
     });
   }
 
@@ -2003,6 +2009,7 @@ class _LvDataGridState<R> extends State<LvDataGrid<R>> {
       ],
       heights: _heights,
       order: order,
+      newOrders: _newOrders,
       selectedAt: selection == null
           ? null
           : (int p) {
@@ -2193,6 +2200,7 @@ class _GridScrollView extends TwoDimensionalScrollView {
     required this.sizesRow,
     required this.heights,
     required this.order,
+    required this.newOrders,
     required this.dataRowCount,
     required this.selectedAt,
     required this.focusPosition,
@@ -2222,6 +2230,10 @@ class _GridScrollView extends TwoDimensionalScrollView {
   final List<bool> sizesRow;
   final _RowHeights heights;
   final Int32List? order;
+
+  /// How many sorts, filters and groupings have arrived: the render object
+  /// lays out a new one without its cache area at first.
+  final int newOrders;
   final int dataRowCount;
   final bool Function(int position)? selectedAt;
   final int? focusPosition;
@@ -2258,6 +2270,7 @@ class _GridScrollView extends TwoDimensionalScrollView {
       sizesRow: sizesRow,
       heights: heights,
       order: order,
+      newOrders: newOrders,
       dataRowCount: dataRowCount,
       selectedAt: selectedAt,
       focusPosition: focusPosition,
@@ -2292,6 +2305,7 @@ class _GridViewport extends TwoDimensionalViewport {
     required this.sizesRow,
     required this.heights,
     required this.order,
+    required this.newOrders,
     required this.dataRowCount,
     required this.selectedAt,
     required this.focusPosition,
@@ -2315,6 +2329,10 @@ class _GridViewport extends TwoDimensionalViewport {
   final List<bool> sizesRow;
   final _RowHeights heights;
   final Int32List? order;
+
+  /// How many sorts, filters and groupings have arrived: the render object
+  /// lays out a new one without its cache area at first.
+  final int newOrders;
   final int dataRowCount;
   final bool Function(int position)? selectedAt;
   final int? focusPosition;
@@ -2348,6 +2366,7 @@ class _GridViewport extends TwoDimensionalViewport {
       sizesRow: sizesRow,
       heights: heights,
       order: order,
+      newOrders: newOrders,
       dataRowCount: dataRowCount,
       selectedAt: selectedAt,
       focusPosition: focusPosition,
@@ -2385,6 +2404,7 @@ class _GridViewport extends TwoDimensionalViewport {
       ..sizesRow = sizesRow
       ..heights = heights
       ..order = order
+      ..newOrders = newOrders
       ..dataRowCount = dataRowCount
       ..selectedAt = selectedAt
       ..focusPosition = focusPosition

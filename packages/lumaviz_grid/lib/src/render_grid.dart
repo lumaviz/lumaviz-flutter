@@ -51,6 +51,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     required this._sizesRow,
     required this._heights,
     required this._order,
+    required this._newOrders,
     required this._dataRowCount,
     required this._selectedAt,
     required this._focusPosition,
@@ -66,6 +67,10 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
   /// `kDefaultScrollCacheExtent` after Flutter 3.50, so the value is written
   /// out until the oldest Flutter supported has the new name.
   static const double _cacheExtent = 250;
+
+  /// The cache area this layout uses: none for the first layout of a new
+  /// order, see [newOrders].
+  double get _cache => _fresh ? 0 : _cacheExtent;
 
   List<double> get columnWidths => _columnWidths;
   List<double> _columnWidths;
@@ -215,6 +220,23 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     // Group header rows lay out apart from the cells, in either sizing.
     markNeedsLayout();
   }
+
+  /// How many sorts, filters and groupings have arrived. A new one changes
+  /// most cells in view at once, so its first layout leaves out the cache
+  /// area, whose cells then come a frame later: the new rows show that much
+  /// sooner, about twice as soon on a phone, where the cache area holds as
+  /// many cells as the view.
+  int get newOrders => _newOrders;
+  int _newOrders;
+  set newOrders(int value) {
+    if (value == _newOrders) return;
+    _newOrders = value;
+    _fresh = true;
+    markNeedsLayout();
+  }
+
+  /// Whether the next layout is the first of a new order.
+  bool _fresh = false;
 
   /// How many rows the data has; [rowCount] is how many are shown.
   int get dataRowCount => _dataRowCount;
@@ -559,11 +581,11 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     int lastColumn = pinned - 1;
     if (pinned < _columnCount) {
       firstColumn = _firstColumnEndingAfter(
-        hPixels + pinnedWidth - _cacheExtent,
+        hPixels + pinnedWidth - _cache,
         pinned,
       );
       lastColumn = _lastColumnStartingBefore(
-        hPixels + viewport.width + _cacheExtent,
+        hPixels + viewport.width + _cache,
         pinned,
       );
     }
@@ -630,6 +652,14 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     _anchorRow = _rowAt(v + _frozenExtent);
     _anchorInto = v + _frozenExtent - _rowTop(_anchorRow);
     _anchorPixels = v;
+
+    if (_fresh) {
+      // The cache area's cells, in the next frame.
+      _fresh = false;
+      SchedulerBinding.instance.addPostFrameCallback((Duration _) {
+        if (attached) markNeedsLayout();
+      }, debugLabel: 'LvDataGrid.cacheArea');
+    }
   }
 
   void _applyDimensions(double maxVertical, double maxHorizontal) {
@@ -661,14 +691,11 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
       final double band = frozen * _rowHeight;
       rowEnd = math.min(
         _rowCount,
-        ((vPixels + bodyHeight + _cacheExtent) / _rowHeight).ceil(),
+        ((vPixels + bodyHeight + _cache) / _rowHeight).ceil(),
       );
       firstRow = math.min(
         rowEnd,
-        math.max(
-          frozen,
-          ((vPixels + band - _cacheExtent) / _rowHeight).floor(),
-        ),
+        math.max(frozen, ((vPixels + band - _cache) / _rowHeight).floor()),
       );
     }
     _frozen = frozen;
@@ -773,7 +800,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     if (stickToEnd) {
       int position = _rowCount - 1;
       double filled = 0;
-      while (position >= frozen && filled < bodyHeight - band + _cacheExtent) {
+      while (position >= frozen && filled < bodyHeight - band + _cache) {
         final double height = layOut(position);
         heights.setHeight(position, height);
         filled += height;
@@ -788,7 +815,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
       final double vPixels = verticalOffset.pixels;
       int position = math.max(
         frozen,
-        heights.positionAt(math.max(0.0, vPixels + band - _cacheExtent)),
+        heights.positionAt(math.max(0.0, vPixels + band - _cache)),
       );
       final int anchor = heights.positionAt(math.max(0.0, vPixels + band));
       double correction = 0;
@@ -799,7 +826,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
       double top = heights.offsetOf(position);
       _firstRow = position;
       while (position < _rowCount &&
-          top < vPixels + correction + bodyHeight + _cacheExtent) {
+          top < vPixels + correction + bodyHeight + _cache) {
         final double height = layOut(position);
         final double delta = heights.setHeight(position, height);
         if (position < anchor) correction += delta;
