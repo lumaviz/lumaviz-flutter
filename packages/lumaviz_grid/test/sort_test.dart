@@ -1,4 +1,6 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
 import 'package:flutter/rendering.dart' show SemanticsNode;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -309,6 +311,196 @@ void main() {
     }
     expect(find.text('k000000'), findsOneWidget);
     expect(find.text('k006000'), findsNothing);
+  });
+
+  // Every row's place, from a CSV export: its first field is the row.
+  Future<List<int>> exportedRows(
+    WidgetTester tester,
+    LvGridController controller,
+  ) async {
+    String? text;
+    unawaited(controller.csv().join().then((String t) => text = t));
+    for (int i = 0; i < 100 && text == null; i++) {
+      await _settle(tester);
+    }
+    expect(text, isNotNull, reason: 'the export did not finish');
+    return <int>[
+      for (final String line in text!.split('\r\n').skip(1))
+        if (line.isNotEmpty) int.parse(line.substring(0, line.indexOf(','))),
+    ];
+  }
+
+  // Sorts a column of [values] both ways, and checks the rows' order
+  // against [compare]'s: rows with a value by it, ties in the data's order,
+  // then rows without one (null or NaN) in the data's order.
+  Future<void> expectSorted(
+    WidgetTester tester,
+    List<Object?> values,
+    int Function(Object a, Object b) compare,
+  ) async {
+    final int count = values.length;
+    final LvGridController controller = LvGridController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _host(
+        LvDataGrid<int>.indexed(
+          rowCount: count,
+          controller: controller,
+          columns: const <LvGridColumn<int, Object?>>[
+            LvGridColumn<int, int>(id: 'row', label: 'Row'),
+            LvGridColumn<int, Object?>(id: 'value', label: 'Value'),
+          ],
+          cellValue: (int row, int column) => column == 0 ? row : values[row],
+        ),
+      ),
+    );
+    bool missing(Object? v) => v == null || (v is double && v.isNaN);
+    for (final bool ascending in <bool>[true, false]) {
+      controller.sortBy('value', ascending: ascending);
+      final List<int> expected = <int>[
+        ...<int>[
+          for (int i = 0; i < count; i++)
+            if (!missing(values[i])) i,
+        ]..sort((int a, int b) {
+          final int c = compare(values[a]!, values[b]!);
+          return c != 0 ? (ascending ? c : -c) : a - b;
+        }),
+        for (int i = 0; i < count; i++)
+          if (missing(values[i])) i,
+      ];
+      // A large sort may take a few exports to finish.
+      List<int> shown = await exportedRows(tester, controller);
+      for (int i = 0; i < 10 && !listEquals(shown, expected); i++) {
+        shown = await exportedRows(tester, controller);
+      }
+      expect(shown, expected, reason: ascending ? 'ascending' : 'descending');
+    }
+  }
+
+  int seed = 7;
+  int next(int n) {
+    seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF;
+    return seed % n;
+  }
+
+  for (final (int count, String prefix) in <(int, String)>[
+    (300, ''),
+    // Two runs, merged.
+    (6001, ''),
+    // A long first part that every key shares, and many equal keys.
+    (6001, 'Lumaviz Grid, sorted by its long shared prefix: '),
+    // Four runs, merged two at a time.
+    (20000, ''),
+  ]) {
+    final String shared = prefix.isEmpty ? '' : ' after a shared prefix';
+    testWidgets('$count strings$shared sort as compareTo orders them '
+        'lower-cased', (WidgetTester tester) async {
+      // Short keys from units that pack oddly: a zero, high code units, a
+      // surrogate pair, case, and many ties.
+      const List<String> units = <String>[
+        'a',
+        'B',
+        'b',
+        '\u0000',
+        'é',
+        'É',
+        '中',
+        '\uFFFF',
+        '\u{1F600}',
+        ' ',
+      ];
+      seed = 7;
+      final List<Object?> keys = <Object?>[
+        for (int i = 0; i < count; i++)
+          if (next(50) == 0)
+            null
+          else
+            prefix +
+                <String>[
+                  for (int k = next(prefix.isEmpty ? 5 : 3); k > 0; k--)
+                    units[next(units.length)],
+                ].join(),
+      ];
+      await expectSorted(
+        tester,
+        keys,
+        (Object a, Object b) =>
+            (a as String).toLowerCase().compareTo((b as String).toLowerCase()),
+      );
+    });
+  }
+
+  testWidgets('20000 numbers sort as double.compareTo orders them', (
+    WidgetTester tester,
+  ) async {
+    const List<double> odd = <double>[
+      0.0,
+      -0.0,
+      double.infinity,
+      double.negativeInfinity,
+      double.nan,
+      double.maxFinite,
+      -double.maxFinite,
+      double.minPositive,
+      -double.minPositive,
+    ];
+    seed = 11;
+    final List<Object?> values = <Object?>[
+      for (int i = 0; i < 20000; i++)
+        switch (next(20)) {
+          0 => null,
+          1 => odd[next(odd.length)],
+          // Many ties.
+          < 10 => (next(200) - 100).toDouble(),
+          _ => (next(2000000) - 1000000) / 7,
+        },
+    ];
+    await expectSorted(
+      tester,
+      values,
+      (Object a, Object b) => (a as double).compareTo(b as double),
+    );
+  });
+
+  testWidgets('text after many numbers sorts the whole column as text', (
+    WidgetTester tester,
+  ) async {
+    seed = 13;
+    final List<Object?> values = <Object?>[
+      for (int i = 0; i < 20000; i++)
+        if (i < 12000 || i.isOdd) next(1000) else 'X${next(500)}',
+    ];
+    await expectSorted(
+      tester,
+      values,
+      (Object a, Object b) =>
+          a.toString().toLowerCase().compareTo(b.toString().toLowerCase()),
+    );
+  });
+
+  testWidgets('a column of numbers and text sorts all of it as text', (
+    WidgetTester tester,
+  ) async {
+    const List<Object?> values = <Object?>[3, 'b', 1, null, 'A', 2.5, null];
+    final LvGridController controller = LvGridController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      _host(
+        LvDataGrid<int>.indexed(
+          rowCount: values.length,
+          controller: controller,
+          columns: const <LvGridColumn<int, Object?>>[
+            LvGridColumn<int, int>(id: 'row', label: 'Row'),
+            LvGridColumn<int, Object?>(id: 'value', label: 'Value'),
+          ],
+          cellValue: (int row, int column) => column == 0 ? row : values[row],
+        ),
+      ),
+    );
+    controller.sortBy('value');
+    await _settle(tester);
+    // '1' < '2.5' < '3' < 'a' < 'b', then the blanks in the data's order.
+    expect(await exportedRows(tester, controller), <int>[2, 5, 0, 4, 1, 3, 6]);
   });
 
   group('changes while sorted', () {
