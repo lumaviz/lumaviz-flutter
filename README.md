@@ -4,7 +4,7 @@
 
 Free, fast Flutter components for large datasets: **charts, a data grid and gauges** that share one engine, build on `package:flutter/widgets.dart` alone, and are benchmarked at a million rows and points.
 
-> **Status: 0.1.2, on [pub.dev](https://pub.dev/packages/lumaviz_charts).** Charts and Gauges v1 are out, with the shared core and the Material and Cupertino adapters. The data grid comes next. On a Pixel 7 Pro, a 1M-point line chart pans and zooms in 5 to 7 ms a frame, inside the 120 Hz budget; the plan's mid-range and low-end reference phones follow. See the [plan](docs/plan.md).
+> **Status: on [pub.dev](https://pub.dev/packages/lumaviz_grid).** Charts and Gauges v1 (0.1.2) and the data grid v1 (`lumaviz_grid` 0.1.0) are out, with the shared core and the Material and Cupertino adapters (0.1.3). On a Pixel 7 Pro, a 1M-point line chart pans and zooms in 5 to 7 ms a frame and a fling over a 1M-row grid takes 6.2 ms, inside the 120 Hz budget; the grid misses two of its budgets there ([performance](https://lumaviz.github.io/lumaviz-flutter/grid/performance/)). The plan's mid-range and low-end reference phones follow. See the [plan](docs/plan.md).
 
 ```sh
 flutter pub add lumaviz_charts lumaviz_core   # charts

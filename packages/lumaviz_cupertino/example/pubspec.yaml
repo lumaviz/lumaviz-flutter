@@ -13,8 +13,8 @@ dependencies:
     sdk: flutter
   cupertino_ui: '>=1.0.0 <3.0.0'
   lumaviz_charts: ^0.1.2
-  lumaviz_core: ^0.1.2
-  lumaviz_cupertino: ^0.1.2
+  lumaviz_core: ^0.1.3
+  lumaviz_cupertino: ^0.1.3
   lumaviz_gauges: ^0.1.2
 
 dev_dependencies:

@@ -1,6 +1,6 @@
-## Unreleased
+## 0.1.3
 
-- Data grids: `LvCupertinoTokens.grid` maps a `CupertinoThemeData`, brightness and increased contrast onto `LvGridThemeData`, and `fromTheme` (so `LvCupertinoTheme`) now fills `LvThemeData.grid`. The header takes secondarySystemBackground with label text at 13 pt semibold, cells label text at 15 pt, stripes quaternarySystemFill, dividers separator, the selection the primary colour at 15%, the focus ring and drop line the gauge's focus halo, group headers systemGrey5, and edit errors systemRed's increased-contrast variant, which reads at 4.5:1 on the header in every appearance. Padding, stripes and the absence of grid lines stay as in core. Needs the `lumaviz_core` release that adds `LvGridThemeData`.
+- Data grids: `LvCupertinoTokens.grid` maps a `CupertinoThemeData`, brightness and increased contrast onto `LvGridThemeData`, and `fromTheme` (so `LvCupertinoTheme`) now fills `LvThemeData.grid`. The header takes secondarySystemBackground with label text at 13 pt semibold, cells label text at 15 pt, stripes quaternarySystemFill, dividers separator, the selection the primary colour at 15%, the focus ring and drop line the gauge's focus halo, group headers systemGrey5, and edit errors systemRed's increased-contrast variant, which reads at 4.5:1 on the header in every appearance. Padding, stripes and the absence of grid lines stay as in core. Needs `lumaviz_core` 0.1.3.
 
 ## 0.1.2
 
