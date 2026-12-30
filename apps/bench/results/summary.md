@@ -353,3 +353,65 @@ Three runs of the same branch, `pixel7pro-1m-v1fin-N`, built before the CSV expo
 - **The grid misses two release gates on the phone:** a fling's p95 is 11.1 ms against 8 ms (9 of 121 frames over 8 ms), and sorting 100,000 rows takes 156 ms for numbers and 465 ms for text against 100 ms. `lumaviz_grid` 0.1.0 doesn't pass its gates on these numbers.
 - Slices stay short on the phone (the CSV export's longest gap is 8.6 ms), but the steps that aren't sliced, such as handing the keys to the background isolate and taking the order back, take 4 to 10 times longer than on the Mac: gaps of 33 to 150 ms.
 - Content-sized rows cost twice what fixed rows do in a fling, and a jump lands on rows never measured, at 95 ms p95.
+
+## Grid on the phone (Dec 30, 2026)
+
+Work on the Pixel 7 Pro's misses above, in four commits: the bench's warm-up, text cells drawn by two render objects, text sorts in runs across isolates, and a new order laid out in view first.
+
+### The bench's warm-up
+
+`FrameRecorder.record` now keeps the UI thread busy for 300 ms, without asking for a frame, after the 600 ms of quiet that `settle()` waits. A phone lowers its clocks soon after it goes idle and takes a few hundred milliseconds to raise them, so a scenario's first frames measured the idle clock. A real fling starts with a touch, which raises the clocks. Both sides of the paired runs below use the new bench, main's grid code with this branch's `apps/bench/lib` (`main.dart` and `src/timing.dart`). With the new bench and no change to the grid, main's Pixel numbers moved from the v1 finish runs above to these: fling p95 11.1 → 7.0 ms (frames over 8 ms: 9–10 of 121 → 3), 100,000-row sorts 156 → 91 ms for numbers and 465 → 317 ms for text. The branch's flings have 0–1 frames over 8 ms.
+
+### Pixel 7 Pro, paired
+
+Three alternating rounds of main (`529a0d2`, with the new bench) and the branch, `pixel7pro-1m-phoneperf-main-N` and `pixel7pro-1m-phoneperf-N`: 411 × 891 portrait at 2.625x, 120 Hz, Impeller on Vulkan, on AC, thermal status 0 before every run. Medians, main → branch:
+
+| Scenario | Gate | Fixed rows | Content-sized rows |
+| --- | --- | --- | --- |
+| Fling, p95 | under 8 ms | 7.0 → **6.2 ms** (p99 13.1 → 7.7) | 19.5 → **9.5 ms** |
+| Jump through every row, p95 | (no gate) | 33.6 → 15.1 ms | 90.1 → 58.4 ms |
+| Across every column, p95 | (no gate) | 12.8 → 12.1 ms | 6.3 → 6.2 ms |
+| The same, right to left, p95 | (no gate) | 14.7 → 12.6 ms | 6.2 → 5.9 ms |
+| Page turn, p95 | (no gate) | 13.5 → 10.5 ms | 45.6 → 34.3 ms |
+| Sort 100,000 rows, numbers | under 100 ms, off the UI isolate | 91 → **44 ms** | 95 → **74 ms** |
+| Sort 100,000 rows, text | under 100 ms, off the UI isolate | 317 → **142 ms** | 288 → **183 ms** |
+| Sort 1M rows, numbers / text | (no gate) | 345 → 281 ms / 2.14 → 0.76 s | 433 → 439 ms / 2.30 → 0.80 s |
+| Group 1M rows, text | (no gate) | 2.94 → 1.54 s | 3.03 → 1.61 s |
+| Filter text / search, 100,000 rows | (no gate) | 84 → 66 ms / 114 → 94 ms | 133 → 109 ms / 169 → 132 ms |
+| CSV, 1M rows | (no gate) | 11.9 → 12.0 s | 12.1 → 12.1 s |
+| First paint | (no gate) | 23 → 24 ms | 86 → 54 ms |
+
+The longest gap between frames, per run, where the branch's median is higher:
+
+| Scenario, fixed rows | Main | Branch |
+| --- | --- | --- |
+| Sort 100,000 rows, numbers | 8.4, 8.4, 8.4 ms | 8.4, 16.7, 25.0 ms |
+| Sort 100,000 rows, text | 16.7, 8.4, 8.4 ms | 25.0, 16.7, 16.6 ms |
+| Group 100,000 rows, text | 8.4, 16.7, 8.4 ms | 8.4, 16.7, 16.6 ms |
+| Filter 1M rows, text | 16.7, 16.7, 41.7 ms | 41.7, 16.8, 33.3 ms |
+| Search 1M rows | 16.6, 16.7, 25.0 ms | 25.0, 16.7, 50.0 ms |
+
+### Mac, paired
+
+The same three alternating rounds on the Mac, `mac-1m-phoneperf-main-N` and `mac-1m-phoneperf-N`, every run on AC. `mediaanalysisd` used about two cores throughout (load 3.2–4.4 in round 1 and main's second run). Two Android emulators, not part of this work, started before the branch's second run, so they overlapped it and both runs of round 3 (load 4.4–5.4). Medians, main → branch:
+
+| Scenario | Fixed rows | Content-sized rows |
+| --- | --- | --- |
+| Fling, p95 | 2.2 → 2.1 ms | 3.0 → 3.0 ms |
+| Jump through every row, p95 | 8.2 → 6.1 ms | 15.9 → 11.9 ms |
+| Across every column, p95 | 2.1 → 2.3 ms | 1.1 → 1.4 ms |
+| The same, right to left, p95 | 2.5 → 1.7 ms | 1.0 → 1.4 ms |
+| Sort 100,000 rows, numbers / text | 14 → 11 ms / 63 → 28 ms | 26 → 16 ms / 76 → 31 ms |
+| Sort 1M rows, numbers / text | 63 → 45 ms / 830 → 244 ms; longest gaps 8.3 → 8.3 / 16.7 → 8.3 ms | 88 → 53 ms / 874 → 244 ms |
+| Group 1M rows, text | 1045 → 484 ms | 1370 → 513 ms |
+| CSV, 1M rows | 5.64 → 5.90 s | 6.09 → 5.71 s |
+
+The warm-up lowers the Mac's numbers too: main's fling p95 was 2.7 ms in the v1 finish runs. No longest gap grew on the Mac. Flagged over 10%, all frames under 2 ms: with content-sized rows, sideways scrolling (1.0–1.1 → 1.4–1.8 ms p95) and hover (0.6 → 1.2 ms p95); fixed rows' `scroll_x` p95 rose 10% (2.1 → 2.3 ms). Main's own rounds differ by up to 2.5x in raster time here. The branch's build p95 with content-sized rows sideways is 0.1–0.9 ms higher in rounds 2 and 3, the rounds the emulators overlapped. The Pixel shows none of it: content-sized rows sideways 6.3 → 6.2 ms, right to left 6.2 → 5.9 ms, with groups 6.1 → 6.0 ms, hover 5.3 → 5.2 ms.
+
+### What it shows
+
+- **On the Pixel, two of the four phone numbers meet their gates:** a fling over fixed rows has a p95 of 6.2 ms, and 100,000 numbers sort in 44 ms (74 ms with content-sized rows). **Two are known misses:** the 100,000-row text sort takes 142 ms (183 ms with content-sized rows) with all sorting off the UI isolate, and a fling over content-sized rows has a p95 of 9.5 ms.
+- Where the text sort's time goes, in a marked run of 155 ms: 47 ms reading the values on the UI thread, which sends the first three runs to their isolates as they are read; 50 ms more until the runs are sorted; 21 ms for the merge in one more isolate; and 30 ms for the frame that shows the result, 26 ms of it layout. The same merge takes 9–12 ms on the UI thread. A merge on the UI thread, in one piece, brought the sort to 77–111 ms, but it holds the UI thread for longer than a 120 Hz frame, and the gate asks for the sort off the UI isolate, so it stays there.
+- The lean cells take a fling's p99 from 13.1 to 7.7 ms and halve a jump's p95. With fixed rows, the longest frame during a 100,000-row sort, filter, search or grouping drops from 21–88 ms to 11–19 ms, the frame that shows the new order laying out only the cells in view. With content-sized rows it drops less (a 100,000-row text sort 79–120 → 46–73 ms), and not for a 1M number sort (68–122 → 95–126 ms).
+- **Frames during a 100,000-row sort:** for numbers the branch misses one or two vsyncs in 2 of 3 runs, where main missed none; for text, one or two in every run, where main missed one in 1 of 3. These sorts run right after the scrolling scenarios, in the same process. In a marked timeline (three runs of each, in a process of their own) no 100,000-row sort missed a vsync, and 2 of 3 groupings did. The frames that started late there overlap garbage collection on the UI thread: an old-generation collection of 3–7 ms while runs were in their isolates, or a 6.7 ms scavenge during the read. Isolates started by `compute` share the UI isolate's heap, so collecting their garbage can stop the UI thread too.
+- The 1M filter and search gaps are scavenges of 7–20 ms on the UI thread during the read, which keeps every string for the background match. That code is unchanged, and main's runs vary as widely (16.7–41.7 ms against the branch's 16.7–50 ms).

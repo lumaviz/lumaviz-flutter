@@ -18,7 +18,7 @@ final LvGridSort? sort = controller.sort;
 
 The order is an `Int32List` of row indices; your list is never copied or reordered. Text compares without case, ties keep the data's order, and blank values go last.
 
-Numbers, dates and booleans sort in a background isolate, as do text columns over 5,000 rows. Smaller text columns sort on the UI isolate, so the order shows on the next frame. The values are read on the UI isolate in slices, one after each frame and as long as the frame leaves free (2 to 10 ms), so the grid keeps scrolling while a million rows sort.
+Numbers, dates and booleans sort in a background isolate. A text column over 5,000 rows sorts in runs of a quarter of it, each in its own background isolate as soon as it is read, and one more isolate merges them. Smaller text columns sort on the UI isolate, so the order shows on the next frame. The values are read on the UI isolate in slices, one after each frame and as long as the frame leaves free (2 to 10 ms), so the grid keeps scrolling while a million rows sort.
 
 `sortable: false` turns a column's sort off, and `compare: (a, b) => ...` gives it an order of its own, run on the UI isolate.
 
