@@ -178,12 +178,14 @@ Future<_Groups?> _groupRows({
 
 /// A group's header row: a chevron, the group's value as its column shows
 /// it, and how many rows it holds. It spans the grid's width and stays put
-/// as the grid scrolls sideways.
+/// as the grid scrolls sideways. A collapsed group's chevron points towards
+/// the end: left in a right-to-left grid ([rtl]).
 Widget _buildGroupHeader(
   LvGridThemeData theme, {
   required String label,
   required int count,
   required bool collapsed,
+  required bool rtl,
   required VoidCallback onToggle,
 }) {
   final TextStyle style = theme.headerTextStyle;
@@ -200,7 +202,11 @@ Widget _buildGroupHeader(
         child: Row(
           children: <Widget>[
             _HeaderMark(
-              shape: collapsed ? _MarkShape.right : _MarkShape.down,
+              shape: !collapsed
+                  ? _MarkShape.down
+                  : rtl
+                  ? _MarkShape.left
+                  : _MarkShape.right,
               color: style.color ?? const Color(0xFF111827),
               size: (style.fontSize ?? 13) * 0.6,
             ),

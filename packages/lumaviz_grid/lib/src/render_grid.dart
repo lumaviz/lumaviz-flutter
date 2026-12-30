@@ -14,6 +14,12 @@ part of 'data_grid.dart';
 /// headers are in the header row too, after the columns: span `k` of
 /// [headerSpans] is at `xIndex` column count + `k`.
 ///
+/// In a right-to-left grid the horizontal axis points left, so columns run
+/// from the right edge, the pinned ones there, and the framework mirrors
+/// where each child paints. Layout works from the start edge either way;
+/// what the grid paints itself goes through [_onScreen], and hit tests
+/// mirror the pointer.
+///
 /// From the top, the viewport has three bands: the header row, the frozen
 /// rows, and the rows that scroll. A row at display position `p` that
 /// scrolls sits at `header + top(p) - pixels`, whether rows are frozen or
@@ -258,7 +264,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
   }
 
   /// Where a dragged column would go: a line at this distance from the
-  /// viewport's left edge, or `null` while no column is dragged.
+  /// viewport's start edge, or `null` while no column is dragged.
   double? get dropX => _dropX;
   double? _dropX;
   set dropX(double? value) {
@@ -315,6 +321,22 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
   }
 
   bool get _content => _rowSizing == LvGridRowSizing.content;
+
+  /// Whether columns run from the right edge.
+  bool get _rtl => horizontalAxisDirection == AxisDirection.left;
+
+  /// [rect], measured from the viewport's start edge, where it shows on
+  /// screen: mirrored in a right-to-left grid.
+  Rect _onScreen(Rect rect) {
+    if (!_rtl) return rect;
+    final double width = viewportDimension.width;
+    return Rect.fromLTRB(
+      width - rect.right,
+      rect.top,
+      width - rect.left,
+      rect.bottom,
+    );
+  }
 
   /// The height of every data row together.
   double get _rowsExtent => _content ? _heights.total : _rowCount * _rowHeight;
@@ -922,7 +944,8 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
         : position.dy < _headerHeight + _frozenExtent
         ? _Band.frozen
         : _Band.body;
-    final bool inPinned = position.dx < _offsets[_pinned];
+    final double x = _rtl ? viewportDimension.width - position.dx : position.dx;
+    final bool inPinned = x < _offsets[_pinned];
     RenderBox? child = firstChild;
     while (child != null) {
       final TwoDimensionalViewportParentData data = parentDataOf(child);
@@ -1009,7 +1032,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
         _scrollingHeaderClip.layer = context.pushClipRect(
           needsCompositing,
           offset,
-          Rect.fromLTWH(pinnedWidth, 0, scrollingWidth, header),
+          _onScreen(Rect.fromLTWH(pinnedWidth, 0, scrollingWidth, header)),
           (PaintingContext context, Offset offset) {
             _paintCells(context, offset, _Band.header, pinned: false);
             _paintColumnLines(
@@ -1044,7 +1067,8 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
           );
           if (_pinned > 0) {
             canvas.drawRect(
-              Rect.fromLTWH(offset.dx + pinnedWidth - 1, offset.dy, 1, header),
+              _onScreen(Rect.fromLTWH(pinnedWidth - 1, 0, 1, header))
+                  .shift(offset),
               _fill,
             );
           }
@@ -1096,20 +1120,16 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
       offset,
       Rect.fromLTWH(0, top, viewport.width, height),
       (PaintingContext context, Offset offset) {
-        double rowTop(int row) => offset.dy + header + _laidOutTop(row) - shift;
+        double rowTop(int row) => header + _laidOutTop(row) - shift;
+        // Across the columns, from the start edge.
+        Rect across(double top, double height) =>
+            _onScreen(Rect.fromLTWH(0, top, contentRight, height))
+                .shift(offset);
         if (theme.stripeColor.a > 0) {
           _fill.color = theme.stripeColor;
           final Canvas canvas = context.canvas;
           for (int row = from | 1; row < to; row += 2) {
-            canvas.drawRect(
-              Rect.fromLTWH(
-                offset.dx,
-                rowTop(row),
-                contentRight,
-                _laidOutHeight(row),
-              ),
-              _fill,
-            );
+            canvas.drawRect(across(rowTop(row), _laidOutHeight(row)), _fill);
           }
         }
         final bool Function(int position)? selectedAt = _selectedAt;
@@ -1118,21 +1138,13 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
           final Canvas canvas = context.canvas;
           for (int row = from; row < to; row++) {
             if (!selectedAt(row)) continue;
-            canvas.drawRect(
-              Rect.fromLTWH(
-                offset.dx,
-                rowTop(row),
-                contentRight,
-                _laidOutHeight(row),
-              ),
-              _fill,
-            );
+            canvas.drawRect(across(rowTop(row), _laidOutHeight(row)), _fill);
           }
         }
         scrollingClip.layer = context.pushClipRect(
           needsCompositing,
           offset,
-          Rect.fromLTWH(pinnedWidth, top, scrollingWidth, height),
+          _onScreen(Rect.fromLTWH(pinnedWidth, top, scrollingWidth, height)),
           (PaintingContext context, Offset offset) {
             _paintCells(context, offset, band, pinned: false);
             _paintColumnLines(
@@ -1158,12 +1170,14 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
         if (_pinned > 0 && theme.dividerColor.a > 0) {
           _fill.color = theme.dividerColor;
           context.canvas.drawRect(
-            Rect.fromLTWH(
-              offset.dx + pinnedWidth - 1,
-              offset.dy + top,
-              1,
-              math.max(0.0, rowsBottom - top),
-            ),
+            _onScreen(
+              Rect.fromLTWH(
+                pinnedWidth - 1,
+                top,
+                1,
+                math.max(0.0, rowsBottom - top),
+              ),
+            ).shift(offset),
             _fill,
           );
         }
@@ -1173,10 +1187,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
           _fill.color = theme.gridLineColor;
           for (int row = from; row < to; row++) {
             final double rowBottom = rowTop(row) + _laidOutHeight(row);
-            canvas.drawRect(
-              Rect.fromLTWH(offset.dx, rowBottom - 1, contentRight, 1),
-              _fill,
-            );
+            canvas.drawRect(across(rowBottom - 1, 1), _fill);
           }
         }
         if (frozen && theme.dividerColor.a > 0) {
@@ -1203,7 +1214,8 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
       _headerHeight + _rowsExtent - verticalOffset.pixels,
     );
     canvas.drawRect(
-      Rect.fromLTWH(offset.dx + x - 1, offset.dy, 2, math.max(0.0, height)),
+      _onScreen(Rect.fromLTWH(x - 1, 0, 2, math.max(0.0, height)))
+          .shift(offset),
       _fill,
     );
   }
@@ -1233,12 +1245,14 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
       if (!pinned || !shown) return;
       _ring.color = _theme.focusColor;
       canvas.drawRect(
-        Rect.fromLTWH(
-          offset.dx + 1,
-          offset.dy + _headerHeight + _laidOutTop(position) - shift + 1,
-          _groupWidth - 2,
-          _laidOutHeight(position) - 2,
-        ),
+        _onScreen(
+          Rect.fromLTWH(
+            1,
+            _headerHeight + _laidOutTop(position) - shift + 1,
+            _groupWidth - 2,
+            _laidOutHeight(position) - 2,
+          ),
+        ).shift(offset),
         _ring,
       );
       return;
@@ -1259,12 +1273,9 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
     }
     _ring.color = _theme.focusColor;
     canvas.drawRect(
-      Rect.fromLTWH(
-        offset.dx + x + 1,
-        offset.dy + top + 1,
-        _columnWidths[column] - 2,
-        height - 2,
-      ),
+      _onScreen(
+        Rect.fromLTWH(x + 1, top + 1, _columnWidths[column] - 2, height - 2),
+      ).shift(offset),
       _ring,
     );
   }
@@ -1325,7 +1336,7 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
       final double end = _offsets[c + 1] - shift;
       final double from = tops == null ? top : tops[c];
       canvas.drawRect(
-        Rect.fromLTWH(offset.dx + end - 1, offset.dy + from, 1, bottom - from),
+        _onScreen(Rect.fromLTWH(end - 1, from, 1, bottom - from)).shift(offset),
         _fill,
       );
     }
@@ -1342,12 +1353,14 @@ class _RenderGrid extends RenderTwoDimensionalViewport {
       }
       final double left = _offsets[span.first] - shift;
       canvas.drawRect(
-        Rect.fromLTWH(
-          offset.dx + left,
-          offset.dy + (span.level + 1) * _headerRowHeight - 1,
-          _offsets[span.last + 1] - _offsets[span.first],
-          1,
-        ),
+        _onScreen(
+          Rect.fromLTWH(
+            left,
+            (span.level + 1) * _headerRowHeight - 1,
+            _offsets[span.last + 1] - _offsets[span.first],
+            1,
+          ),
+        ).shift(offset),
         _fill,
       );
     }

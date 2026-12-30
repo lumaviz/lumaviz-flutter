@@ -80,6 +80,12 @@ class GridFeed {
     ),
   ];
 
+  /// Which way the grid reads: left to right, or right to left for the
+  /// mirrored scroll scenario.
+  final ValueNotifier<TextDirection> direction = ValueNotifier<TextDirection>(
+    TextDirection.ltr,
+  );
+
   final ScrollController vertical = ScrollController();
   final ScrollController horizontal = ScrollController();
   final LvGridController controller = LvGridController();
@@ -205,7 +211,8 @@ class GridFeed {
   }
 }
 
-/// `LvDataGrid.indexed` over [GridFeed], with the id column pinned.
+/// `LvDataGrid.indexed` over [GridFeed], with the id column pinned, in
+/// [GridFeed.direction].
 class BenchGrid extends StatelessWidget {
   const BenchGrid({super.key, required this.feed});
 
@@ -218,20 +225,24 @@ class BenchGrid extends StatelessWidget {
       feed.frozenRows,
       feed.headerGroups,
       feed.editable,
+      feed.direction,
     ]),
-    builder: (BuildContext context, Widget? _) => LvDataGrid<int>.indexed(
-      rowCount: feed.rows.value,
-      frozenRows: feed.frozenRows.value,
-      headerGroups: feed.headerGroups.value,
-      columns: feed.editable.value ? feed.editableColumns : feed.columns,
-      cellValue: feed.cellValue,
-      controller: feed.controller,
-      verticalController: feed.vertical,
-      horizontalController: feed.horizontal,
-      pinnedColumns: 1,
-      rowSizing: feed.contentRows
-          ? LvGridRowSizing.content
-          : LvGridRowSizing.fixed,
+    builder: (BuildContext context, Widget? _) => Directionality(
+      textDirection: feed.direction.value,
+      child: LvDataGrid<int>.indexed(
+        rowCount: feed.rows.value,
+        frozenRows: feed.frozenRows.value,
+        headerGroups: feed.headerGroups.value,
+        columns: feed.editable.value ? feed.editableColumns : feed.columns,
+        cellValue: feed.cellValue,
+        controller: feed.controller,
+        verticalController: feed.vertical,
+        horizontalController: feed.horizontal,
+        pinnedColumns: 1,
+        rowSizing: feed.contentRows
+            ? LvGridRowSizing.content
+            : LvGridRowSizing.fixed,
+      ),
     ),
   );
 }

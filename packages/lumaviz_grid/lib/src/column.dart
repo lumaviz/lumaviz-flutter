@@ -531,11 +531,12 @@ final class _HeaderGestures {
   final VoidCallback onMoveCancel;
 }
 
-enum _MarkShape { up, down, right, funnel }
+enum _MarkShape { up, down, right, left, funnel }
 
 /// A small mark after a header's label: a triangle that points up for an
 /// ascending sort and down for a descending one, or a funnel for a filter.
-/// Group headers point it right when collapsed and down when expanded.
+/// Group headers point it towards the end when collapsed (right, or left
+/// from right to left) and down when expanded.
 class _HeaderMark extends LeafRenderObjectWidget {
   const _HeaderMark({
     required this.shape,
@@ -638,6 +639,13 @@ class _RenderHeaderMark extends RenderBox {
           ..moveTo(left, offset.dy)
           ..lineTo(left + w * 0.7, offset.dy + h / 2)
           ..lineTo(left, offset.dy + h);
+      case _MarkShape.left:
+        final double h = size.height;
+        final double right = x + w - (w - w * 0.7) / 2;
+        path
+          ..moveTo(right, offset.dy)
+          ..lineTo(right - w * 0.7, offset.dy + h / 2)
+          ..lineTo(right, offset.dy + h);
       case _MarkShape.funnel:
         // A wide top narrowing to a stem.
         final double top = offset.dy;
