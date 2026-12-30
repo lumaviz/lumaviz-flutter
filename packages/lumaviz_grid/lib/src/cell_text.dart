@@ -174,7 +174,8 @@ final class _CellStyle {
     textScaler: textScaler,
     maxLines: maxLines,
     textHeightBehavior: textHeightBehavior,
-    hyphens: ui.Hyphens.manual,
+    // No `hyphens:`: Flutter 3.47, the minimum, doesn't have it, and its
+    // default, Hyphens.manual, is what TextPainter uses.
     ellipsis: overflow == TextOverflow.ellipsis ? '\u2026' : null,
     locale: locale,
   );
