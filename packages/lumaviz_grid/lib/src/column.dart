@@ -307,29 +307,23 @@ final class LvGridColumn<R, V> {
     Object? value,
     int row,
     LvGridThemeData theme,
+    _CellStyle text,
   ) {
     final V typed = value as V;
     final LvGridCellBuilder<V>? builder = cellBuilder;
     if (builder != null) return builder(context, typed, row);
     final bool wraps = maxLines != 1;
-    return Padding(
-      // Wrapped lines keep clear of the row's edges.
-      padding: wraps
-          ? theme.cellPadding.add(const EdgeInsets.symmetric(vertical: 8))
-          : theme.cellPadding,
-      child: Align(
-        alignment: alignment,
-        child: Text(
-          _text(typed),
-          maxLines: maxLines,
-          softWrap: wraps,
-          // With no line limit, an ellipsis would cut the text at its first
-          // line.
-          overflow: maxLines == null
-              ? TextOverflow.clip
-              : TextOverflow.ellipsis,
-          style: theme.cellTextStyle,
-        ),
+    return _CellBox(
+      cell: text,
+      child: _CellText(
+        _text(typed),
+        cell: text,
+        style: theme.cellTextStyle,
+        maxLines: maxLines,
+        softWrap: wraps,
+        // With no line limit, an ellipsis would cut the text at its first
+        // line.
+        overflow: maxLines == null ? TextOverflow.clip : TextOverflow.ellipsis,
       ),
     );
   }
