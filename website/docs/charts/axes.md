@@ -66,7 +66,7 @@ Each category is one band; a point's x is its category's index.
 
 ## Ranges and ticks
 
-An axis fits the data unless given `min` and `max`. Numeric and log axes widen to round ticks; a date-time axis fills the data's span exactly unless `nice: true`. Labels that would overlap are thinned to every second, third, and so on.
+An axis fits the data unless given `min` and `max`. On a y-axis, a `min` above the `max` turns it upside down, such as for depth or rank. An x-axis always runs from its smaller value to its larger one. Numeric and log axes widen to round ticks; a date-time axis fills the data's span exactly unless `nice: true`. Labels that would overlap are thinned to every second, third, and so on.
 
 ## Label formats
 

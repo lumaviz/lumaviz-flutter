@@ -1,3 +1,7 @@
+## Unreleased
+
+- An x-axis with a `min` above its `max` is an error that says so, in debug builds. It drew an empty plot. Release builds draw the axis from the smaller value to the larger. An `xRange` on the controller works with its ends in either order.
+
 ## 0.1.2
 
 - `fitVisible` on `LvNumericAxis` and `LvLogAxis`: as the y-axis, the range fits the shown series' points in view, rather than all of the data, as x zooms, pans or follows live data. A y range on the controller wins, and `min` and `max` still fix their ends. Sorted data is searched, and large `LvXYColumns` read through their block summary, so a million points cost about a hundred reads a frame; data in any order keeps its whole range.
