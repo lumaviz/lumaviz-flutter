@@ -32,6 +32,17 @@ dart run tool/compare.dart <label>                # Markdown tables for one labe
 
 Profile mode, one fresh process per candidate. Keep the window visible and the machine idle: a hidden window gets no frames (the run then records `"stalled": true` and moves on). Each scenario stops after `CAP_SECONDS` (default 20) and records how many frames it reached. For the reference devices, use the labels `mac`, `android-mid`, `android-low` and `iphone`, with the point count, such as `android-mid-1m`.
 
+## Compare a branch with `main`
+
+A change to a hot path needs before and after numbers ([CONTRIBUTING.md](../../CONTRIBUTING.md)). On a Mac, this measures them:
+
+```sh
+dart run tool/gate.dart                     # the working tree against main
+dart run tool/gate.dart --base lumaviz_charts-v0.1.2 lumaviz_bar lumaviz_scatter
+```
+
+It builds both, runs them in turn 5 times, prints a Markdown table for the pull request, and exits with 1 if the working tree is more than 10% slower. It takes about 3 minutes a candidate. The same build varies by more than 10% between runs, so read the table too: a small slowdown can pass. It isn't part of CI, where shared machines vary more.
+
 ## Tests
 
 `flutter test` checks that the decimation keeps the true min and max of every pixel column, that `columns` and `mapped` produce identical output, that every candidate paints and follows the visible range, and that the stream feed sends the points due and the live chart follows them.
