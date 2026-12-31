@@ -382,5 +382,26 @@ void main() {
         );
       }
     });
+
+    test('lets text sit a pixel off, and no more', () async {
+      const Color text = Color(0xFF4B5563); // The axis labels' colour.
+      void box(Canvas c, double x, {Color color = text}) =>
+          c.drawRect(Rect.fromLTWH(x, 100, 60, 60), ink(color));
+      final Uint8List base = await picture((Canvas c) => box(c, 100));
+      Future<String?> off(double by) async =>
+          difference(await picture((Canvas c) => box(c, 100 + by)), base);
+      expect(await off(1), isNull);
+      expect(await off(3), isNotNull);
+      expect(await difference(await picture((Canvas c) {}), base), isNotNull);
+      const Color bar = Color(0xFF0072B2);
+      expect(
+        await difference(
+          await picture((Canvas c) => box(c, 101, color: bar)),
+          await picture((Canvas c) => box(c, 100, color: bar)),
+        ),
+        isNotNull,
+        reason: 'a shape that is not text',
+      );
+    });
   });
 }

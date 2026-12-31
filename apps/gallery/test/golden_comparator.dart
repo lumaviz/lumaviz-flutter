@@ -1,9 +1,12 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show FlutterError;
+import 'package:flutter/widgets.dart' show FlutterError, TextStyle;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lumaviz_core/lumaviz_core.dart';
+import 'package:lumaviz_gallery/src/theme.dart';
 
 /// How far one channel of a pixel may differ, out of 255. Anti-aliased edges
 /// differ by less than this from one platform to another.
@@ -11,6 +14,25 @@ const int channelTolerance = 64;
 
 /// The share of an image's pixels that may differ by more than that.
 const double pixelTolerance = 0.0005;
+
+/// The colours of the text charts and gauges paint, in both themes.
+///
+/// Linux and Windows may put a glyph on whole pixels where macOS doesn't, so
+/// the edges of text can be a pixel off. Beside these colours, that is let
+/// pass; every other shape has to be in its place.
+final Set<int> _textColors = <int>{
+  for (final LvThemeData theme in <LvThemeData>[
+    GalleryColors.light.components,
+    GalleryColors.dark.components,
+  ])
+    for (final TextStyle style in <TextStyle>[
+      theme.chart.labelStyle,
+      theme.chart.legendTextStyle,
+      theme.chart.tooltipTextStyle,
+      theme.gauge.labelStyle,
+    ])
+      style.color!.toARGB32(),
+};
 
 /// A [TolerantComparator] for the directory [current] reads goldens from.
 GoldenFileComparator tolerantComparator(GoldenFileComparator current) =>
@@ -58,13 +80,53 @@ Future<String?> difference(Uint8List actual, Uint8List expected) async {
   if (width != w || height != h) {
     return 'the image is ${width}x$height, not ${w}x$h';
   }
-  int different = 0;
-  for (int i = 0; i < a.length; i += 4) {
-    for (int c = i; c < i + 4; c++) {
-      if ((a[c] - b[c]).abs() > channelTolerance) {
-        different++;
-        break;
+  bool same(Uint8List p, int i, Uint8List q, int j) {
+    for (int c = 0; c < 4; c++) {
+      if ((p[i + c] - q[j + c]).abs() > channelTolerance) return false;
+    }
+    return true;
+  }
+
+  // The pixels in and around (x, y).
+  Iterable<int> around(int x, int y) sync* {
+    for (int v = math.max(0, y - 1); v <= math.min(h - 1, y + 1); v++) {
+      for (int u = math.max(0, x - 1); u <= math.min(w - 1, x + 1); u++) {
+        yield 4 * (v * w + u);
       }
+    }
+  }
+
+  bool isText(Uint8List p, int i) => _textColors.contains(
+    p[i + 3] << 24 | p[i] << 16 | p[i + 1] << 8 | p[i + 2],
+  );
+
+  // Whether pixel i of p is a blend of the pixels of q in near, which is what
+  // an edge that moved by less than a pixel is.
+  bool within(Uint8List p, int i, Uint8List q, Iterable<int> near) {
+    for (int c = 0; c < 4; c++) {
+      int low = 255;
+      int high = 0;
+      for (final int j in near) {
+        low = math.min(low, q[j + c]);
+        high = math.max(high, q[j + c]);
+      }
+      if (p[i + c] < low - channelTolerance) return false;
+      if (p[i + c] > high + channelTolerance) return false;
+    }
+    return true;
+  }
+
+  int different = 0;
+  for (int y = 0; y < h; y++) {
+    for (int x = 0; x < w; x++) {
+      final int i = 4 * (y * w + x);
+      if (same(a, i, b, i)) continue;
+      final Iterable<int> near = around(x, y);
+      final bool textEdge =
+          near.any((int j) => isText(a, j) || isText(b, j)) &&
+          within(a, i, b, near) &&
+          within(b, i, a, near);
+      if (!textEdge) different++;
     }
   }
   final double share = different / (width * height);
