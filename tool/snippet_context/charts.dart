@@ -6,11 +6,20 @@ import 'package:lumaviz_charts/lumaviz_charts.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
 
 class Reading {
-  const Reading(this.day, this.time, this.value, this.count);
+  const Reading(
+    this.day,
+    this.time,
+    this.seconds,
+    this.value,
+    this.count,
+    this.celsius,
+  );
   final DateTime day;
   final DateTime time;
+  final double seconds;
   final double value;
   final double count;
+  final double? celsius;
 }
 
 class DashedRenderer extends LvSeriesRenderer {

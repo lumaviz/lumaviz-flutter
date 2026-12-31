@@ -13,6 +13,11 @@ const Map<String, (String before, String after)>
 _wrappings = <String, (String, String)>{
   'declarations': ('', ''),
   'statements': ('Future<void> snippet(BuildContext context) async {', '}'),
+  // A part of a renderer's paint method.
+  'painting': (
+    'void snippet(Canvas canvas, LvSeriesPaintContext context) {',
+    '}',
+  ),
   // A page can show some of a widget's arguments alone.
   'arguments': (
     'final Widget snippet = LvDataGrid<Order>(rows: orders, columns: columns,',
@@ -119,7 +124,7 @@ Iterable<_Snippet> _snippetsOf(File page) sync* {
     for (final String line in snippet.code) isImport(line) ? '' : line,
   ];
   // Classes can't be in a function, so it starts after the last one.
-  final int classes = before.startsWith('Future') ? code.lastIndexOf('}') : -1;
+  final int classes = before.endsWith('{') ? code.lastIndexOf('}') : -1;
   final String text = <String>[
     ...code.take(classes + 1),
     before,
@@ -194,8 +199,10 @@ Future<Map<String, List<(int, String)>>> _analyze(Directory directory) async {
   return errors;
 }
 
-/// Ranks wrappings: one that doesn't parse says "Expected …", often.
+final RegExp _syntax = RegExp('^Expected|curly braces|keyword|function body');
+
+/// Ranks wrappings: errors in syntax say that it is the wrong one.
 int _cost(List<(int, String)> errors) => errors.fold(
   0,
-  (int sum, (int, String) e) => sum + (e.$2.startsWith('Expected') ? 20 : 1),
+  (int sum, (int, String) e) => sum + (_syntax.hasMatch(e.$2) ? 20 : 1),
 );
