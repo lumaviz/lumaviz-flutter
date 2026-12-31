@@ -78,8 +78,8 @@ void main() {
     WidgetTester tester,
   ) async {
     for (final (LvAxis axis, String ends) in <(LvAxis, String)>[
-      (const LvNumericAxis(min: 40, max: 0), 'from 40.0 to 0.0'),
-      (const LvLogAxis(min: 100, max: 1), 'from 100.0 to 1.0'),
+      (const LvNumericAxis(min: 40, max: 0), 'from 40 to 0'),
+      (const LvLogAxis(min: 100, max: 1), 'from 100 to 1'),
       (
         LvDateTimeAxis(min: DateTime.utc(2027), max: DateTime.utc(2026)),
         'from 2027-01-01 00:00:00.000Z to 2026-01-01 00:00:00.000Z',
@@ -89,7 +89,11 @@ void main() {
       final Object? error = tester.takeException();
       expect(error, isA<FlutterError>());
       expect('$error', contains('min above its max'));
-      expect('$error', contains(ends));
+      // The web prints 40, not 40.0.
+      expect(
+        '$error'.replaceAll('.0 ', ' ').replaceAll('.0.', '.'),
+        contains(ends),
+      );
       expect('$error', contains('swap them'));
       await tester.pumpWidget(const SizedBox());
     }
