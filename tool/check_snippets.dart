@@ -124,7 +124,12 @@ Iterable<_Snippet> _snippetsOf(File page) sync* {
     for (final String line in snippet.code) isImport(line) ? '' : line,
   ];
   // Classes can't be in a function, so it starts after the last one.
-  final int classes = before.endsWith('{') ? code.lastIndexOf('}') : -1;
+  final int lastClass = code.lastIndexWhere(
+    (String line) => line.contains(RegExp('^(abstract |final )?class ')),
+  );
+  final int classes = before.endsWith('{') && lastClass >= 0
+      ? code.indexOf('}', lastClass)
+      : -1;
   final String text = <String>[
     ...code.take(classes + 1),
     before,
