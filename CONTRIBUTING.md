@@ -8,6 +8,8 @@ Thanks for helping. This page covers how to set up, the rules every change follo
 2. Fork and clone the repo, then run `dart pub get` at the root. That resolves every package in the workspace.
 3. Check everything works: `dart run melos run analyze` and `dart run melos run test`.
 
+`apps/gallery/test/goldens_test.dart` compares pictures of every component with the images in `goldens/`. After a change that is meant to look different, run `flutter test --update-goldens test/goldens_test.dart` in `apps/gallery`, look at each changed image, and commit them. CI also checks coverage: at least 90% of the lines of `lumaviz_core`, and 80% of the other packages' (`dart run melos run test:coverage`, then `sh tool/check_coverage.sh`).
+
 ## Before you start
 
 - **Small fixes:** open a pull request directly.
@@ -44,9 +46,7 @@ Lumaviz is an independent alternative to commercial component suites. One copied
 
 Every commit needs a `Signed-off-by` line, which certifies the [Developer Certificate of Origin](https://developercertificate.org/): you wrote the change, or otherwise have the right to submit it under the project's licence.
 
-```
-
-`apps/gallery/test/goldens_test.dart` compares pictures of every component with the images in `goldens/`. After a change that is meant to look different, run `flutter test --update-goldens test/goldens_test.dart` in `apps/gallery`, look at each changed image, and commit them. The comparison allows for the small differences between platforms, so any machine can update them. CI also checks coverage: at least 90% of the lines of `lumaviz_core` and 80% of the other packages' (`dart run melos run test:coverage`, then `sh tool/check_coverage.sh`).sh
+```sh
 git commit -s -m "feat(grid): add frozen columns"
 ```
 
