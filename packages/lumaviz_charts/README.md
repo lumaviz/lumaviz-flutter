@@ -73,7 +73,7 @@ A y that is `double.nan` or infinite is a missing value:
 LvLineSeries(
   data: LvXYMapped<Reading>(
     readings,
-    x: (Reading r) => r.time,
+    x: (Reading r) => r.seconds,
     y: (Reading r) => r.celsius ?? double.nan, // the sensor was offline
   ),
 )
