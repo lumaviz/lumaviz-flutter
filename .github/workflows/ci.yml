@@ -47,6 +47,8 @@ jobs:
         run: dart format --output=none --set-exit-if-changed .
       - name: Analyze
         run: flutter analyze
+      - name: Snippets in the documentation compile
+        run: dart run tool/check_snippets.dart
       - name: Widgets layer only (ADR-0001)
         run: sh tool/check_widgets_only.sh
       - name: No public type name in two packages

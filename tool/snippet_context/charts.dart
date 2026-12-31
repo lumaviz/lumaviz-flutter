@@ -1,0 +1,42 @@
+// What the snippets about charts and data take from the reader's app.
+// ignore_for_file: depend_on_referenced_packages, public_member_api_docs
+import 'dart:typed_data';
+
+import 'package:lumaviz_charts/lumaviz_charts.dart';
+import 'package:lumaviz_core/lumaviz_core.dart';
+
+class Reading {
+  const Reading(this.day, this.time, this.value, this.count);
+  final DateTime day;
+  final DateTime time;
+  final double value;
+  final double count;
+}
+
+class DashedRenderer extends LvSeriesRenderer {
+  const DashedRenderer();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+late LvChartController controller;
+late List<LvCartesianSeries> series;
+late List<Reading> readings;
+late List<double> unitsSold;
+
+late LvXYData data;
+late LvXYData orders;
+late LvXYData trend;
+late LvXYData growth;
+late LvXYData quarters;
+late LvXYData capacity;
+late LvXYData demand;
+late LvXYData targets;
+
+late Float64List xs;
+late Float64List ys;
+late Float64List times;
+late Float64List values;
+late double t;
+late double value;
