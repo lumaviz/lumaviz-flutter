@@ -1,6 +1,8 @@
 ## Unreleased
 
 - Axis labels stay inside the chart. A label at the edge, such as the first x label of a chart without y labels, was drawn partly outside it; it now moves in just enough to fit. The plot and the other labels keep their places. An x label wider than the whole chart ends in an ellipsis.
+- `title` on every axis says what it measures: under the x labels, and beside the y labels, reading upwards. Screen readers read it with the chart.
+- Category names too long for their bands end in an ellipsis. Before, names that would overlap were left out, sometimes all but one. A chart whose names overlapped looks different; one whose names fit does not.
 
 ## 0.1.2
 

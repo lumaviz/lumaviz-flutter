@@ -64,13 +64,29 @@ LvCartesianChart(
 
 Each category is one band; a point's x is its category's index.
 
+## Axis titles
+
+`title:` says what an axis measures. Every axis takes one:
+
+```dart
+LvCartesianChart(
+  xAxis: const LvCategoryAxis(title: 'Quarter', labels: <String>['Q1', 'Q2', 'Q3', 'Q4']),
+  yAxis: const LvNumericAxis(title: 'Revenue (€m)'),
+  series: <LvCartesianSeries>[LvBarSeries(data: quarters)],
+)
+```
+
+It sits under the labels of the x-axis, and beside those of the y-axis, reading upwards. It is one line in the theme's label style, and ends in an ellipsis where the plot is too short for it. Screen readers read it with the chart.
+
 ## Ranges and ticks
 
 An axis fits the data unless given `min` and `max`. Numeric and log axes widen to round ticks; a date-time axis fills the data's span exactly unless `nice: true`. Labels that would overlap are thinned to every second, third, and so on.
 
 ## Where labels go
 
-A label is centred on its tick. At the edge of the chart it moves in just enough to stay inside, and an x label wider than the whole chart ends in an ellipsis. Labels that would overlap are thinned to every second, third … label, so keep category names short, or show fewer categories.
+A label is centred on its tick. At the edge of the chart it moves in just enough to stay inside, and an x label wider than the whole chart ends in an ellipsis. Labels that would overlap are thinned to every second, third … label.
+
+Names on a category axis are shortened first: one too long for its band ends in an ellipsis, and only bands too narrow for about eight letters are thinned. Zooming in brings the whole names back, and the tooltip always shows them.
 
 ## Label formats
 
