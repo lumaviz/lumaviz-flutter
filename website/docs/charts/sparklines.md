@@ -35,6 +35,10 @@ SizedBox(
 | `referenceLine` | A line at a value, `LvSparklineReferenceLine(100)`, or at the average, `LvSparklineReferenceLine.average()` |
 | `semanticLabel` | What screen readers say; by default a summary such as "Sparkline, 30 points, low 12, high 48, last 41" |
 
+## Missing values
+
+A value that is `double.nan` or infinite leaves a gap in a line or area, and no bar. The summary for screen readers covers the values that are there. See [Missing values](series.md#missing-values).
+
 ## In lists and tables
 
 A sparkline makes no widget or object per point and adds no repaint boundary, so hundreds fit in a scrolling list. It fills its constraints, and takes 100 by 24 along an unbounded axis, such as the height in a `ListView`. Inside text, give it a width with a `SizedBox`.

@@ -1,3 +1,10 @@
+## Unreleased
+
+- **Missing values draw as gaps.** A NaN or infinite y in a line, step line, area or sparkline made the whole series vanish. The line now breaks there and starts again, and a point with no neighbours is a dot. The axes fit the finite values, and bars leave out an infinite value as they did NaN. See "Missing values" in the README, also for custom renderers.
+- The Left and Right keys step past missing values. Before, landing on one hid the trackball or tooltip and sent the next press back to the middle.
+- A line, step line or area of a single point draws a dot, as a sparkline does. Before, it drew nothing.
+- A log y-axis no longer throws when a series has no values.
+
 ## 0.1.2
 
 - `fitVisible` on `LvNumericAxis` and `LvLogAxis`: as the y-axis, the range fits the shown series' points in view, rather than all of the data, as x zooms, pans or follows live data. A y range on the controller wins, and `min` and `max` still fix their ends. Sorted data is searched, and large `LvXYColumns` read through their block summary, so a million points cost about a hundred reads a frame; data in any order keeps its whole range.
