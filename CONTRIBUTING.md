@@ -44,7 +44,9 @@ Lumaviz is an independent alternative to commercial component suites. One copied
 
 Every commit needs a `Signed-off-by` line, which certifies the [Developer Certificate of Origin](https://developercertificate.org/): you wrote the change, or otherwise have the right to submit it under the project's licence.
 
-```sh
+```
+
+`apps/gallery/test/goldens_test.dart` compares pictures of every component with the images in `goldens/`. After a change that is meant to look different, run `flutter test --update-goldens test/goldens_test.dart` in `apps/gallery`, look at each changed image, and commit them. The comparison allows for the small differences between platforms, so any machine can update them. CI also checks coverage: at least 90% of the lines of `lumaviz_core` and 80% of the other packages' (`dart run melos run test:coverage`, then `sh tool/check_coverage.sh`).sh
 git commit -s -m "feat(grid): add frozen columns"
 ```
 

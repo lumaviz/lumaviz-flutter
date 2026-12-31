@@ -52,7 +52,9 @@ jobs:
       - name: No public type name in two packages
         run: sh tool/check_public_names.sh
       - name: Test
-        run: dart run melos run test
+        run: dart run melos run test:coverage
+      - name: Coverage floors
+        run: sh tool/check_coverage.sh
       # Web builds print numbers differently (100, not 100.0), which only a
       # browser run shows.
       - name: Test on the web (Chrome)

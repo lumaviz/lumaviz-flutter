@@ -7,6 +7,9 @@ pubspec_overrides.yaml
 .flutter-plugins-dependencies
 coverage/
 
+# Images a failed golden test writes
+**/test/failures/
+
 # Editors and OS
 .idea/
 *.iml
