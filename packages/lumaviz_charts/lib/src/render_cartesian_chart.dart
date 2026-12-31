@@ -606,6 +606,10 @@ class RenderLvCartesianChart extends RenderBox
       ? null
       : window;
 
+  /// [range] from its smaller end to its larger one.
+  static (double, double)? _upwards((double, double)? range) =>
+      range != null && range.$1 > range.$2 ? (range.$2, range.$1) : range;
+
   static bool _needsData(LvAxis axis) => switch (axis) {
     LvNumericAxis(:final double? min, :final double? max) ||
     LvLogAxis(
@@ -664,8 +668,19 @@ class RenderLvCartesianChart extends RenderBox
     return view;
   }
 
-  static (double, double)? _upwards((double, double)? range) =>
-      range != null && range.$1 > range.$2 ? (range.$2, range.$1) : range;
+  bool _debugCheckSorted() {
+    for (final LvCartesianSeries s in _series) {
+      if (s is! LvScatterSeries && s is! LvCustomSeries && !s.data.sortedByX) {
+        throw FlutterError(
+          '${s.runtimeType} needs data sorted by x.\n'
+          'Its data was created with sortedByX: false. Sort the data, or '
+          'draw it with LvScatterSeries or LvCustomSeries, which take points '
+          'in any order.',
+        );
+      }
+    }
+    return true;
+  }
 
   bool _debugCheckXAxis() {
     final (Object?, Object?, bool) ends = switch (_xAxis) {
@@ -688,20 +703,6 @@ class RenderLvCartesianChart extends RenderBox
         'smaller value to its larger one, so swap them. Only a y-axis can '
         'run the other way.',
       );
-    }
-    return true;
-  }
-
-  bool _debugCheckSorted() {
-    for (final LvCartesianSeries s in _series) {
-      if (s is! LvScatterSeries && s is! LvCustomSeries && !s.data.sortedByX) {
-        throw FlutterError(
-          '${s.runtimeType} needs data sorted by x.\n'
-          'Its data was created with sortedByX: false. Sort the data, or '
-          'draw it with LvScatterSeries or LvCustomSeries, which take points '
-          'in any order.',
-        );
-      }
     }
     return true;
   }
