@@ -1,3 +1,7 @@
+## Unreleased
+
+- Axis labels stay inside the chart. A label at the edge, such as the first x label of a chart without y labels, was drawn partly outside it; it now moves in just enough to fit. The plot and the other labels keep their places. An x label wider than the whole chart ends in an ellipsis.
+
 ## 0.1.2
 
 - `fitVisible` on `LvNumericAxis` and `LvLogAxis`: as the y-axis, the range fits the shown series' points in view, rather than all of the data, as x zooms, pans or follows live data. A y range on the controller wins, and `min` and `max` still fix their ends. Sorted data is searched, and large `LvXYColumns` read through their block summary, so a million points cost about a hundred reads a frame; data in any order keeps its whole range.

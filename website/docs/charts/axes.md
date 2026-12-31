@@ -68,6 +68,10 @@ Each category is one band; a point's x is its category's index.
 
 An axis fits the data unless given `min` and `max`. Numeric and log axes widen to round ticks; a date-time axis fills the data's span exactly unless `nice: true`. Labels that would overlap are thinned to every second, third, and so on.
 
+## Where labels go
+
+A label is centred on its tick. At the edge of the chart it moves in just enough to stay inside, and an x label wider than the whole chart ends in an ellipsis. Labels that would overlap are thinned to every second, third … label, so keep category names short, or show fewer categories.
+
 ## Label formats
 
 `formatter:` takes any `LvFormatter` from `lumaviz_core`:
