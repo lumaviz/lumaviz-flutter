@@ -1,36 +1,84 @@
-# lumaviz_grid
+# Lumaviz Data Grid
 
-A Flutter data grid and table for a million rows, built on Flutter's widgets layer: sort, filter, search, group, select, edit, pinned rows and columns, stacked headers, pages, CSV export and right-to-left layout. A fling over 1,000,000 rows × 20 columns takes about 2.5 ms a frame on a Mac, and the grid keeps no object per row or cell.
+[![Lumaviz: charts, a data grid and gauges for Flutter](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/banner.webp)](https://lumaviz.github.io/lumaviz-flutter/)
 
-Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-Clause, with no licence key, and built on Flutter's widgets layer.
+A Flutter data grid, or data table, for a million rows. Sort, filter, search, group, select, edit, page and export rows that stay in your own list.
+
+[![pub package](https://img.shields.io/pub/v/lumaviz_grid.svg)](https://pub.dev/packages/lumaviz_grid)
+[![CI](https://github.com/lumaviz/lumaviz-flutter/actions/workflows/ci.yml/badge.svg)](https://github.com/lumaviz/lumaviz-flutter/actions/workflows/ci.yml)
+[![Licence: BSD-3-Clause](https://img.shields.io/badge/licence-BSD--3--Clause-blue.svg)](https://github.com/lumaviz/lumaviz-flutter/blob/main/LICENSE)
+
+**[Live demo](https://lumaviz.github.io/lumaviz-flutter/demo/#/grid/million)** · **[Documentation](https://lumaviz.github.io/lumaviz-flutter/grid/)** · **[Catalogue](https://lumaviz.github.io/lumaviz-flutter/catalogue/#data-grid)**
+
+## Contents
+
+- [What it does](#what-it-does)
+- [Features](#features)
+- [Get started](#get-started)
+- [Sort, filter and group from code](#sort-filter-and-group-from-code)
+- [Edit cells](#edit-cells)
+- [Useful links](#useful-links)
+- [Help and feedback](#help-and-feedback)
+- [Licence](#licence)
+
+## What it does
+
+[![Scrolling through a million rows, sorting by customer and grouping by status](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/clips/grid-scroll.gif)](https://lumaviz.github.io/lumaviz-flutter/grid/)
+
+| [Sort, filter, search](https://lumaviz.github.io/lumaviz-flutter/grid/sort-filter-search/) | [Groups](https://lumaviz.github.io/lumaviz-flutter/grid/groups/) | [Widgets in cells](https://lumaviz.github.io/lumaviz-flutter/grid/data-and-columns/#widgets-in-cells) |
+| :---: | :---: | :---: |
+| [![Orders sorted by total, with filter buttons](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/grid-sort_filter.webp)](https://lumaviz.github.io/lumaviz-flutter/grid/sort-filter-search/) | [![Orders under a header for each status](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/grid-groups.webp)](https://lumaviz.github.io/lumaviz-flutter/grid/groups/) | [![Chips, meters and sparklines in cells](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/grid-cell_builders.webp)](https://lumaviz.github.io/lumaviz-flutter/grid/data-and-columns/#widgets-in-cells) |
+| [Pinned and frozen](https://lumaviz.github.io/lumaviz-flutter/grid/columns-and-headers/) | [Stacked headers](https://lumaviz.github.io/lumaviz-flutter/grid/columns-and-headers/#stacked-headers) | [Rows that fit their text](https://lumaviz.github.io/lumaviz-flutter/grid/columns-and-headers/#rows-that-fit-their-text) |
+| [![A pinned first column and a frozen totals row](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/grid-pinned.webp)](https://lumaviz.github.io/lumaviz-flutter/grid/columns-and-headers/) | [![Headers over quarters, halves and a year](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/grid-stacked_headers.webp)](https://lumaviz.github.io/lumaviz-flutter/grid/columns-and-headers/#stacked-headers) | [![Reviews of different lengths](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/grid-row_heights.webp)](https://lumaviz.github.io/lumaviz-flutter/grid/columns-and-headers/#rows-that-fit-their-text) |
+| [Selection](https://lumaviz.github.io/lumaviz-flutter/grid/selection-and-keyboard/) | [Pages](https://lumaviz.github.io/lumaviz-flutter/grid/pages-and-csv/) | [Right to left](https://lumaviz.github.io/lumaviz-flutter/grid/columns-and-headers/#right-to-left) |
+| [![Three selected rows with their total](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/grid-selection.webp)](https://lumaviz.github.io/lumaviz-flutter/grid/selection-and-keyboard/) | [![A page of orders with a pager below](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/grid-pages.webp)](https://lumaviz.github.io/lumaviz-flutter/grid/pages-and-csv/) | [![The grid mirrored](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/grid-right_to_left.webp)](https://lumaviz.github.io/lumaviz-flutter/grid/columns-and-headers/#right-to-left) |
+
+## Features
+
+- **[Rows](https://lumaviz.github.io/lumaviz-flutter/grid/data-and-columns/):** your own list, or cells by index. Read in place, never copied.
+- **[Columns](https://lumaviz.github.io/lumaviz-flutter/grid/columns-and-headers/):** typed values and formats; pin, resize and move them; stack headers over them.
+- **[Sort, filter and search](https://lumaviz.github.io/lumaviz-flutter/grid/sort-filter-search/):** off the UI thread, so a million rows keep scrolling while they sort.
+- **[Groups](https://lumaviz.github.io/lumaviz-flutter/grid/groups/):** rows under a header for each value, which collapse.
+- **[Selection and keyboard](https://lumaviz.github.io/lumaviz-flutter/grid/selection-and-keyboard/):** one row or many, and every key you'd expect.
+- **[Editing](https://lumaviz.github.io/lumaviz-flutter/grid/editing/):** text, number and check box editors, validation, and editors of your own.
+- **[Pages and CSV](https://lumaviz.github.io/lumaviz-flutter/grid/pages-and-csv/):** a ready-made pager, and export as a stream.
+- **[Theming](https://lumaviz.github.io/lumaviz-flutter/grid/theming/):** your colours, or your Material or Cupertino theme's.
+- **Fast:** a fling over 1,000,000 rows and 20 columns has a 95th percentile frame of 2.1 ms on a Mac and 6.2 ms on a Pixel 7 Pro. On that phone two other targets are missed, and [the results](https://lumaviz.github.io/lumaviz-flutter/grid/performance/) say which.
+- **Every platform:** Android, iOS, web, Windows, macOS and Linux.
+
+Groups inside groups, sums for a group, a filter menu and copy and paste [aren't there yet](https://lumaviz.github.io/lumaviz-flutter/features/#not-there-yet).
+
+## Get started
+
+**1. Add the packages.** They need Flutter 3.47 or later.
 
 ```sh
 flutter pub add lumaviz_grid lumaviz_core
 ```
 
-**[Documentation](https://lumaviz.github.io/lumaviz-flutter/grid/)** · **[Live demo](https://lumaviz.github.io/lumaviz-flutter/demo/#/grid)** · **[Example](https://pub.dev/packages/lumaviz_grid/example)**
+**2. Import them.**
 
-[![Scrolling through a million rows, sorting by customer and grouping by status](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/clips/grid-scroll.gif)](https://lumaviz.github.io/lumaviz-flutter/grid/)
+```dart
+import 'package:lumaviz_core/lumaviz_core.dart';
+import 'package:lumaviz_grid/lumaviz_grid.dart';
+```
 
-| [A million rows](https://lumaviz.github.io/lumaviz-flutter/grid/data-and-columns/) | [Groups](https://lumaviz.github.io/lumaviz-flutter/grid/groups/) | [Right to left, dark](https://lumaviz.github.io/lumaviz-flutter/grid/theming/) |
-| :---: | :---: | :---: |
-| [![A million orders sorted by total, with stacked headers and a pinned column](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/grid.png)](https://lumaviz.github.io/lumaviz-flutter/grid/data-and-columns/) | [![Orders grouped by status and searched for a city](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/grid-groups.png)](https://lumaviz.github.io/lumaviz-flutter/grid/groups/) | [![The grid right to left, in a dark theme](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/grid-rtl-dark.png)](https://lumaviz.github.io/lumaviz-flutter/grid/theming/) |
-
-## Usage
-
-`LvDataGrid` reads the app's rows where they already live and builds widgets only for the cells on screen, so a million rows cost the same per frame as a hundred. It keeps no object per row or cell ([RFC-0001](https://github.com/lumaviz/lumaviz-flutter/blob/main/rfcs/0001-architecture.md)), on its own viewport ([ADR-0003](https://github.com/lumaviz/lumaviz-flutter/blob/main/docs/adr/0003-grid-foundation.md)).
+**3. Give the grid your rows, and a column for each value.**
 
 ```dart
 LvDataGrid<Order>(
-  rows: orders, // the app's List<Order>, read in place
+  rows: orders, // your List<Order>, read in place
   pinnedColumns: 1,
   columns: [
-    LvGridColumn<Order, String>(id: 'id', label: 'Order', value: (o) => o.id),
-    // A tap on a header sorts by it; LvGridController.sortBy does it in code.
+    LvGridColumn<Order, String>(
+      id: 'customer',
+      label: 'Customer',
+      value: (order) => order.customer,
+    ),
     LvGridColumn<Order, double>(
       id: 'total',
       label: 'Total',
-      value: (o) => o.total,
+      value: (order) => order.total,
       formatter: const LvNumberFormatter(decimals: 2),
       alignment: AlignmentDirectional.centerEnd,
     ),
@@ -38,39 +86,58 @@ LvDataGrid<Order>(
 )
 ```
 
-Data with no row objects, such as typed lists, server pages or a database cursor, uses the index form:
+A tap on a header sorts. Drag a header to move its column, or its edge to resize it.
+
+**No row objects?** `LvDataGrid.indexed` asks for each cell by its row and column, from typed lists, a server page or a database cursor. [More on data](https://lumaviz.github.io/lumaviz-flutter/grid/data-and-columns/).
+
+## Sort, filter and group from code
+
+Give the grid a controller:
 
 ```dart
-LvDataGrid<int>.indexed(
-  rowCount: 1000000,
-  columns: [
-    LvGridColumn<int, double>(id: 'price', label: 'Price'),
-  ],
-  cellValue: (int row, int column) => prices[row],
+final controller = LvGridController();
+
+controller.sortBy('total', ascending: false);
+controller.filterBy('total', const LvGridFilter.range(min: 100));
+controller.search = 'lima';
+controller.groupBy('status');
+controller.pageSize = 50;
+
+// After you change your list:
+controller.rowsInserted(0, 1);
+```
+
+## Edit cells
+
+A column with `onCommit` is editable. You store the value:
+
+```dart
+LvGridColumn<Order, int>(
+  id: 'qty',
+  label: 'Qty',
+  value: (order) => order.qty,
+  validate: (qty) => qty < 1 ? 'At least 1' : null,
+  onCommit: (row, qty) => orders[row].qty = qty,
 )
 ```
 
-- **Columns:** typed values, `LvFormatter`s from `lumaviz_core`, alignment, widths, and a `cellBuilder` for any cell content.
-- **Pinned and frozen:** the header row stays on top, `frozenRows` rows stay under it while the others scroll, and `pinnedColumns` stay at the start while the others scroll sideways. Frozen rows are the first rows in the order shown, so a sort or a filter changes which rows they are, and while the grid is grouped a group's header row counts as one. Only as many freeze as fit in half the height below the header, so the other rows always have room; a divider marks where the frozen rows end. Taps and keys reach them like any row, a row that comes into view from the keyboard stops below them, and Page Up and Page Down move by the height of the rows that scroll.
-- **Resize and reorder:** drag the end edge of a header to resize its column, and double-click or double-tap that edge to fit the column to its header and its widest cell on screen. Drag a header with a mouse, or long-press it on touch, to move its column; a line shows where it goes. Columns move within their side of `pinnedColumns`, so a drop never pins or unpins one. From the keyboard, Ctrl or ⌘ with Shift and Left or Right moves the column with focus, and Alt with Left or Right resizes it; screen readers get the same as actions on the header. The widths and the order live in `LvGridController` by column id (`columnWidths`, `setColumnWidth`, `clearColumnWidths`, `columnOrder`), so an app can save and restore them. Each column can opt out with `resizable: false` or `reorderable: false`, and `minWidth` and `maxWidth` bound what a resize gives it. A fit measures cells by their intrinsic width, so a `cellBuilder`'s widgets need to support that (a `LayoutBuilder` doesn't).
-- **Stacked headers:** `headerGroups: [LvGridHeaderGroup(label: '2026', groups: [LvGridHeaderGroup(label: 'H1', columns: ['q1', 'q2']), ...])]` puts headers over groups of columns, named by id, and each level of groups adds a header row, `headerHeight` tall. A column in no group has a header as tall as all the rows. A group's columns stay together: a column moves only among its group's columns and groups, and dragging a group's header moves the whole group, as do the screen reader actions "Move group left" and "Move group right" on it. Dragging the end edge of a group's header resizes its last column, and a double-click fits that column. The pinned columns' edge splits a group with columns on both sides into two headers, as does a `columnOrder` set in code that puts other columns between a group's.
-- **Sort:** a tap on a header sorts by its column: ascending, then descending, then the data's own order. The order is an `Int32List` of row indices; the app's list is never copied or reordered. Numbers, dates and booleans sort in a background isolate; a text column over 5,000 rows sorts in runs, each in its own background isolate as soon as it is read, then merged; smaller text columns sort on the UI isolate, so the order shows on the next frame. Values are read on the UI isolate in slices, one after each frame and as long as the frame leaves free (2 to 10 ms), so the grid keeps scrolling while a million rows sort. On the web, which has no background isolates, the sort itself runs on the UI thread. Text compares without case, ties keep the data's order, and empty values go last. `sortable: false` turns a column's sort off, and `compare` gives it its own order (run on the UI isolate).
-- **Filter:** `controller.filterBy('total', LvGridFilter.range(min: 100))` keeps the rows that meet the condition, and `controller.search = 'lima 10'` keeps the rows that contain every word, without case, in their text columns. Conditions are plain data: `LvGridFilter.text` (contains, equals, starts with or ends with, on the text the column shows), `.range` for numbers and dates, `.values` for a set of values, `.blank`, and `.where` for a test of your own. Every filter must match. Text is matched on the UI isolate up to 5,000 rows and in a background isolate above that; the other conditions are tested as values are read, in slices after frames, as for a sort. The rows that pass are an `Int32List` of row indices, and only those are sorted. A funnel in the header marks a filtered column, and `shownRowCount` says how many rows pass. Text columns are searched by default; `searchable: true` adds a number or date column's formatted text.
-- **Group:** `controller.groupBy('region')` puts the rows that pass under a header row for each value of the column, which shows the value as the column shows it, with how many rows it holds. Groups follow the column's sort order, ascending, or descending while the grid is sorted that way by that column, and blank cells make a last group. Rows keep the grid's sort within their group. Groups start expanded: a tap on a header, Space, Enter, or Left and Right on it, collapse and expand it, as do `setGroupCollapsed`, `collapseAllGroups` and `expandAllGroups`. Values are read once, in slices after frames, and the grouped rows are the same `Int32List` of row indices with each header as a negative entry, so collapsing a group needs no new read. Headers span the grid, stay put as it scrolls sideways, keep `rowHeight` with either row sizing, and tell screen readers the value, the count and whether the group is expanded. One level for now; `clearGroup` ungroups.
-- **Content-sized rows:** with `rowSizing: LvGridRowSizing.content`, a row is as tall as its tallest cell, and at least `rowHeight`. `maxLines` lets the default text cell wrap. Heights are kept per data row, so a sort keeps them, and every lookup is O(log n): a fling over a million content-sized rows takes 3 ms a frame on a Mac (p95), and 9.5 ms on a Pixel 7 Pro, more than a frame at 120 Hz. Columns with `sizesRow: true` (the default) set the height, even while scrolled sideways out of view, so rows don't change height as you scroll; set it to false on columns that never wrap, to save that work. Rows above the screen that grow as they come into view don't move what's on it, and a grid scrolled to the end stays at the end.
-- **Selection:** pass `selection: LvGridSelectionBehavior()` to select one row at a time, or `LvGridSelectionBehavior(mode: LvGridSelectionMode.multiple)` for many: a tap selects a row, Ctrl or ⌘ with a tap adds or removes one, Shift with a tap selects a range in the order shown, and on a touch screen each tap adds or removes. The selection lives in `LvGridController` (`selectedRows`, `isSelected`, `selectRows`, `selectRange`, `setSelected`, `clearSelection`) as one bit per data row, so it follows rows through a sort, a filter, and inserts and removes, and selecting a million rows costs 125 KB. Selected rows take `selectionColor`, and screen readers hear which cells are selected.
-- **Keyboard:** the grid takes focus on a tap or with Tab. Arrow keys move from cell to cell, Home and End go to the start and end of the row, Ctrl or ⌘ with them to the first and last cell, and Page Up and Page Down move a screen at a time. The cell with focus scrolls into view, with a `focusColor` ring when the keyboard is in use. Space selects the row, and Escape clears the selection; in multiple mode Space adds or removes the row, Shift with Up or Down selects a range, and Ctrl or ⌘ with A selects every row shown (on the page, while paged). Up from the first row reaches the header, where Space or Enter sorts by the column. Keys the grid doesn't use, such as Escape with nothing selected or Enter on a row, go on to the app.
-- **Editing:** a column with `onCommit: (row, value) { ... }` is editable. A double-click or double-tap on a cell, Enter or F2 on the cell with focus, or typing on it opens an editor in the cell; typing puts what was typed in place of the value. Enter commits and moves down, Tab commits and moves along the row, Shift goes the other way, and Escape cancels. A tap elsewhere, focus leaving the editor, or the cell scrolling out of view commits too. The app stores the value and the grid reads the row again, as after `rowChanged`, so the sort, the filters, the groups and a content-sized row follow it; the grid never writes to the data. `String` columns get a text field, `int`, `double` and `num` columns a number field that parses what is typed, and `bool` columns a check box that Space or a tap flips; editors are one line, on `EditableText`. `validate` returns why a value is not accepted: the editor stays open, outlined in `errorColor`, with the message below the cell (in the nearest `Overlay`), read out to screen readers. `editorBuilder` builds any other editor from an `LvGridCellEdit` (the row, the value, the text typed, the error, a focus node, `commit` and `cancel`). Screen readers get an "Edit" action on editable cells.
-- **Pages:** `controller.pageSize = 50` shows the rows 50 at a time, and `page` (from 0), `nextPage`, `previousPage`, `firstPage` and `lastPage` turn them; `pageCount` says how many there are, after the frame that shows them. Pages hold the rows in the order shown, after the filters, the search and the sort; grouped, a group's header row counts as a row and a collapsed group's rows take no room. Each page starts at its top, its first rows are the frozen ones, and Ctrl or ⌘ with A selects its rows. A new sort, filter, search or grouping goes back to the first page; rows inserted or removed keep the page, and a page past the last shows the last. `LvGridPager(controller: controller)` is a pager to place under the grid or anywhere else: first, previous, next and last buttons around "Page 3 of 20" (`label` gives other text), focusable, pressed with Enter or Space, mirrored right to left, and told to screen readers, with the page shown as a live region.
-- **CSV export:** `controller.csv()` gives the rows the grid shows as a `Stream<String>` of CSV text: write the chunks to a file as they come, or `await controller.csv().join()` for one string. The rows come in the order shown, after the filters and the search, including the rows of collapsed groups and without the group header rows, from every page; `pageOnly: true` keeps the page shown and `selectedOnly: true` the selected rows. The columns come in the order shown, under a header line of their labels. Values are written for a spreadsheet to read back: numbers as Dart writes them, without a trailing `.0` and the same on the web, dates in ISO 8601, `true` and `false`, empty for blanks, strings as they are, and other types through the column's formatter; a column's `csv: (value) => ...` writes its own text. Fields are quoted as RFC 4180 has it, and lines end with CRLF. A sort or filter still being worked out is waited for. Values are read on the UI isolate in slices, one after each frame and as long as the frame leaves free at the display's refresh rate (2 to 10 ms), each one a chunk, so the grid keeps scrolling during a long export; pausing the subscription pauses it. Rows inserted or removed during the export, or the grid going away, end it with a `StateError`. Spreadsheets may run a field that starts with `=`, `+`, `-` or `@` as a formula, so escape such text in `csv` when the data comes from people you don't trust.
-- **Changes in place:** `LvGridController` takes `rowsInserted`, `rowsRemoved`, `rowChanged` and `reset`, and holds the sort (`sortBy`, `clearSort`) and the selection. Unsorted, rows inserted or removed above the first row on screen don't move it. Sorted or filtered, the grid sorts and filters again; until the new rows arrive, inserted rows show at the end.
-- **Right to left:** under a right-to-left `Directionality`, columns run from the right, pinned columns sit on the right edge, and horizontal scrolling starts from the right. Stacked headers, resize handles, the drop line, the sort arrow and funnel, group headers, hit testing and the focus ring mirror with it. Left and Right, and the keys that move and resize columns, follow the screen, and screen readers read the cells in reading order. `horizontalController`'s offset counts from the start edge, as a horizontal `ListView`'s does.
-- **Theme:** `LvGridThemeData` in `lumaviz_core` (header, text styles, stripes, grid lines, dividers, padding, selection, focus, group header and error colours), through `LvTheme`. `lumaviz_material` and `lumaviz_cupertino` fill it from a Material or Cupertino theme.
+## Useful links
 
-## Next
+| | |
+| --- | --- |
+| [Live demo](https://lumaviz.github.io/lumaviz-flutter/demo/#/grid/million) | Up to a million orders, in your browser |
+| [Documentation](https://lumaviz.github.io/lumaviz-flutter/grid/) | A page for each feature, with every option |
+| [Performance](https://lumaviz.github.io/lumaviz-flutter/grid/performance/) | What is measured, and how |
+| [API reference](https://pub.dev/documentation/lumaviz_grid/latest/) | Every class |
+| [lumaviz_charts](https://pub.dev/packages/lumaviz_charts) | Charts, and sparklines for your cells |
+| [lumaviz_gauges](https://pub.dev/packages/lumaviz_gauges) | Radial and linear gauges |
 
-Nested groups, and group summaries such as sums, with rows frozen at the bottom for them; a filter UI; a content-sized header; cell and column selection; scrolling while a header is dragged to the grid's edge; keyboard focus on group headers, and a group's label that stays in view while the group scrolls sideways; editors of more than one line, and copying and pasting cells.
+## Help and feedback
 
-## Status
+- Ask a question in [Discussions](https://github.com/lumaviz/lumaviz-flutter/discussions).
+- Report a bug or ask for a feature in [Issues](https://github.com/lumaviz/lumaviz-flutter/issues).
+- Send a fix: start with [CONTRIBUTING](https://github.com/lumaviz/lumaviz-flutter/blob/main/CONTRIBUTING.md).
 
-0.1.0 has the v1 grid scope: sort, filter, search and group; pinned rows and columns and stacked headers; resizing and moving columns; content-sized rows; selection, keyboard navigation and screen readers; editing; pages and CSV export; and right-to-left layout. It is measured on a Mac and a Pixel 7 Pro ([performance](https://lumaviz.github.io/lumaviz-flutter/grid/performance/), [results](https://github.com/lumaviz/lumaviz-flutter/blob/main/apps/bench/results/summary.md)). On the phone, two budgets are missed: sorting 100,000 rows of text takes 142 ms against 100 ms, and a fling over content-sized rows has a p95 of 9.5 ms against 8 ms. The plan's mid-range, low-end and iPhone reference phones follow.
+## Licence
+
+[BSD-3-Clause](https://github.com/lumaviz/lumaviz-flutter/blob/main/LICENSE), the licence Flutter itself uses. Free for any use, with no licence key and no limit on company size or revenue.

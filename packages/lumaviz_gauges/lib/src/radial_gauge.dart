@@ -15,6 +15,8 @@ import 'render_pointers.dart';
 /// A round gauge: one or more arc axes with ticks, labels and range bands,
 /// pointers that show values on them, and annotations.
 ///
+/// ![A speedometer](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/gauges-speedometer.webp)
+///
 /// ```dart
 /// LvRadialGauge(
 ///   semanticLabel: 'Speed',
@@ -42,6 +44,10 @@ import 'render_pointers.dart';
 ///
 /// Colours, sizes and label style come from the nearest [LvTheme]'s
 /// [LvGaugeThemeData].
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/).
+///
+/// {@category Gauges}
 class LvRadialGauge extends StatefulWidget {
   /// Creates a radial gauge.
   const LvRadialGauge({

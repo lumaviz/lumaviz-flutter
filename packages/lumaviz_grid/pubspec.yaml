@@ -10,6 +10,12 @@ screenshots:
     path: screenshots/grid.webp
   - description: "Rows grouped by status, with a filter and selected rows"
     path: screenshots/grid-groups.webp
+  - description: "Chips, meters and sparklines in cells"
+    path: screenshots/widgets-in-cells.webp
+  - description: "A pinned column and a frozen row of totals"
+    path: screenshots/pinned.webp
+  - description: "Headers stacked over quarters, halves and a year"
+    path: screenshots/stacked-headers.webp
   - description: "The same grid right to left, in a dark theme"
     path: screenshots/grid-rtl-dark.webp
 topics:

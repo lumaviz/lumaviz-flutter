@@ -2,6 +2,8 @@ part of 'render_cartesian_chart.dart';
 
 /// Paints a series of an [LvCartesianChart] its own way.
 ///
+/// ![Lollipops drawn by a renderer](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-lollipop.webp)
+///
 /// Give one to any series as its `renderer` to change how a built-in type
 /// draws, such as dashes, a gradient or labels on the points, or to an
 /// [LvCustomSeries] for a kind of chart the built-in types don't cover.
@@ -56,6 +58,10 @@ part of 'render_cartesian_chart.dart';
 /// them, and the legend shows the type's swatch unless [paintSwatch] paints
 /// one. To draw beyond the points, such as error bars, give the axes a
 /// `min` and `max` that leave room.
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/custom-renderers/).
+///
+/// {@category Series}
 abstract class LvSeriesRenderer {
   /// Lets subclasses be `const`.
   const LvSeriesRenderer();

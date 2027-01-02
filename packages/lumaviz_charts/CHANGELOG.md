@@ -1,3 +1,7 @@
+## Unreleased
+
+- Docs: a page for each chart type, with its picture, code and every option, and samples that run in the page. The README shows what there is and how to start; the long reference moved to the documentation. The main classes show a picture and an example in the API reference.
+
 ## 0.1.2
 
 - `fitVisible` on `LvNumericAxis` and `LvLogAxis`: as the y-axis, the range fits the shown series' points in view, rather than all of the data, as x zooms, pans or follows live data. A y range on the controller wins, and `min` and `max` still fix their ends. Sorted data is searched, and large `LvXYColumns` read through their block summary, so a million points cost about a hundred reads a frame; data in any order keeps its whole range.

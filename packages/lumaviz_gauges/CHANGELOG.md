@@ -1,3 +1,7 @@
+## Unreleased
+
+- Docs: nine gauges to copy from, each running in its page, and every option listed. The README shows what there is and how to start; the long reference moved to the documentation. The main classes show a picture and an example in the API reference.
+
 ## 0.1.2
 
 - Docs: the README links to the live playground, where every option can be tried and its code copied.

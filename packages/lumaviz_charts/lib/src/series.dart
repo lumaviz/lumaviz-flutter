@@ -71,6 +71,8 @@ enum LvDownsampling {
 
 /// A line through the points of [data], in order of x.
 ///
+/// ![Three lines with a trackball](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-line.webp)
+///
 /// ```dart
 /// LvLineSeries(
 ///   name: 'Revenue',
@@ -79,6 +81,10 @@ enum LvDownsampling {
 /// ```
 ///
 /// [data] must be sorted by x.
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/line/).
+///
+/// {@category Series}
 final class LvLineSeries extends LvCartesianSeries {
   /// Creates a line series.
   const LvLineSeries({
@@ -122,7 +128,21 @@ enum LvStepMode {
 
 /// A line that moves in horizontal and vertical steps between points.
 ///
+/// ![A price that holds until it changes](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-step.webp)
+///
 /// [data] must be sorted by x.
+///
+/// ```dart
+/// LvStepLineSeries(
+///   name: 'Price',
+///   data: prices,
+///   mode: LvStepMode.after, // a value holds until the next point
+/// )
+/// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/step/).
+///
+/// {@category Series}
 final class LvStepLineSeries extends LvCartesianSeries {
   /// Creates a step line series.
   const LvStepLineSeries({
@@ -153,8 +173,23 @@ final class LvStepLineSeries extends LvCartesianSeries {
 
 /// The area between a line through the points and a [baseline].
 ///
+/// ![Two areas over a day](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-area.webp)
+///
 /// An axis that follows the data includes the baseline. [data] must be
 /// sorted by x.
+///
+/// ```dart
+/// LvAreaSeries(
+///   name: 'Visits',
+///   data: visits,
+///   baseline: 0,
+///   fillColor: const Color(0x330072B2),
+/// )
+/// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/area/).
+///
+/// {@category Series}
 final class LvAreaSeries extends LvCartesianSeries {
   /// Creates an area series.
   const LvAreaSeries({
@@ -197,11 +232,26 @@ final class LvAreaSeries extends LvCartesianSeries {
 
 /// A vertical bar from a [baseline] to each point.
 ///
+/// ![Sales by month as bars](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-bar.webp)
+///
 /// Bars are [widthFactor] of the smallest gap between neighbouring x values
 /// wide, and at least one pixel. An axis that follows the data includes the
 /// baseline and half a gap beyond the first and last bars. Where bars are
 /// narrower than a pixel, each pixel column shows the full range of its
 /// bars. [data] must be sorted by x.
+///
+/// ```dart
+/// LvCartesianChart(
+///   xAxis: const LvCategoryAxis(labels: <String>['Q1', 'Q2', 'Q3', 'Q4']),
+///   series: <LvCartesianSeries>[
+///     LvBarSeries(name: 'Sales', data: quarters, widthFactor: 0.6),
+///   ],
+/// )
+/// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/bar/).
+///
+/// {@category Series}
 final class LvBarSeries extends LvCartesianSeries {
   /// Creates a bar series.
   const LvBarSeries({
@@ -244,9 +294,24 @@ enum LvMarkerShape {
 
 /// A marker at each point.
 ///
+/// ![Two groups of points](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-scatter.webp)
+///
 /// [data] may be in any order (`sortedByX: false`). Where several points
 /// fall on the same pixel, one marker is drawn there, so drawing cost
 /// follows the plot's area rather than the point count.
+///
+/// ```dart
+/// LvScatterSeries(
+///   name: 'Samples',
+///   data: LvXYColumns(x: xs, y: ys, sortedByX: false),
+///   size: 4,
+///   shape: LvMarkerShape.square,
+/// )
+/// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/scatter/).
+///
+/// {@category Series}
 final class LvScatterSeries extends LvCartesianSeries {
   /// Creates a scatter series.
   const LvScatterSeries({
@@ -278,6 +343,8 @@ final class LvScatterSeries extends LvCartesianSeries {
 /// A series that its [renderer] draws, for a kind of chart the built-in
 /// types don't cover, such as error bars, a band or candles.
 ///
+/// ![Candles drawn by a renderer](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-candlestick.webp)
+///
 /// ```dart
 /// LvCustomSeries(
 ///   name: 'Readings',
@@ -297,6 +364,10 @@ final class LvScatterSeries extends LvCartesianSeries {
 /// [data] may be in any order (`sortedByX: false`). The chart then gives
 /// the renderer every point as visible, and the renderer can't use
 /// [LvSeriesPaintContext.project], which needs sorted data.
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/custom-renderers/).
+///
+/// {@category Series}
 final class LvCustomSeries extends LvCartesianSeries {
   /// Creates a series drawn by [renderer].
   const LvCustomSeries({

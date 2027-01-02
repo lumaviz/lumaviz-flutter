@@ -13,11 +13,25 @@ enum LvGridSelectionMode {
 
 /// Turns taps and keys into row selection in an [LvDataGrid].
 ///
+/// ![Three selected rows](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/grid-selection.webp)
+///
 /// The selection itself lives in [LvGridController], kept by data row, so a
 /// sort keeps it. On a focused grid, Space selects the row with focus (in
 /// [LvGridSelectionMode.multiple], adds or removes it), Shift with Up or
 /// Down extends the selection, Ctrl+A (Cmd+A) selects every row, and Escape
 /// clears the selection.
+///
+/// ```dart
+/// LvDataGrid<Order>(
+///   rows: orders,
+///   columns: columns,
+///   selection: const LvGridSelectionBehavior(
+///     mode: LvGridSelectionMode.multiple,
+///   ),
+/// )
+/// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/grid/selection-and-keyboard/).
 @immutable
 final class LvGridSelectionBehavior {
   /// Creates a selection behaviour.

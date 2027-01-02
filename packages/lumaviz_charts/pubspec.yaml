@@ -10,6 +10,8 @@ screenshots:
     path: screenshots/line-million.webp
   - description: "Line, area and step series with a legend and a trackball"
     path: screenshots/line-area-step.webp
+  - description: "Bars with their moving average and a target line"
+    path: screenshots/combination.webp
   - description: "A bar chart on a category axis with a tooltip"
     path: screenshots/bar.webp
   - description: "A scatter chart of 20,000 points in any order, with a tooltip"
@@ -20,7 +22,7 @@ screenshots:
     path: screenshots/live.webp
   - description: "Line, area and bar sparklines in KPI rows"
     path: screenshots/sparklines.webp
-  - description: "Custom renderers: a gradient line and lollipops"
+  - description: "Custom renderers: a gradient area and lollipops"
     path: screenshots/custom-renderers.webp
   - description: "A chart in a dark theme"
     path: screenshots/line-area-step-dark.webp

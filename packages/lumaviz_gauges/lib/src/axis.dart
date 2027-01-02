@@ -5,6 +5,8 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 /// A coloured band over a range of values along a gauge axis, such as a
 /// warning zone from 80 to 100.
 ///
+/// ![Four bands along a half circle](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/gauges-half_circle.webp)
+///
 /// By default a band lies on the axis line and is just as wide, so it
 /// colours that part of the line. [thickness] and [offset] move it off the
 /// line. Bands describe values, not shapes, so a linear gauge can use them
@@ -13,6 +15,10 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 /// ```dart
 /// const LvRangeBand(from: 80, to: 100, color: Color(0xFFD55E00))
 /// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/).
+///
+/// {@category Axes}
 @immutable
 final class LvRangeBand {
   /// Creates a band from [from] to [to], in axis values.
@@ -59,6 +65,8 @@ final class LvRangeBand {
 /// An axis drawn along an arc of an [LvRadialGauge]: a line, ticks, labels
 /// and range bands.
 ///
+/// ![Two axes on one dial](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/gauges-two_scales.webp)
+///
 /// Angles are in degrees, clockwise from 12 o'clock. The default axis runs
 /// from 0 to 100 over 270°, leaving a gap at the bottom:
 ///
@@ -72,6 +80,10 @@ final class LvRangeBand {
 /// a power of ten, about [tickCount] of them. Ticks and labels sit inside
 /// the axis line unless [tickPosition] and [labelPosition] put them
 /// outside it, where the gauge leaves room for them.
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/#arc-axes).
+///
+/// {@category Axes}
 @immutable
 final class LvArcAxis {
   /// Creates an arc axis.
@@ -239,6 +251,8 @@ enum LvGaugeLabelPosition {
 /// An axis drawn along a straight line of an [LvLinearGauge]: a line, ticks,
 /// labels and range bands.
 ///
+/// ![Two axes, one each side of a thermometer](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/gauges-thermometer.webp)
+///
 /// The gauge sets the line's direction. A horizontal axis runs from left to
 /// right, or from right to left when the ambient [Directionality] is
 /// right-to-left, and a vertical axis runs from bottom to top. [inverted]
@@ -252,6 +266,10 @@ enum LvGaugeLabelPosition {
 ///
 /// Ticks fall on round values, as on a chart axis: steps of 1, 2 or 5 times
 /// a power of ten, about [tickCount] of them.
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/gauges/linear-gauge/#linear-axes).
+///
+/// {@category Axes}
 @immutable
 final class LvLinearAxis {
   /// Creates a linear axis.

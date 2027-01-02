@@ -60,6 +60,8 @@ sealed class LvValueAxis extends LvAxis {
 
 /// A linear numeric axis.
 ///
+/// ![A y-axis with short dollar amounts](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-axis_format.webp)
+///
 /// By default the axis spans the data and widens to round ticks:
 ///
 /// ```dart
@@ -67,6 +69,10 @@ sealed class LvValueAxis extends LvAxis {
 /// const LvNumericAxis(min: 0, max: 100, nice: false); // exactly 0 to 100
 /// LvNumericAxis(formatter: LvNumberFormatter(suffix: ' ms'));
 /// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/axes/).
+///
+/// {@category Axes}
 final class LvNumericAxis extends LvValueAxis {
   /// Creates a numeric axis.
   const LvNumericAxis({
@@ -145,6 +151,8 @@ final class LvNumericAxis extends LvValueAxis {
 /// A base-10 logarithmic axis, giving each power of ten the same space: for
 /// data that spans several orders of magnitude.
 ///
+/// ![Steady growth as a straight line on a log axis](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-axis_log.webp)
+///
 /// Ticks fall on powers of ten. When the axis spans only a few, it also
 /// draws grid lines at 2, 3 … 9 times each power, and labels the powers.
 /// Zero and negative values have no logarithm: on the x-axis those points
@@ -155,6 +163,10 @@ final class LvNumericAxis extends LvValueAxis {
 /// const LvLogAxis(); // fits the positive data, widened to powers of ten
 /// const LvLogAxis(min: 1, max: 1e6);
 /// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/axes/#log-axis).
+///
+/// {@category Axes}
 final class LvLogAxis extends LvValueAxis {
   /// Creates a log axis. [min] and [max], when given, must be positive.
   const LvLogAxis({
@@ -214,6 +226,8 @@ final class LvLogAxis extends LvValueAxis {
 /// A time axis, for an x-axis whose values are milliseconds since the epoch,
 /// such as `x: (Sale s) => s.time.millisecondsSinceEpoch.toDouble()`.
 ///
+/// ![A year of readings on a date-time axis](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-axis_time.webp)
+///
 /// Ticks fall on calendar boundaries (on the hour, the first of a month and
 /// so on) in local time, or in UTC with [utc]. They stay on those boundaries
 /// across daylight-saving changes. Labels show the shortest text that places
@@ -224,6 +238,10 @@ final class LvLogAxis extends LvValueAxis {
 /// LvDateTimeAxis(min: DateTime(2026), max: DateTime(2027));
 /// const LvDateTimeAxis(formatter: LvDateTimeFormatter('d/M'));
 /// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/axes/#date-time-axis).
+///
+/// {@category Axes}
 final class LvDateTimeAxis extends LvAxis {
   /// Creates a time axis.
   const LvDateTimeAxis({
@@ -276,6 +294,8 @@ final class LvDateTimeAxis extends LvAxis {
 /// An axis of named categories, for an x-axis whose values are category
 /// indices: 0 for the first label, 1 for the next.
 ///
+/// ![Months on a category axis](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-bar.webp)
+///
 /// Each category gets a band of equal width, with its label in the middle,
 /// so a bar series fills 70% of each band by default.
 ///
@@ -289,6 +309,10 @@ final class LvDateTimeAxis extends LvAxis {
 ///   ],
 /// )
 /// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/axes/#category-axis).
+///
+/// {@category Axes}
 final class LvCategoryAxis extends LvAxis {
   /// Creates a category axis.
   const LvCategoryAxis({

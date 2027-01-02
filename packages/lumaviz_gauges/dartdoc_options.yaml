@@ -1,0 +1,10 @@
+# Groups the main classes in the API reference.
+dartdoc:
+  categories:
+    Gauges:
+      name: Gauges
+    Axes:
+      name: Axes
+    Pointers:
+      name: Pointers
+  categoryOrder: [Gauges, Axes, Pointers]

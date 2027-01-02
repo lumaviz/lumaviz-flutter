@@ -1,3 +1,7 @@
+## Unreleased
+
+- Docs: each feature has a sample that runs in its page, and every option is listed. The README shows what there is and how to start; the long reference moved to the documentation. The main classes show a picture and an example in the API reference.
+
 ## 0.1.0
 
 - `LvDataGrid` on its own `TwoDimensionalViewport`: the app's `List<R>` read in place, or `LvDataGrid.indexed` with a `cellValue` callback; widgets only for the cells in view and the cache area; fixed row heights.

@@ -1,46 +1,82 @@
-# lumaviz_gauges
+# Lumaviz Gauges
 
-Radial and linear gauges with axes, ranges, pointers and annotations, built on Flutter's widgets layer. A pointer animating to a new value repaints only the pointer layer: the axes are painted once, in a layer of their own, on both gauges.
+[![Lumaviz: charts, a data grid and gauges for Flutter](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/banner.webp)](https://lumaviz.github.io/lumaviz-flutter/)
 
-Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-Clause, with no licence key, and built on Flutter's widgets layer.
+Radial and linear gauges for Flutter: speedometers, thermostats, progress rings, levels, sliders and thermometers, with pointers that animate and can be dragged.
+
+[![pub package](https://img.shields.io/pub/v/lumaviz_gauges.svg)](https://pub.dev/packages/lumaviz_gauges)
+[![CI](https://github.com/lumaviz/lumaviz-flutter/actions/workflows/ci.yml/badge.svg)](https://github.com/lumaviz/lumaviz-flutter/actions/workflows/ci.yml)
+[![Licence: BSD-3-Clause](https://img.shields.io/badge/licence-BSD--3--Clause-blue.svg)](https://github.com/lumaviz/lumaviz-flutter/blob/main/LICENSE)
+
+**[Live demo](https://lumaviz.github.io/lumaviz-flutter/demo/#/gauges/speedometer)** · **[Documentation](https://lumaviz.github.io/lumaviz-flutter/gauges/)** · **[Catalogue](https://lumaviz.github.io/lumaviz-flutter/catalogue/#radial-gauges)** · **[Playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/radial-gauge)**
+
+## Contents
+
+- [What you can build](#what-you-can-build)
+- [Features](#features)
+- [Get started](#get-started)
+- [Make it draggable](#make-it-draggable)
+- [A linear gauge](#a-linear-gauge)
+- [Useful links](#useful-links)
+- [Help and feedback](#help-and-feedback)
+- [Licence](#licence)
+
+## What you can build
+
+| [Speedometer](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/#speedometer) | [Thermostat](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/#thermostat) | [Progress rings](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/#progress-rings) |
+| :---: | :---: | :---: |
+| [![A needle over coloured bands](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/gauges-speedometer.webp)](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/#speedometer) | [![A dial with a handle to drag](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/gauges-thermostat.webp)](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/#thermostat) | [![Three rings, one inside the other](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/gauges-progress_ring.webp)](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/#progress-rings) |
+| [Half circle](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/#half-circle) | [Two scales](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/#two-scales-on-one-dial) | [Your own needle](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/#a-needle-of-your-own) |
+| [![A score on coloured bands](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/gauges-half_circle.webp)](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/#half-circle) | [![Bar and psi on one dial](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/gauges-two_scales.webp)](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/#two-scales-on-one-dial) | [![A compass with a painted needle](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/gauges-custom_needle.webp)](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/#a-needle-of-your-own) |
+| [Level](https://lumaviz.github.io/lumaviz-flutter/gauges/linear-gauge/#level) | [Range slider](https://lumaviz.github.io/lumaviz-flutter/gauges/linear-gauge/#range-slider) | [Thermometer](https://lumaviz.github.io/lumaviz-flutter/gauges/linear-gauge/#thermometer) |
+| [![A battery level with a limit marker](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/gauges-linear_levels.webp)](https://lumaviz.github.io/lumaviz-flutter/gauges/linear-gauge/#level) | [![Two handles with a bar between them](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/gauges-slider.webp)](https://lumaviz.github.io/lumaviz-flutter/gauges/linear-gauge/#range-slider) | [![An upright gauge in Celsius and Fahrenheit](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/gauges-thermometer.webp)](https://lumaviz.github.io/lumaviz-flutter/gauges/linear-gauge/#thermometer) |
+
+## Features
+
+- **[Radial](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/):** any arc, from a few degrees to a full circle.
+- **[Linear](https://lumaviz.github.io/lumaviz-flutter/gauges/linear-gauge/):** across or up, in either direction.
+- **Scales:** several axes on one gauge, ticks on round values, coloured bands, label formats of your own.
+- **[Pointers](https://lumaviz.github.io/lumaviz-flutter/gauges/pointers/):** needles, markers and bars, or your own painter. They animate to new values.
+- **[Dragging](https://lumaviz.github.io/lumaviz-flutter/gauges/pointers/#dragging):** by touch, mouse, arrow keys or a screen reader.
+- **Annotations:** any widget, at an angle or a value.
+- **Light:** a moving pointer repaints only the pointer layer.
+- **[Theming](https://lumaviz.github.io/lumaviz-flutter/theming/) and [accessibility](https://lumaviz.github.io/lumaviz-flutter/accessibility/)**, as in the rest of Lumaviz.
+- **Every platform:** Android, iOS, web, Windows, macOS and Linux.
+
+## Get started
+
+**1. Add the package.** It needs Flutter 3.47 or later.
 
 ```sh
 flutter pub add lumaviz_gauges
 ```
 
-**[Documentation](https://lumaviz.github.io/lumaviz-flutter/gauges/)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)** · **[Playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/radial-gauge)** · **[Example](https://pub.dev/packages/lumaviz_gauges/example)**
-
-[![A speedometer needle and a fuel bar animating to new values](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/clips/gauges.gif)](https://lumaviz.github.io/lumaviz-flutter/gauges/pointers/)
-
-| [Radial gauge](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/) | [Linear gauge](https://lumaviz.github.io/lumaviz-flutter/gauges/linear-gauge/) |
-| :---: | :---: |
-| [![A speedometer, a thermostat and a progress ring](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/radial-gauges.png)](https://lumaviz.github.io/lumaviz-flutter/gauges/radial-gauge/) | [![A fuel gauge, a volume control and a vertical thermometer](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/images/linear-gauges.png)](https://lumaviz.github.io/lumaviz-flutter/gauges/linear-gauge/) |
-
-## Usage
+**2. Import it.**
 
 ```dart
 import 'package:lumaviz_gauges/lumaviz_gauges.dart';
+```
 
+**3. Give the gauge an axis and a pointer.**
+
+```dart
 SizedBox(
   width: 240,
   height: 240,
   child: LvRadialGauge(
     semanticLabel: 'Speed',
-    axes: const <LvArcAxis>[
+    axes: const [
       LvArcAxis(
         max: 200,
-        ranges: <LvRangeBand>[
+        ranges: [
           LvRangeBand(from: 0, to: 120),
           LvRangeBand(from: 120, to: 160),
           LvRangeBand(from: 160, to: 200),
         ],
       ),
     ],
-    pointers: <LvPointer>[
-      LvGaugeBar(value: speed),
-      LvGaugeNeedle(value: speed),
-    ],
-    annotations: <LvRadialAnnotation>[
+    pointers: [LvGaugeNeedle(value: speed)],
+    annotations: [
       LvRadialAnnotation(
         angle: 180,
         radius: 0.45,
@@ -51,134 +87,55 @@ SizedBox(
 )
 ```
 
-Angles are in degrees, clockwise from 12 o'clock. The default axis runs from 0 to 100 over 270°, from -135° to 135°, leaving a gap at the bottom. A half circle is `LvArcAxis(startAngle: -90, sweepAngle: 180)`.
+Change `speed`, and the needle animates to it. Angles are in degrees, clockwise from 12 o'clock.
 
-The gauge fills its box and centres its arcs in it. Where a direction is unbounded, such as the height in a column, it takes the shape of its arcs: a half circle is about twice as wide as it is tall.
+[![A speedometer needle and a fuel bar animating to new values](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/clips/gauges.gif)](https://lumaviz.github.io/lumaviz-flutter/gauges/pointers/)
 
-### Linear gauge
+## Make it draggable
 
-```dart
-LvLinearGauge(
-  semanticLabel: 'Battery',
-  axes: const <LvLinearAxis>[
-    LvLinearAxis(
-      ranges: <LvRangeBand>[LvRangeBand(from: 0, to: 20)],
-    ),
-  ],
-  pointers: <LvPointer>[
-    LvGaugeBar(value: charge, thickness: 10),
-    LvGaugeMarker(
-      value: charge,
-      shape: LvGaugeMarkerShape.triangle,
-      offset: 14,
-    ),
-  ],
-  annotations: <LvLinearAnnotation>[
-    LvLinearAnnotation(
-      value: charge,
-      offset: -18,
-      child: Text('${charge.round()} %'),
-    ),
-  ],
-)
-```
-
-`orientation: Axis.vertical` stands it up. A horizontal axis runs from left to right, or from right to left in right-to-left text; a vertical one runs from bottom to top. `inverted: true` on an axis reverses either, such as a depth gauge that grows downwards.
-
-The gauge is as long as its constraints allow (240 logical pixels when unbounded) and as thick as its axes, labels and pointers need, like a slider. In a thicker box the axes are centred. Annotations take no room of their own, so give the gauge room for any that sit away from the axes.
-
-## Axes
-
-### Arc axes
-
-An `LvArcAxis` draws a line along its arc, with ticks and labels inside it by default.
-
-- `min` and `max` set the range. `startAngle` and `sweepAngle` set the arc; a negative sweep runs anticlockwise, and 360 makes a full circle.
-- Ticks fall on round values, as on a chart axis: about `tickCount` of them, with `minorTickCount` minor ticks between each pair. Labels that would overlap are thinned.
-- `formatter:` takes any `LvFormatter<double>` from `lumaviz_core`, such as `LvNumberFormatter(suffix: ' %')`. It also formats the values screen readers announce.
-- `radius` places the axis as a fraction of the gauge's radius. Give several axes different radii to nest them, such as km/h outside and mph inside.
-- `ranges:` takes `LvRangeBand`s: coloured bands from one value to another. A band lies on the axis line and is as wide as it, unless given its own `thickness` and `offset`. Bands without a colour take the theme's green, orange and red in turn.
-- `tickPosition` and `labelPosition` put ticks `inside` the arc (the default), `outside` it or `cross`ing it, and labels `inside` or `outside`, as on a linear axis. The gauge shrinks its arcs to fit whatever sits outside them.
-
-### Linear axes
-
-An `LvLinearAxis` takes the same `min`, `max`, `tickCount`, `minorTickCount`, `formatter`, colours, label style and `ranges`, plus:
-
-- `tickPosition`: ticks `inside` the line (the default), `outside` it, or `cross`ing it.
-- `labelPosition`: labels `inside` (the default) or `outside`.
-- `inverted`: values grow the other way.
-
-Inside is below a horizontal line and right of a vertical one, whatever the text direction; it is also where a positive `offset` on a band, pointer or annotation moves. Several axes stack across the gauge in order, `axisSpacing` (16) apart, all the same length, such as °C above the line and °F below it on a second axis. A hidden axis line keeps its room; set `lineWidth: 0` to drop it.
-
-## Pointers
-
-Pointers sit on an axis (`axisIndex`, 0 by default) and are drawn in order, above the axes. The linear gauge takes markers and bars; needles are for the radial gauge, and a linear gauge reports one as an error in debug builds and leaves it out in release builds.
-
-| Pointer | Draws | Options |
-| --- | --- | --- |
-| `LvGaugeNeedle` | A needle from the centre, with a hub | `length` (a fraction of the axis radius), `width`, `tailLength`, `hubRadius` |
-| `LvGaugeMarker` | A shape at the value, on the axis line | `shape` (circle, square, diamond, triangle), `size`, `offset` |
-| `LvGaugeBar` | A bar along the axis line, from `origin` to the value | `origin` (the axis minimum by default), `thickness`, `offset`, `strokeCap` |
-
-`painter:` replaces a needle or marker with your own drawing. The canvas is turned so that −y points outwards (at the axis line from a marker inside it) and +x the way values increase, so one painter works at any angle and on either gauge. On a linear gauge, outwards is up on a horizontal axis and left on a vertical one.
-
-A bar's `painter:` (an `LvGaugeBarPainter`) gets the path along the middle of the bar, from its origin to its value (an arc on a radial gauge, a line on a linear one), with its thickness and colour, and draws in place of the built-in stroke: a gradient, dashes, segments.
-
-```dart
-LvGaugeBar(
-  value: level,
-  painter: (Canvas canvas, Path path, double thickness, Color color) {
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = thickness
-        ..color = color.withValues(alpha: 0.6),
-    );
-  },
-)
-```
-
-A new `value` animates over `animationDuration` (500 ms) with `animationCurve`. `Duration.zero`, or the platform's reduce-motion setting, makes pointers jump. Values past the axis ends are drawn at the ends.
-
-## Dragging
-
-Pointers are fixed unless made draggable. The gauge reports the new value, already clamped to the axis and snapped to `step`, and the app passes it back, as with a slider:
+The gauge reports the new value, and you pass it back, as with a `Slider`:
 
 ```dart
 LvGaugeMarker(
   value: target,
   draggable: true,
-  step: 5,
+  step: 0.5,
   semanticLabel: 'Target',
-  onChanged: (double value) => setState(() => target = value),
+  onChanged: (value) => setState(() => target = value),
 )
 ```
 
-| Input | Does |
+## A linear gauge
+
+```dart
+LvLinearGauge(
+  semanticLabel: 'Battery',
+  axes: const [
+    LvLinearAxis(ranges: [LvRangeBand(from: 0, to: 20)]),
+  ],
+  pointers: [LvGaugeBar(value: charge, thickness: 10)],
+)
+```
+
+`orientation: Axis.vertical` stands it up.
+
+## Useful links
+
+| | |
 | --- | --- |
-| Drag a needle anywhere along it, or a marker or bar end | Moves it to the finger, without animation. At an end it stays there until the finger comes back, so it never jumps across the gap |
-| Arrow keys, with the pointer focused | One `step`, or one minor tick without a step. On a radial gauge, up and right increase, and left and right swap in right-to-left text. On a linear gauge, the arrows along the axis move the pointer the way they point; up increases across a horizontal axis, and right (left in right-to-left text) across a vertical one |
-| Page Up and Page Down | One major tick |
-| Home and End | The axis ends |
-| Screen reader increase and decrease | The same as the arrow keys; each draggable pointer reads as a slider |
+| [Live demo](https://lumaviz.github.io/lumaviz-flutter/demo/#/gauges/speedometer) | Every sample, running, with its code |
+| [Documentation](https://lumaviz.github.io/lumaviz-flutter/gauges/) | Axes, pointers and dragging, with every option |
+| [Playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/radial-gauge) | Change any option, copy the code |
+| [API reference](https://pub.dev/documentation/lumaviz_gauges/latest/) | Every class |
+| [lumaviz_charts](https://pub.dev/packages/lumaviz_charts) | Charts and sparklines |
+| [lumaviz_grid](https://pub.dev/packages/lumaviz_grid) | A data grid for a million rows |
 
-A touch grabs a pointer anywhere within the platform's minimum touch target around it (48 logical pixels on Android, 44 on iOS, 24 on desktop), however small it is drawn. A drag that starts on a pointer takes the gesture at once, so the pointer moves rather than a list it is in. Elsewhere, drags pass through to the gauge's parents and taps to its annotations. Dragging gives the pointer focus, and the mouse shows a grab cursor over it. A focused pointer gets a ring for keyboard users.
+## Help and feedback
 
-## Annotations
+- Ask a question in [Discussions](https://github.com/lumaviz/lumaviz-flutter/discussions).
+- Report a bug or ask for a feature in [Issues](https://github.com/lumaviz/lumaviz-flutter/issues).
+- Send a fix: start with [CONTRIBUTING](https://github.com/lumaviz/lumaviz-flutter/blob/main/CONTRIBUTING.md).
 
-`LvRadialAnnotation` places a widget by `angle` and `radius` (a fraction of the gauge's radius, 0 at the centre), and `LvLinearAnnotation` by `value` on an axis (`axisIndex`) and `offset` from its line in logical pixels, each with its `alignment` point on that spot. Annotations paint above the axes and below the pointers. They are the gauge's only child widgets: ticks and labels are drawn, not built.
+## Licence
 
-## Theme
-
-Colours, line widths, tick sizes and the label style come from `LvGaugeThemeData`, under `LvTheme`'s `gauge`. An axis can override its own `lineColor`, `lineWidth` and `labelStyle`, and a pointer or band its `color`.
-
-## Accessibility
-
-The gauge reads as its `semanticLabel` ("Gauge" by default), with the values of its fixed pointers and the text of its annotations. Each draggable pointer is a slider of its own, with its value and the values that increase and decrease would give. Its node, and its keyboard focus, sit over the pointer in a square at least the platform's touch target, so exploring by touch finds each pointer where it is drawn. Labels follow the platform's text size, and the default theme's labels have at least 4.5:1 contrast on white.
-
-Both gauges are tested against Flutter's tap target, labelled target and text contrast guidelines.
-
-## Status
-
-0.1.0 has the v1 gauge scope: the radial and linear gauges, each with several axes, range bands, needle, marker and bar pointers, animation, dragging and annotations.
+[BSD-3-Clause](https://github.com/lumaviz/lumaviz-flutter/blob/main/LICENSE), the licence Flutter itself uses. Free for any use, with no licence key and no limit on company size or revenue.

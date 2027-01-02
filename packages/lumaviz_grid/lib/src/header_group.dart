@@ -2,6 +2,8 @@ part of 'data_grid.dart';
 
 /// A header over some of an [LvDataGrid]'s columns, for stacked headers.
 ///
+/// ![Headers over quarters, halves and a year](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/grid-stacked_headers.webp)
+///
 /// It sits above the headers of its [columns], named by [LvGridColumn.id],
 /// and of its [groups], so a group within a group adds another header row.
 /// Every header row is [LvDataGrid.headerHeight] tall, and the header of a
@@ -25,6 +27,8 @@ part of 'data_grid.dart';
 ///   ],
 /// )
 /// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/grid/columns-and-headers/#stacked-headers).
 final class LvGridHeaderGroup {
   /// A header labelled [label] over [columns] and [groups].
   const LvGridHeaderGroup({

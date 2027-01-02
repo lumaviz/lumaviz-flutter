@@ -121,6 +121,8 @@ final class LvSparklineReferenceLine {
 /// A small chart with no axes, labels or grid, for table cells, KPI tiles
 /// and inline text.
 ///
+/// ![A line, an area and a bar sparkline](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-sparkline.webp)
+///
 /// ```dart
 /// SizedBox(
 ///   width: 120,
@@ -150,6 +152,10 @@ final class LvSparklineReferenceLine {
 /// It adds no repaint boundary, so hundreds of them in a list cost no extra
 /// layers. Wrap one in a `RepaintBoundary` if it changes often while its
 /// surroundings don't.
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/sparklines/).
+///
+/// {@category Charts}
 class LvSparkline extends LeafRenderObjectWidget {
   /// Creates a sparkline over [data].
   const LvSparkline({

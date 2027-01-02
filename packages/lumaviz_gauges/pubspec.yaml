@@ -10,6 +10,14 @@ screenshots:
     path: screenshots/radial-gauges.webp
   - description: "Linear gauges: fuel, volume and a vertical thermometer"
     path: screenshots/linear-gauges.webp
+  - description: "A speedometer with coloured bands"
+    path: screenshots/speedometer.webp
+  - description: "Progress rings, one inside the other"
+    path: screenshots/progress-rings.webp
+  - description: "A half circle with a score on coloured bands"
+    path: screenshots/half-circle.webp
+  - description: "A range slider with two handles to drag"
+    path: screenshots/range-slider.webp
 topics:
   - gauge
   - gauges

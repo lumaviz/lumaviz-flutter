@@ -24,6 +24,8 @@ enum LvAxes {
 /// Holds what an [LvCartesianChart] shows: the visible range of each axis,
 /// and which series are hidden.
 ///
+/// ![Two charts that share a controller](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-synced.webp)
+///
 /// A range is in data values (milliseconds since the epoch on a time axis,
 /// category indices on a category axis). Null means the axis decides, as
 /// it does with no controller; on a chart with an [LvFollowBehavior], a
@@ -37,6 +39,10 @@ enum LvAxes {
 /// controller.reset(); // back to the whole data
 /// controller.toggleSeries(1); // hide the second series
 /// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/zoom-and-pan/#drive-the-view-from-code).
+///
+/// {@category Interaction}
 class LvChartController extends ChangeNotifier {
   /// Creates a controller, optionally starting zoomed in or with some series
   /// hidden.
@@ -108,10 +114,24 @@ class LvChartController extends ChangeNotifier {
 /// Lets the user zoom an [LvCartesianChart]: with a pinch on a touch screen
 /// or trackpad, and with the mouse wheel around the pointer.
 ///
+/// ![A chart of a million points](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-zoom_pan.webp)
+///
 /// Zooming never goes further out than the axes' own ranges; zooming all
 /// the way out returns the chart to them. Screen readers can zoom too, with
 /// the increase and decrease actions, and so can the + and - keys on a
 /// focused chart.
+///
+/// ```dart
+/// LvCartesianChart(
+///   zoomBehavior: const LvZoomBehavior(),
+///   panBehavior: const LvPanBehavior(),
+///   series: series,
+/// )
+/// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/zoom-and-pan/).
+///
+/// {@category Interaction}
 @immutable
 final class LvZoomBehavior {
   /// Creates a zoom behaviour.
@@ -154,6 +174,10 @@ final class LvZoomBehavior {
 /// vertical drag still reaches a scrolling parent, so a chart in a list
 /// does not trap the list's scrolling. On a focused chart, the arrow keys
 /// pan by a tenth of the plot.
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/zoom-and-pan/).
+///
+/// {@category Interaction}
 @immutable
 final class LvPanBehavior {
   /// Creates a pan behaviour.
@@ -172,6 +196,8 @@ final class LvPanBehavior {
 
 /// Keeps the newest data of a live chart in view: the x-axis shows the
 /// last [span] of the data, and moves along as points arrive.
+///
+/// ![Three sensors, with the newest ten seconds in view](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-live.webp)
 ///
 /// ```dart
 /// LvCartesianChart(
@@ -193,6 +219,10 @@ final class LvPanBehavior {
 /// follows again, at [span] even if the view was zoomed. So does setting
 /// `xRange` to null, for instance with `controller.reset()`. A zoom that
 /// ends at the newest points keeps its own span and doesn't follow.
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/real-time/).
+///
+/// {@category Interaction}
 @immutable
 final class LvFollowBehavior {
   /// Creates a follow behaviour showing the last [span] of the data.
@@ -219,11 +249,24 @@ typedef LvTooltipBuilder = Widget Function(
 /// Shows the values of every series at one x: a vertical line through the
 /// nearest point, a marker on each series, and a box listing their values.
 ///
+/// ![A trackball with a box of its own](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-trackball.webp)
+///
 /// It follows the mouse while it hovers over the plot. On a touch screen, a
 /// long press shows it and moving the finger moves it; lifting the finger
 /// hides it. A trackball takes the hover from an [LvTooltipBehavior] on the
 /// same chart; taps still show the tooltip. On a focused chart, Left and
 /// Right step it from point to point, and screen readers announce each.
+///
+/// ```dart
+/// LvCartesianChart(
+///   trackballBehavior: const LvTrackballBehavior(),
+///   series: series,
+/// )
+/// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/trackball-and-tooltip/).
+///
+/// {@category Interaction}
 @immutable
 final class LvTrackballBehavior {
   /// Creates a trackball behaviour.
@@ -256,11 +299,24 @@ final class LvTrackballBehavior {
 
 /// Shows the value of the data point nearest the pointer, in a box above it.
 ///
+/// ![A tooltip on one bar](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-bar.webp)
+///
 /// It follows the mouse while it hovers over the plot, and on a touch
 /// screen a tap shows it. A tap away from any point, or anywhere outside
 /// the chart, hides it. A shown tooltip stays on its point while the chart
 /// zooms and pans. On a focused chart without a trackball, Left and Right
 /// step it from point to point.
+///
+/// ```dart
+/// LvCartesianChart(
+///   tooltipBehavior: const LvTooltipBehavior(hitRadius: 32),
+///   series: series,
+/// )
+/// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/trackball-and-tooltip/).
+///
+/// {@category Interaction}
 @immutable
 final class LvTooltipBehavior {
   /// Creates a tooltip behaviour.

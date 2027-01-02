@@ -1,5 +1,7 @@
 # lumaviz_core
 
+[![Lumaviz: charts, a data grid and gauges for Flutter](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/banner.webp)](https://lumaviz.github.io/lumaviz-flutter/)
+
 Shared engine for Lumaviz: scales, data sources, theme tokens and behaviours used by the chart, grid and gauge packages.
 
 Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-Clause, with no licence key, and built on Flutter's widgets layer.
@@ -8,7 +10,7 @@ Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-
 flutter pub add lumaviz_core
 ```
 
-**[Documentation](https://lumaviz.github.io/lumaviz-flutter/)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)** · **[Playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart)** · **[Example](https://pub.dev/packages/lumaviz_core/example)**
+**[Documentation](https://lumaviz.github.io/lumaviz-flutter/)** · **[Live demo](https://lumaviz.github.io/lumaviz-flutter/demo/)** · **[Playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart)** · **[Example](https://pub.dev/packages/lumaviz_core/example)**
 
 ## Scales
 
@@ -69,3 +71,7 @@ Once the buffer is full, each new point drops the oldest. Listeners hear about c
 `LvFormatter<T>` turns values into label text. `LvNumberFormatter.forStep(0.5)` shows one decimal, and `LvDateTimeFormatter('d MMM yyyy, HH:mm')` formats times; its month and weekday names can be replaced. Locale-aware formatting plugs in by implementing `LvFormatter` with a package such as `intl`.
 
 `LvTheme` provides `LvThemeData` to the components below it; `LvChartThemeData` holds the chart tokens (palette, axis and grid colours, label style, line width). Every theme class has `copyWith`, `lerp` and value equality.
+
+## Help and licence
+
+Ask in [Discussions](https://github.com/lumaviz/lumaviz-flutter/discussions), or report a bug in [Issues](https://github.com/lumaviz/lumaviz-flutter/issues). [BSD-3-Clause](https://github.com/lumaviz/lumaviz-flutter/blob/main/LICENSE), free for any use.

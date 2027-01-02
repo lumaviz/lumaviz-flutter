@@ -29,6 +29,8 @@ final class LvGridSort {
 /// The state of an [LvDataGrid] that the app can read and drive: the sort,
 /// the filters, the selected rows, and how the data it shows has changed.
 ///
+/// ![Orders sorted by total](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/grid-sort_filter.webp)
+///
 /// **Sort.** [sortBy] and [clearSort] set the order; a tap on a sortable
 /// header goes from ascending to descending to no sort. The grid computes
 /// the new order as an index array, off the UI isolate for numbers and
@@ -77,6 +79,16 @@ final class LvGridSort {
 ///
 /// A controller drives one grid at a time. Without one, the grid keeps its
 /// own.
+///
+/// ```dart
+/// final LvGridController controller = LvGridController();
+///
+/// controller.sortBy('total', ascending: false);
+/// controller.filterBy('status', const LvGridFilter.values(<Object?>{'Paid'}));
+/// controller.groupBy('city');
+/// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/grid/#the-controller).
 class LvGridController extends ChangeNotifier {
   /// Creates a controller, sorted by [sort] if given.
   LvGridController({this._sort});
