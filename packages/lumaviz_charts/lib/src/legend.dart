@@ -30,6 +30,8 @@ typedef LvLegendItemBuilder = Widget Function(
 /// A legend for an [LvCartesianChart]: an item per series, with its colour
 /// and name.
 ///
+/// ![A legend beside a chart, one series hidden](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-legend.webp)
+///
 /// Tapping an item, or pressing Enter or Space on it, hides its series and
 /// shows it again, unless [toggleSeries] is false. Which series are hidden
 /// is kept in the chart's [LvChartController].
@@ -37,6 +39,17 @@ typedef LvLegendItemBuilder = Widget Function(
 /// An item that toggles is at least as large as the platform's minimum
 /// touch target: 48 by 48 on Android, 44 by 44 on iOS, and 24 by 24 on
 /// desktops. The item is drawn at its own size in the middle of that area.
+///
+/// ```dart
+/// LvCartesianChart(
+///   legend: const LvLegend(position: LvLegendPosition.right),
+///   series: series,
+/// )
+/// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/legend/).
+///
+/// {@category Interaction}
 @immutable
 final class LvLegend {
   /// Creates a legend.

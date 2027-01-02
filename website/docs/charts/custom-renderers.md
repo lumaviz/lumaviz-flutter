@@ -1,47 +1,20 @@
 ---
 title: Custom Flutter chart renderers
 description: Draw a Flutter chart series your own way with Lumaviz renderers. Gradient lines, lollipops, candles or error bars, with the chart's axes, zoom, trackball and legend still working.
-image: custom-renderers.png
+image: images/custom-renderers.png
 ---
 
-# Custom renderers
-
-![A gradient line and a lollipop series, both drawn by custom renderers](../assets/images/custom-renderers.png)
+# Your own chart type
 
 Any series can be drawn your own way by giving it an `LvSeriesRenderer`. `LvCustomSeries` is a series that only its renderer draws.
 
-```dart
-class LollipopRenderer extends LvSeriesRenderer {
-  const LollipopRenderer();
+[[sample charts/lollipop:renderer]]
 
-  @override
-  void paint(Canvas canvas, LvSeriesPaintContext context) {
-    final Paint stem = Paint()
-      ..color = context.color
-      ..strokeWidth = 1;
-    final Paint head = Paint()..color = context.color;
-    final double base = context.mapY(0);
-    final LvXYData data = context.data;
-    for (int i = context.visibleStart; i < context.visibleEnd; i++) {
-      final Offset top = Offset(
-        context.mapX(data.xAt(i)),
-        context.mapY(data.yAt(i)),
-      );
-      canvas
-        ..drawLine(Offset(top.dx, base), top, stem)
-        ..drawCircle(top, 3, head);
-    }
-  }
-}
+Give the renderer to a series:
 
-LvCartesianChart(
-  series: <LvCartesianSeries>[
-    LvCustomSeries(name: 'Orders', data: orders, renderer: const LollipopRenderer()),
-    // A built-in series drawn another way:
-    LvLineSeries(name: 'Trend', data: trend, renderer: const DashedRenderer()),
-  ],
-)
-```
+[[code charts/lollipop:chart]]
+
+## What `paint` gets
 
 `paint` gets the canvas, clipped to the plot, and an `LvSeriesPaintContext`:
 
@@ -77,6 +50,22 @@ for (int i = 0; i < points.length; i += 2) {
 }
 ```
 
+## Candlestick
+
+Wicks and bodies, from prices looked up by the point's index:
+
+[[sample charts/candlestick:renderer]]
+
+[[code charts/candlestick:chart]]
+
+## Draw on top of the built-in drawing
+
+`paintDefault` draws the series as usual. Call it first, then add your own, such as a [label on each bar](bar.md#value-labels).
+
+## More to copy
+
+[[cards charts/dashed_line charts/gradient_area charts/bar_negative charts/bar_labels]]
+
 ## Keep it fast
 
 - `paint` runs on every frame the chart paints. Read only the points from `visibleStart` to `visibleEnd`, or draw what `project()` returns. Then a renderer over a million points costs about what the built-in line does.
@@ -85,3 +74,9 @@ for (int i = 0; i < points.length; i += 2) {
 ## What stays the same
 
 The axes fit the points as for the series type. The trackball and tooltip find the points where the data puts them. The legend shows the swatch that `paintSwatch` paints, or the type's own. To draw beyond the points, such as error bars, give the axes a `min` and `max` with room.
+
+`LvCustomSeries` takes points in any order, marked `sortedByX: false`. All of them then count as visible, and `project()`, which needs sorted data, throws.
+
+## Options
+
+[[options LvCustomSeries]]

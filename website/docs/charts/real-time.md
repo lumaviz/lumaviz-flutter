@@ -1,14 +1,12 @@
 ---
 title: Flutter real-time charts
 description: Stream thousands of points a second into a Flutter real-time chart with Lumaviz. A fixed-size ring buffer, one redraw per frame, and a view that follows the newest data.
-image: live.png
+image: images/live.png
 ---
 
 # Real-time data
 
-<video autoplay muted loop playsinline width="800" poster="../../assets/images/live.png" aria-label="Three sensors streaming 1,000 points a second each, the chart following the newest ten seconds">
-  <source src="../../assets/clips/live-stream.mp4" type="video/mp4">
-</video>
+[[sample charts/live:stream]]
 
 Live data goes into an `LvSeriesController`, which keeps the newest points in a ring buffer of fixed capacity:
 
@@ -41,6 +39,7 @@ On a Pixel 7 Pro, five series at 1,000 points a second each take 5.5 ms a frame 
 
 - A zoom or pan stops following and leaves the view where the user put it, so they can look back.
 - Panning back to the newest points follows again.
+- A zoom that ends at the newest points keeps its own span and doesn't follow.
 - `controller.reset()` follows again too, so a "Live" button can call it. So does the Home key.
 
 ## Rules
@@ -49,3 +48,9 @@ On a Pixel 7 Pro, five series at 1,000 points a second each take 5.5 ms a frame 
 - `live.data` is an `LvXYRingBuffer`, an `LvXYData` like the others, so every series type, the trackball and the tooltip read it.
 - `live.clear()` removes every point.
 - A [sparkline](sparklines.md) over a controller's data redraws by itself as points arrive.
+
+## Options
+
+[[options LvFollowBehavior]]
+
+The controller, [`LvSeriesController`](https://pub.dev/documentation/lumaviz_core/latest/lumaviz_core/LvSeriesController-class.html), takes its `capacity`: the most points it keeps.

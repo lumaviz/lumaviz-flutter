@@ -1,17 +1,12 @@
 ---
 title: Flutter chart trackball and tooltip
 description: Show every series' value under the pointer with a trackball, or one point's value with a tooltip, in Flutter charts with Lumaviz. Works with mouse, touch, keyboard and screen readers.
-image: line-area-step.png
+image: images/line-area-step.png
 ---
 
 # Trackball and tooltip
 
-!!! tip "Try it live"
-    Change every option of the trackball and tooltip and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart).
-
-<video autoplay muted loop playsinline width="800" poster="../../assets/images/line-area-step.png" aria-label="A trackball moving across a line, an area and a step series">
-  <source src="../../assets/clips/trackball.mp4" type="video/mp4">
-</video>
+The trackball reads every series at once. The tooltip reads one point.
 
 ```dart
 LvCartesianChart(
@@ -30,33 +25,13 @@ With both, hovering shows the trackball and tapping shows the tooltip. Values ar
 
 ## Your own box
 
-`builder:` replaces the box. It gets an `LvChartHit`: the points (each an `LvHitPoint` with its series, index, `x`, `y`, formatted `xText` and `yText`, position and colour), the formatted x, and where to point.
+`builder:` replaces the box with any widget:
 
-```dart
-LvTooltipBehavior(
-  builder: (BuildContext context, LvChartHit hit) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: const Color(0xFF111827),
-      borderRadius: BorderRadius.circular(6),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(hit.xText, style: const TextStyle(color: Color(0xFFFFFFFF))),
-          for (final LvHitPoint p in hit.points)
-            Text(
-              '${p.series.name}: ${p.yText}',
-              style: TextStyle(color: p.color),
-            ),
-        ],
-      ),
-    ),
-  ),
-)
-```
+[[sample charts/trackball:chart]]
+
+It gets an `LvChartHit`: the points (each an `LvHitPoint` with its series, index, `x`, `y`, formatted `xText` and `yText`, position and colour), the formatted x, and where to point.
+
+[[code charts/trackball:builder]]
 
 To keep the default box and add to it, return `LvChartTooltip(hit: hit)` inside your own widgets.
 
@@ -77,3 +52,13 @@ The first step starts from the point nearest the centre, or from the point alrea
 ## Cost
 
 The line, markers and box are drawn on a layer above the chart, so moving the pointer never repaints the series. Finding the points is a binary search on sorted data. Unsorted data (`sortedByX: false`) is scanned in full on every move: about 3 ms at a million points on a Mac.
+
+## Options
+
+### LvTrackballBehavior
+
+[[options LvTrackballBehavior]]
+
+### LvTooltipBehavior
+
+[[options LvTooltipBehavior]]

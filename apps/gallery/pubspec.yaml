@@ -22,6 +22,15 @@ dev_dependencies:
     sdk: flutter
 
 flutter:
+  # The samples' own source, which their pages show.
+  assets:
+    - lib/samples/charts/
+    - lib/samples/gauges/
+    - lib/samples/grid/
+    - lib/samples/showcase/
+    - lib/samples/theming/
+    - lib/src/demos/grid.dart
+
   # Roboto Mono (SIL Open Font License 1.1, fonts/OFL.txt), for the
   # playground's code.
   fonts:

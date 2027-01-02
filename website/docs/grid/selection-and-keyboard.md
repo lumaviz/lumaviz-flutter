@@ -1,21 +1,14 @@
 ---
 title: Selection, keyboard and screen readers in a Flutter data grid
 description: Select one or many rows in a Lumaviz Flutter data grid with taps, Ctrl, Shift and the keyboard. Every key the grid takes, and how screen readers read it.
-image: grid.png
+image: images/grid.png
 ---
 
 # Selection and keyboard
 
 ## Selection
 
-```dart
-LvDataGrid<Order>(
-  rows: orders,
-  columns: columns,
-  controller: controller,
-  selection: const LvGridSelectionBehavior(mode: LvGridSelectionMode.multiple),
-)
-```
+[[sample grid/selection:grid]]
 
 `LvGridSelectionBehavior()` selects one row at a time. With `LvGridSelectionMode.multiple`:
 

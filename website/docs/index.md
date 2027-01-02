@@ -1,58 +1,61 @@
 ---
 title: "Lumaviz: free, fast Flutter charts, data grid and gauges"
 description: Lumaviz is a free, open-source Flutter library of charts, a data grid and gauges for large datasets. Line, area, bar, scatter and step charts over a million points, a data table that sorts, filters and groups a million rows, and radial and linear gauges.
+hide:
+  - navigation
+  - toc
 ---
 
-# Free, fast Flutter charts, data grid and gauges
+<div class="lv-hero" markdown>
 
-Lumaviz is an open-source component library for Flutter: **charts, a data grid and gauges** that stay fast with a million data points or rows. They're free under BSD-3-Clause, with no licence key and no revenue limit, and built on Flutter's widgets layer alone, so they fit any design system.
+# Flutter charts, data grid and gauges that stay fast
 
-<video autoplay muted loop playsinline width="800" poster="assets/images/line-million.png" aria-label="Zooming into a chart of one million points, then panning and zooming out">
-  <source src="assets/clips/zoom-pan.mp4" type="video/mp4">
-</video>
+Draw a million points, scroll a million rows, stream a thousand readings a second. Free and open source under BSD-3-Clause, with no licence key, on Flutter's widgets layer, so they fit any design system.
 
-```sh
-flutter pub add lumaviz_charts lumaviz_core   # charts
-flutter pub add lumaviz_grid lumaviz_core     # data grid
-flutter pub add lumaviz_gauges                # gauges
-```
+[Get started](getting-started.md){ .md-button .md-button--primary } [Browse the catalogue](catalogue.md){ .md-button } [Open the live demo](https://lumaviz.github.io/lumaviz-flutter/demo/){ .md-button }
 
-[Get started](getting-started.md){ .md-button .md-button--primary } [Open the live gallery](gallery.md){ .md-button } [Try the playground](gallery.md#playground){ .md-button }
+</div>
+
+[[sample showcase/shop_dashboard]]
+
+## Charts
+
+Line, area, step, bar and scatter series in any mix, four kinds of axis, zoom, trackball, legend and live data. [All about charts](charts/index.md).
+
+[[cards charts/line charts/area charts/bar charts/scatter charts/combination charts/candlestick charts/live charts/sparkline]]
+
+## Data grid
+
+Sort, filter, search, group, edit and export rows that stay in your own list. [All about the data grid](grid/index.md).
+
+[[cards grid/million grid/groups grid/cell_builders grid/pinned]]
+
+## Gauges
+
+Dials, rings, sliders and levels, with pointers that animate and can be dragged. [All about gauges](gauges/index.md).
+
+[[cards gauges/speedometer gauges/thermostat gauges/progress_ring gauges/linear_levels]]
 
 ## Why Lumaviz
 
-**Fast with a million points.** A line chart over 1,000,000 points pans and zooms in about 2 ms a frame on a Mac and 5 to 7 ms on a Pixel 7 Pro, inside a 120 Hz frame. The chart reads your data where it is and draws about four points per pixel column, so the cost follows the chart's width, not your data's size. See [Performance](performance.md).
+**Fast with a million points.** A line chart over 1,000,000 points pans and zooms in about 2 ms a frame on a Mac and 5 to 7 ms on a Pixel 7 Pro, inside a 120 Hz frame. Every number is [measured and published](performance.md), the misses too.
 
-**No object per point.** Points stay in your own `Float64List`s or your own model objects, read through mappers. Nothing is copied into chart objects, so memory stays flat as data grows.
+**Your data stays yours.** Points and rows are read where they already live, in typed lists or your own objects. Nothing is copied into chart objects.
 
-**A data grid for a million rows.** `LvDataGrid` sorts, filters, searches and groups a million rows off the UI thread, and scrolls them inside the frame budget, with pinned columns, editing, pages and CSV export. See [Data grid](grid/index.md).
+**Free for any use.** BSD-3-Clause, the licence Flutter itself uses. No key, no sign-up, no limit on company size or revenue.
 
-**Real-time data.** A ring buffer takes thousands of points a second per series and redraws once per frame. The chart follows the newest points and stops when the user zooms or pans back. See [Real-time data](charts/real-time.md).
+**Any design system.** The components import only `package:flutter/widgets.dart`. Two small packages take colours and type from a [Material or Cupertino](theming.md) theme.
 
-**Free for any use.** BSD-3-Clause, the licence Flutter itself uses. No licence key, no sign-up, no limit on company size or revenue.
+**For everyone.** Keyboard control, screen readers, touch targets, text scaling and right-to-left layout are [built in](accessibility.md).
 
-**Works with any design system.** The components import only `package:flutter/widgets.dart`. Optional adapters take colours and type from a [Material or Cupertino](theming.md) theme.
-
-**Accessible.** Keyboard control, screen reader support, platform touch targets, text scaling and contrast-checked defaults. See [Accessibility](accessibility.md).
-
-## What's included
+## Packages
 
 | Package | What it is |
 | --- | --- |
-| [`lumaviz_charts`](charts/index.md) | Line, area, bar, scatter and step charts; numeric, log, date-time and category axes; zoom and pan; trackball and tooltip; legend; real-time streaming; LTTB downsampling; sparklines; custom renderers |
-| [`lumaviz_grid`](grid/index.md) | A data grid and table: sort, filter, search, group, select, edit; pinned rows and columns; stacked headers; content-sized rows; pages; CSV export; right to left |
-| [`lumaviz_gauges`](gauges/index.md) | Radial and linear gauges with range bands, needles, markers, bars, annotations, animation and dragging |
-| `lumaviz_core` | The shared engine: scales, data sources, formatters and theme tokens |
-| [`lumaviz_material`, `lumaviz_cupertino`](theming.md) | Optional adapters from a Material or Cupertino theme |
+| [`lumaviz_charts`](charts/index.md) | Charts and sparklines |
+| [`lumaviz_grid`](grid/index.md) | Data grid, or data table |
+| [`lumaviz_gauges`](gauges/index.md) | Radial and linear gauges |
+| [`lumaviz_core`](https://pub.dev/packages/lumaviz_core) | What they share: data sources, scales, formatters and theme tokens |
+| [`lumaviz_material`](theming.md#material-apps), [`lumaviz_cupertino`](theming.md#cupertino-apps) | Adapters from a Material or Cupertino theme |
 
-<div class="grid" markdown>
-
-[![A line, an area and a step series with a trackball](assets/images/line-area-step.png)](charts/series.md)
-
-[![Radial gauges: a speedometer, a thermostat and a progress ring](assets/images/radial-gauges.png)](gauges/radial-gauge.md)
-
-[![A million orders in a data grid, sorted by total](assets/images/grid.png)](grid/index.md)
-
-[![Three sensors streaming 1,000 points a second each](assets/images/live.png)](charts/real-time.md)
-
-</div>
+See [what's there, and what isn't yet](features.md).

@@ -1,7 +1,7 @@
 ---
 title: Theme a Flutter data grid
 description: Colours, text styles, stripes, grid lines and padding of a Lumaviz Flutter data grid through LvGridThemeData, or taken from a Material 3 or Cupertino theme by an adapter.
-image: grid-rtl-dark.png
+image: images/grid-rtl-dark.png
 ---
 
 # Theming
@@ -25,18 +25,7 @@ LvTheme(
 )
 ```
 
-| Token | What it colours |
-| --- | --- |
-| `headerColor`, `headerTextStyle` | The header rows |
-| `cellTextStyle` | The default text cell |
-| `stripeColor` | Every other row |
-| `gridLineColor` | Lines between cells; transparent by default |
-| `dividerColor` | Under the header, and where pinned columns and frozen rows end |
-| `cellPadding` | Around each cell's content |
-| `selectionColor` | Selected rows |
-| `focusColor` | The focus ring, and the drop line of a column being moved |
-| `groupHeaderColor` | Group header rows |
-| `errorColor` | An editor's outline and message when a value isn't accepted |
+[[options LvGridThemeData]]
 
 ![The grid right to left, in a dark theme](../assets/images/grid-rtl-dark.png)
 

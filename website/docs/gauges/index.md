@@ -1,13 +1,10 @@
 ---
 title: "Flutter gauges: radial and linear"
 description: Radial and linear gauges for Flutter with Lumaviz. Speedometers, thermostats, progress rings, fuel and battery gauges, with range bands, needles, markers, bars, animation and dragging.
-image: radial-gauges.png
+image: images/radial-gauges.png
 ---
 
 # Gauges
-
-!!! tip "Try it live"
-    Change every option of both gauges and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/radial-gauge).
 
 `lumaviz_gauges` draws radial and linear gauges: speedometers, dials, progress rings, thermometers, fuel and battery levels, and sliders.
 
@@ -15,9 +12,7 @@ image: radial-gauges.png
 flutter pub add lumaviz_gauges
 ```
 
-<video autoplay muted loop playsinline width="800" poster="../assets/images/radial-gauges.png" aria-label="A speedometer needle and a fuel bar animating to new values">
-  <source src="../assets/clips/gauges.mp4" type="video/mp4">
-</video>
+[[sample gauges/speedometer:gauge]]
 
 | Gauge | For |
 | --- | --- |
@@ -30,8 +25,12 @@ Both take axes, pointers and annotations:
 - **Pointers** show values: [needles, markers and bars](pointers.md), which animate to new values and can be dragged.
 - **Annotations** place your own widgets, such as a value in the middle of a dial.
 
+## Examples
+
+[[cards gauges/speedometer gauges/thermostat gauges/progress_ring gauges/half_circle gauges/two_scales gauges/custom_needle gauges/linear_levels gauges/slider gauges/thermometer]]
+
 A gauge paints its axes once in a layer of their own and its pointers in another, so an animating pointer repaints only the pointer layer. Gauges follow the theme and the platform's text size, read as sliders to screen readers when draggable, and take keyboard input.
 
-![Radial gauges](../assets/images/radial-gauges.png)
+## Try every option
 
-![Linear gauges](../assets/images/linear-gauges.png)
+The playground has controls for every option of the [radial gauge](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/radial-gauge) and the [linear gauge](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/linear-gauge), and writes the code.

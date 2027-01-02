@@ -29,6 +29,13 @@ class DashedRenderer extends LvSeriesRenderer {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+class GradientAreaRenderer extends LvSeriesRenderer {
+  const GradientAreaRenderer();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
 late LvChartController controller;
 late List<LvCartesianSeries> series;
 late List<Reading> readings;
@@ -42,10 +49,16 @@ late LvXYData quarters;
 late LvXYData capacity;
 late LvXYData demand;
 late LvXYData targets;
+late LvXYData revenue;
+late LvXYData balance;
+late LvXYData load;
 
 late Float64List xs;
 late Float64List ys;
 late Float64List times;
 late Float64List values;
+late Float64List heights;
+late Float64List weights;
 late double t;
+late double seconds;
 late double value;

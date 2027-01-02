@@ -129,12 +129,18 @@ sealed class LvPointer {
 
 /// A needle from the gauge's centre towards the value, with a round hub.
 ///
+/// ![A needle with its hub](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/gauges-speedometer.webp)
+///
 /// Needles are for radial gauges. An [LvLinearGauge] reports one as an
 /// error in debug builds, and leaves it out in release builds.
 ///
 /// ```dart
 /// LvGaugeNeedle(value: speed)
 /// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/gauges/pointers/).
+///
+/// {@category Pointers}
 final class LvGaugeNeedle extends LvPointer {
   /// Creates a needle.
   const LvGaugeNeedle({
@@ -204,9 +210,15 @@ enum LvGaugeMarkerShape {
 
 /// A small shape at the value, on the axis line by default.
 ///
+/// ![Two round markers that can be dragged](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/gauges-slider.webp)
+///
 /// ```dart
 /// LvGaugeMarker(value: target, shape: LvGaugeMarkerShape.triangle, offset: 14)
 /// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/gauges/pointers/).
+///
+/// {@category Pointers}
 final class LvGaugeMarker extends LvPointer {
   /// Creates a marker.
   const LvGaugeMarker({
@@ -253,10 +265,16 @@ final class LvGaugeMarker extends LvPointer {
 /// A bar along the axis line from [origin] to the value: a progress arc on a
 /// radial gauge, and a progress bar on a linear one.
 ///
+/// ![Three round-ended bars, one on each axis](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/gauges-progress_ring.webp)
+///
 /// ```dart
 /// LvGaugeBar(value: progress, strokeCap: StrokeCap.round)
 /// LvGaugeBar(value: change, origin: 0) // grows either way from 0
 /// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/gauges/pointers/).
+///
+/// {@category Pointers}
 final class LvGaugeBar extends LvPointer {
   /// Creates a bar.
   const LvGaugeBar({

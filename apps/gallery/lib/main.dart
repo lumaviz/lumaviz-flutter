@@ -1,12 +1,12 @@
-// The Lumaviz gallery: a page per component, on Flutter's widgets layer.
+// The Lumaviz gallery: a home page, a page for every sample with its code,
+// whole screens, and a playground, on Flutter's widgets layer.
 //
 //   flutter run -d chrome     (or macos, or a phone)
 //
-// The Playground page changes every option of every component and shows
-// the code; links open it on one: #/playground/chart, sparkline,
-// radial-gauge or linear-gauge. #/grid opens the data grid.
+// Samples are small files in lib/samples. lib/src/catalog.dart lists them,
+// and the address names the page: #/charts/line, #/playground/chart.
 //
-// Widget previews of the same components are in lib/previews.dart:
+// Widget previews of the components are in lib/previews.dart:
 //
 //   flutter widget-preview start
 
@@ -16,8 +16,6 @@ import 'src/app.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  // On the web, a link such as …/demo/#/playground/radial-gauge opens the
-  // playground on that component.
   runApp(
     GalleryApp(
       initialRoute: WidgetsBinding.instance.platformDispatcher.defaultRouteName,

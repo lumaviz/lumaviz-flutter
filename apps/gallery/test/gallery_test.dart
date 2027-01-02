@@ -1,11 +1,17 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumaviz_charts/lumaviz_charts.dart';
 import 'package:lumaviz_gallery/previews.dart' as previews;
+import 'package:lumaviz_gallery/samples/charts/live.dart';
 import 'package:lumaviz_gallery/src/app.dart';
+import 'package:lumaviz_gallery/src/catalog.dart';
 import 'package:lumaviz_gallery/src/demos/grid.dart';
-import 'package:lumaviz_gallery/src/demos/live.dart';
+import 'package:lumaviz_gallery/src/home.dart';
+import 'package:lumaviz_gallery/src/sample_page.dart';
 import 'package:lumaviz_gallery/src/theme.dart';
 import 'package:lumaviz_gallery/src/widgets.dart';
 import 'package:lumaviz_grid/lumaviz_grid.dart';
@@ -17,72 +23,221 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  for (int i = 0; i < demos.length; i++) {
-    testWidgets('"${demos[i].title}" builds, wide and narrow', (
+  // Not pumpAndSettle: live samples never settle.
+  Future<void> pumpFrames(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+
+  group('catalogue', () {
+    test('ids are unique', () {
+      final Set<String> ids = <String>{for (final Sample s in allSamples) s.id};
+      expect(ids, hasLength(allSamples.length));
+    });
+
+    test('finds a sample by its address', () {
+      expect(sampleAt('/charts/line')?.title, 'Line');
+      expect(sampleAt('/charts/nothing'), isNull);
+    });
+
+    test('searches titles, summaries and keywords', () {
+      List<String> find(String query) => <String>[
+        for (final Sample s in allSamples)
+          if (s.matches(query)) s.id,
+      ];
+      expect(find('candlestick'), <String>['charts/candlestick']);
+      expect(find('OHLC'), <String>['charts/candlestick']);
+      expect(find('pagination'), <String>['grid/pages']);
+      expect(find('no such thing'), isEmpty);
+    });
+
+    testWidgets('every file shown as code is an asset without doc marks', (
       WidgetTester tester,
     ) async {
-      sizeView(tester, const Size(1280, 900));
-      await tester.pumpWidget(GalleryApp(initialDemo: i));
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text(demos[i].summary), findsOneWidget);
+      for (final Sample sample in allSamples) {
+        for (final String path in sample.sources) {
+          final String? source = await tester.runAsync(
+            () => rootBundle.loadString(path),
+          );
+          expect(source, isNotEmpty, reason: path);
+          expect(shownSource(source!), isNot(contains('--8<--')), reason: path);
+        }
+      }
+    }, skip: kIsWeb); // loading assets never ends in a browser test
+
+    test('every sample file is in the catalogue', () {
+      final Set<String> listed = <String>{
+        for (final Sample s in allSamples) ...s.sources,
+      };
+      final List<String> files = <String>[
+        for (final FileSystemEntity f in Directory(
+          'lib/samples',
+        ).listSync(recursive: true))
+          if (f is File && !f.path.endsWith('sample_button.dart'))
+            f.path.replaceAll(r'\', '/'),
+      ];
+      expect(listed, containsAll(files));
+    }, testOn: 'vm');
+  });
+
+  for (final Sample sample in allSamples) {
+    testWidgets('${sample.id} builds, wide and narrow', (
+      WidgetTester tester,
+    ) async {
+      sizeView(tester, const Size(1440, 1100));
+      await tester.pumpWidget(GalleryApp(initialRoute: sample.route));
+      await pumpFrames(tester);
+      expect(find.text(sample.summary), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      sizeView(tester, const Size(400, 800));
-      await tester.pump(const Duration(milliseconds: 100));
+      sizeView(tester, const Size(390, 1600));
+      await pumpFrames(tester);
       expect(tester.takeException(), isNull);
       // Stop live data and animations before the test ends.
       await tester.pumpWidget(const SizedBox());
     });
+
+    testWidgets('${sample.id} embeds alone', (WidgetTester tester) async {
+      sizeView(tester, Size(800, sample.height));
+      await tester.pumpWidget(
+        GalleryApp(initialRoute: '/embed${sample.route}?theme=dark'),
+      );
+      await pumpFrames(tester);
+      expect(find.text('Lumaviz'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
   }
 
-  testWidgets('the menu switches pages and the theme', (
+  testWidgets('the home page shows every sample as a card', (
     WidgetTester tester,
   ) async {
-    final Demo linearGauge = demos.firstWhere(
-      (Demo d) => d.title == 'Linear gauge',
-    );
-    sizeView(tester, const Size(1280, 900));
+    // Tall enough for the lazy list to build them all.
+    sizeView(tester, const Size(1440, 9000));
     await tester.pumpWidget(const GalleryApp());
-    await tester.tap(find.text('Linear gauge'));
-    await tester.pump();
-    expect(find.text(linearGauge.summary), findsOneWidget);
+    await pumpFrames(tester);
+    expect(find.byType(SampleCard), findsNWidgets(allSamples.length));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 
-    final GalleryColors before = GalleryTheme.of(
-      tester.element(find.text(linearGauge.summary)),
+  testWidgets('cards open samples, and the address follows', (
+    WidgetTester tester,
+  ) async {
+    sizeView(tester, const Size(1440, 2400));
+    final List<String> addresses = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.navigation,
+      (MethodCall call) async {
+        if (call.method == 'routeInformationUpdated') {
+          final Map<Object?, Object?> to =
+              call.arguments as Map<Object?, Object?>;
+          addresses.add(to['uri']! as String);
+        }
+        return null;
+      },
     );
-    await tester.tap(
-      find.text(
-        before.brightness == Brightness.dark ? 'Light theme' : 'Dark theme',
-      ),
+    await tester.pumpWidget(const GalleryApp());
+    await pumpFrames(tester);
+    await tester.tap(find.widgetWithText(SampleCard, 'Scatter'));
+    await pumpFrames(tester);
+    expect(find.byType(SamplePage), findsOneWidget);
+    expect(addresses.last, '/charts/scatter');
+  });
+
+  testWidgets('the address bar and the back button change the page', (
+    WidgetTester tester,
+  ) async {
+    sizeView(tester, const Size(1440, 1000));
+    await tester.pumpWidget(const GalleryApp(initialRoute: '/charts/bar'));
+    await pumpFrames(tester);
+    await tester.binding.handlePushRoute('/charts/area');
+    await pumpFrames(tester);
+    expect(
+      tester.widget<SamplePage>(find.byType(SamplePage)).sample.id,
+      'charts/area',
     );
-    await tester.pump();
-    final GalleryColors after = GalleryTheme.of(
-      tester.element(find.text(linearGauge.summary)),
+    await tester.binding.handlePopRoute();
+    await pumpFrames(tester);
+    expect(find.byType(HomePage), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the search finds samples and opens one', (
+    WidgetTester tester,
+  ) async {
+    sizeView(tester, const Size(1440, 1000));
+    await tester.pumpWidget(const GalleryApp(initialRoute: '/charts/bar'));
+    await pumpFrames(tester);
+    await tester.enterText(find.byType(EditableText), 'thermometer');
+    await pumpFrames(tester);
+    expect(find.text('1 sample for "thermometer"'), findsOneWidget);
+    await tester.tap(find.byType(SampleCard));
+    await pumpFrames(tester);
+    expect(
+      tester.widget<SamplePage>(find.byType(SamplePage)).sample.id,
+      'gauges/thermometer',
     );
-    expect(after.brightness, isNot(before.brightness));
+  });
+
+  testWidgets('the theme button switches light and dark', (
+    WidgetTester tester,
+  ) async {
+    // A browser test starts from the computer's own setting.
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    sizeView(tester, const Size(1440, 1000));
+    await tester.pumpWidget(const GalleryApp(initialRoute: '/charts/bar'));
+    await pumpFrames(tester);
+    Brightness brightness() =>
+        GalleryTheme.of(tester.element(find.byType(SamplePage))).brightness;
+    expect(brightness(), Brightness.light);
+    await tester.tap(find.text('Dark'));
+    await pumpFrames(tester);
+    expect(brightness(), Brightness.dark);
   });
 
   testWidgets('the menu works from the keyboard', (WidgetTester tester) async {
-    sizeView(tester, const Size(1280, 900));
-    await tester.pumpWidget(const GalleryApp());
-    // Focus the second menu item and press Enter.
-    Focus.of(tester.element(find.text(demos[1].title))).requestFocus();
+    sizeView(tester, const Size(1440, 2200));
+    await tester.pumpWidget(const GalleryApp(initialRoute: '/charts/bar'));
+    await pumpFrames(tester);
+    Focus.of(tester.element(find.text('Thermostat'))).requestFocus();
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump();
-    expect(find.text(demos[1].summary), findsOneWidget);
+    await pumpFrames(tester);
+    expect(
+      tester.widget<SamplePage>(find.byType(SamplePage)).sample.id,
+      'gauges/thermostat',
+    );
   });
 
-  testWidgets('the live page streams into the chart', (
+  testWidgets('a narrow window keeps the menu behind a button', (
+    WidgetTester tester,
+  ) async {
+    sizeView(tester, const Size(390, 800));
+    await tester.pumpWidget(const GalleryApp(initialRoute: '/charts/bar'));
+    await pumpFrames(tester);
+    expect(find.text('Step line'), findsNothing);
+    await tester.tap(find.text('Menu'));
+    await pumpFrames(tester);
+    await tester.tap(find.text('Step line'));
+    await pumpFrames(tester);
+    expect(
+      tester.widget<SamplePage>(find.byType(SamplePage)).sample.id,
+      'charts/step',
+    );
+  });
+
+  testWidgets('the live sample streams into the chart', (
     WidgetTester tester,
   ) async {
     sizeView(tester, const Size(1280, 900));
     await tester.pumpWidget(
-      GalleryTheme(
+      const GalleryTheme(
         colors: GalleryColors.light,
-        child: const Directionality(
+        child: Directionality(
           textDirection: TextDirection.ltr,
-          child: LiveDemo(),
+          child: LiveSample(),
         ),
       ),
     );
@@ -91,13 +246,17 @@ void main() {
     final RenderLvCartesianChart chart = tester.allRenderObjects
         .whereType<RenderLvCartesianChart>()
         .single;
-    expect(chart.xRange.$2, greaterThan(0.4));
+    expect(chart.xRange.$2, greaterThan(12.4));
     await tester.pumpWidget(const SizedBox());
   });
 
-  test('#/grid opens the data grid', () {
-    expect(demos[parseRoute('/grid').demo].title, 'Data grid');
-    expect(parseRoute('/grid').component, isNull);
+  testWidgets('older links to #/grid still open the grid', (
+    WidgetTester tester,
+  ) async {
+    sizeView(tester, const Size(1440, 1000));
+    await tester.pumpWidget(const GalleryApp(initialRoute: '/grid'));
+    await pumpFrames(tester);
+    expect(find.byType(GridDemo), findsOneWidget);
   });
 
   test('orders are the same every time, with no row objects', () {
@@ -116,12 +275,9 @@ void main() {
   testWidgets('the grid page switches sizes, pages and direction', (
     WidgetTester tester,
   ) async {
-    sizeView(tester, const Size(1280, 900));
-    await tester.pumpWidget(
-      GalleryApp(
-        initialDemo: demos.indexWhere((Demo d) => d.title == 'Data grid'),
-      ),
-    );
+    sizeView(tester, const Size(1440, 1000));
+    await tester.pumpWidget(const GalleryApp(initialRoute: '/grid/million'));
+    await pumpFrames(tester);
     expect(find.text('100,000 orders'), findsOneWidget);
     await tester.tap(find.text('10K rows'));
     await tester.pump();
@@ -133,7 +289,7 @@ void main() {
     expect(find.byType(LvGridPager), findsOneWidget);
     expect(find.text('Page 1 of 100'), findsOneWidget);
 
-    await tester.tap(find.text('Right to left'));
+    await tester.tap(find.widgetWithText(GalleryButton, 'Right to left'));
     await tester.pump();
     expect(
       Directionality.of(tester.element(find.byType(LvDataGrid<int>))),

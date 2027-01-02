@@ -1,23 +1,20 @@
 ---
 title: Pagination and CSV export for a Flutter data grid
 description: Show a Lumaviz Flutter data grid a page at a time with a ready-made pager, and export the rows shown as CSV, streamed without blocking the UI.
-image: grid.png
+image: images/grid.png
 ---
 
 # Pages and CSV
 
 ## Pages
 
-```dart
-controller.pageSize = 50;
+Set how many rows a page holds on the controller, and put a pager anywhere:
 
-Column(
-  children: <Widget>[
-    Expanded(child: LvDataGrid<Order>(rows: orders, columns: columns, controller: controller)),
-    LvGridPager(controller: controller),
-  ],
-)
+```dart
+final controller = LvGridController()..pageSize = 20;
 ```
+
+[[sample grid/pages:grid]]
 
 `pageSize` shows the rows that many at a time; `null` turns pages off. `page` (from 0), `nextPage`, `previousPage`, `firstPage` and `lastPage` turn them, and `pageCount` says how many there are, after the frame that shows them.
 
@@ -37,6 +34,8 @@ LvGridPager(
 ```
 
 ## CSV export
+
+[[sample grid/csv:export]]
 
 `controller.csv()` gives the rows the grid shows as a `Stream<String>` of CSV text:
 

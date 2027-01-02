@@ -92,7 +92,6 @@ LvCartesianChart(
   testWidgets('every component and preset builds, wide and narrow', (
     WidgetTester tester,
   ) async {
-    final int page = demos.indexWhere((Demo d) => d.title == 'Playground');
     for (final String slug in <String>[
       'chart',
       'sparkline',
@@ -104,12 +103,17 @@ LvCartesianChart(
         GalleryApp(key: UniqueKey(), initialRoute: '/playground/$slug'),
       );
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text(demos[page].summary), findsOneWidget);
+      expect(find.byType(PlaygroundPage), findsOneWidget);
       // Each preset is a button in the controls panel.
       final PlaygroundModel model = _model(slug);
       for (final String preset in model.presets.keys) {
-        await tester.ensureVisible(find.text(preset).first);
-        await tester.tap(find.text(preset).first);
+        // The menu has items with some of the same names.
+        final Finder button = find.descendant(
+          of: find.byType(PlaygroundPage),
+          matching: find.text(preset),
+        );
+        await tester.ensureVisible(button.first);
+        await tester.tap(button.first);
         await tester.pump(const Duration(milliseconds: 600));
         expect(tester.takeException(), isNull, reason: '$slug: $preset');
       }

@@ -9,6 +9,7 @@ on:
     paths:
       - "website/**"
       - "apps/gallery/**"
+      - "packages/*/lib/**"
       - ".github/workflows/docs.yml"
   push:
     branches: [main]

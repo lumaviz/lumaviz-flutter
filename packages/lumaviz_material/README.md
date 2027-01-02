@@ -1,5 +1,7 @@
 # lumaviz_material
 
+[![Lumaviz: charts, a data grid and gauges for Flutter](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/banner.webp)](https://lumaviz.github.io/lumaviz-flutter/)
+
 Maps Material themes (`material_ui`) onto Lumaviz theme tokens, so Lumaviz charts, gauges and data grids follow a Material app's colours and type, in light and dark.
 
 Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-Clause, with no licence key, and built on Flutter's widgets layer.
@@ -8,7 +10,7 @@ Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-
 flutter pub add lumaviz_material
 ```
 
-**[Documentation](https://lumaviz.github.io/lumaviz-flutter/theming/#material-apps)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)** · **[Playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart)** · **[Example](https://pub.dev/packages/lumaviz_material/example)**
+**[Documentation](https://lumaviz.github.io/lumaviz-flutter/theming/#material-apps)** · **[Live demo](https://lumaviz.github.io/lumaviz-flutter/demo/)** · **[Playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart)** · **[Example](https://pub.dev/packages/lumaviz_material/example)**
 
 ## Usage
 
@@ -63,3 +65,7 @@ The secondary colour isn't in the palette: in Material schemes it shares the pri
 ## Requirements
 
 The adapter reads the theme of `material_ui`, the Material library that left the Flutter SDK in 3.47. Apps still importing `package:flutter/material.dart` have a different `Theme` and should move to `material_ui` first (`dart fix --apply --code=migrate_design_widgets`). The Lumaviz components themselves don't depend on Material.
+
+## Help and licence
+
+Ask in [Discussions](https://github.com/lumaviz/lumaviz-flutter/discussions), or report a bug in [Issues](https://github.com/lumaviz/lumaviz-flutter/issues). [BSD-3-Clause](https://github.com/lumaviz/lumaviz-flutter/blob/main/LICENSE), free for any use.

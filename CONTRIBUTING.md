@@ -76,4 +76,4 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) with the packag
 
 ## Releases
 
-Maintainers release from `main` as [docs/releasing.md](docs/releasing.md) describes: a release PR, then tags, which publish each package to pub.dev from GitHub Actions. A change that users will notice adds a line to its package's CHANGELOG, under the top heading.
+Maintainers release from `main` as [docs/releasing.md](docs/releasing.md) describes: a release PR, then tags, which publish each package to pub.dev from GitHub Actions. A new component or feature comes with a sample: see [the demo app](apps/gallery/README.md#samples). A change that users will notice adds a line to its package's CHANGELOG, under the top heading.

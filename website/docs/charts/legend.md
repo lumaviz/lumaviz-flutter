@@ -5,17 +5,7 @@ description: Add a legend to a Flutter chart with Lumaviz. Tap an item to hide o
 
 # Legend
 
-!!! tip "Try it live"
-    Change every option of the legend and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart).
-
-```dart
-LvCartesianChart(
-  legend: const LvLegend(), // below the chart by default
-  series: series,
-)
-```
-
-![A legend below a chart with a line, an area and a step series](../assets/images/line-area-step.png)
+[[sample charts/legend:chart]]
 
 The legend shows each series' name (or "Series n") beside a swatch drawn like the series: a line, a filled area, a bar or a marker. `position:` puts it above, below, left or right of the chart.
 
@@ -35,3 +25,7 @@ LvChartController(hiddenSeries: <int>[1]); // start with one hidden
 ## Your own items
 
 `itemBuilder:` replaces each item. It gets an `LvLegendItem` (series, colour, label, whether it's hidden); the legend still adds tapping, focus and screen reader support around it. `LvLegendTile(item: item)` is the default item.
+
+## Options
+
+[[options LvLegend]]

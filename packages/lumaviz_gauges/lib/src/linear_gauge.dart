@@ -13,6 +13,8 @@ import 'render_linear.dart';
 /// bands, marker and bar pointers that show values on them, and
 /// annotations.
 ///
+/// ![A battery level with a limit](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/gauges-linear_levels.webp)
+///
 /// ```dart
 /// LvLinearGauge(
 ///   semanticLabel: 'Battery',
@@ -57,6 +59,10 @@ import 'render_linear.dart';
 ///
 /// Colours, sizes and label style come from the nearest [LvTheme]'s
 /// [LvGaugeThemeData].
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/gauges/linear-gauge/).
+///
+/// {@category Gauges}
 class LvLinearGauge extends StatefulWidget {
   /// Creates a linear gauge.
   const LvLinearGauge({

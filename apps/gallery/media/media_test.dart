@@ -11,34 +11,30 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
-import 'package:flutter/gestures.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lumaviz_charts/lumaviz_charts.dart';
 import 'package:lumaviz_core/lumaviz_core.dart';
+import 'package:lumaviz_gallery/samples/charts/gradient_area.dart';
+import 'package:lumaviz_gallery/samples/charts/lollipop.dart';
 import 'package:lumaviz_gallery/src/data.dart';
 import 'package:lumaviz_gallery/src/demos/grid.dart';
-import 'package:lumaviz_gallery/src/demos/renderers.dart';
 import 'package:lumaviz_gallery/src/theme.dart';
 import 'package:lumaviz_gauges/lumaviz_gauges.dart';
 import 'package:lumaviz_grid/lumaviz_grid.dart';
 
-const double _ratio = 2;
-const String _font = 'Roboto';
+import 'host.dart';
+
 const Duration _frame = Duration(microseconds: 33333);
-final GlobalKey _frameKey = GlobalKey();
-final String _out = '${Directory.current.path}/build/media';
 
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(loadFonts);
 
   group('images', () {
     testWidgets('line-million', (WidgetTester tester) async {
-      await _show(
+      await showScene(
         tester,
         title: '1,000,000 points, read in place',
         LvCartesianChart(
@@ -48,29 +44,29 @@ void main() {
           ],
         ),
       );
-      await _hover(tester, 0.62, 0.5);
-      await _capture(tester, 'line-million');
+      await hover(tester, 0.62, 0.5);
+      await capture(tester, 'line-million');
     });
 
     testWidgets('line-area-step', (WidgetTester tester) async {
-      await _show(tester, title: 'Line, area and step', _mixed());
-      await _hover(tester, 0.58, 0.5);
-      await _capture(tester, 'line-area-step');
+      await showScene(tester, title: 'Line, area and step', _mixed());
+      await hover(tester, 0.58, 0.5);
+      await capture(tester, 'line-area-step');
     });
 
     testWidgets('line-area-step-dark', (WidgetTester tester) async {
-      await _show(
+      await showScene(
         tester,
         title: 'Dark theme',
         colors: GalleryColors.dark,
         _mixed(),
       );
-      await _hover(tester, 0.42, 0.5);
-      await _capture(tester, 'line-area-step-dark');
+      await hover(tester, 0.42, 0.5);
+      await capture(tester, 'line-area-step-dark');
     });
 
     testWidgets('bar', (WidgetTester tester) async {
-      await _show(
+      await showScene(
         tester,
         title: 'Bars on a category axis',
         LvCartesianChart(
@@ -79,12 +75,12 @@ void main() {
           series: <LvCartesianSeries>[LvBarSeries(name: 'Sales', data: _sales)],
         ),
       );
-      await _hoverValue(tester, 6, 70);
-      await _capture(tester, 'bar');
+      await hoverValue(tester, 6, 70);
+      await capture(tester, 'bar');
     });
 
     testWidgets('scatter', (WidgetTester tester) async {
-      await _show(
+      await showScene(
         tester,
         title: '20,000 points in any order',
         LvCartesianChart(
@@ -95,12 +91,12 @@ void main() {
         ),
       );
       final int i = _nearestTo(_clusters, 66, 70);
-      await _hoverValue(tester, _clusters.x[i], _clusters.y[i]);
-      await _capture(tester, 'scatter');
+      await hoverValue(tester, _clusters.x[i], _clusters.y[i]);
+      await capture(tester, 'scatter');
     });
 
     testWidgets('time-axis', (WidgetTester tester) async {
-      await _show(
+      await showScene(
         tester,
         title: 'A date-time axis over a List<DailyReading>',
         LvCartesianChart(
@@ -111,12 +107,12 @@ void main() {
           ],
         ),
       );
-      await _hover(tester, 0.55, 0.5);
-      await _capture(tester, 'time-axis');
+      await hover(tester, 0.55, 0.5);
+      await capture(tester, 'time-axis');
     });
 
     testWidgets('log-axis', (WidgetTester tester) async {
-      await _show(
+      await showScene(
         tester,
         title: 'A log axis',
         LvCartesianChart(
@@ -126,36 +122,40 @@ void main() {
           ],
         ),
       );
-      await _capture(tester, 'log-axis');
+      await capture(tester, 'log-axis');
     });
 
     testWidgets('live', (WidgetTester tester) async {
       final _Stream stream = _Stream()..advance(10);
       addTearDown(stream.dispose);
-      await _show(tester, title: '3 × 1,000 points a second', stream.chart());
-      await _capture(tester, 'live');
+      await showScene(
+        tester,
+        title: '3 × 1,000 points a second',
+        stream.chart(),
+      );
+      await capture(tester, 'live');
     });
 
     testWidgets('sparklines', (WidgetTester tester) async {
-      await _show(
+      await showScene(
         tester,
         title: 'Sparklines',
         size: const Size(800, 360),
         const _Sparklines(),
       );
-      await _capture(tester, 'sparklines');
+      await capture(tester, 'sparklines');
     });
 
     testWidgets('custom-renderers', (WidgetTester tester) async {
-      await _show(
+      await showScene(
         tester,
-        title: 'Custom renderers: a gradient line and lollipops',
+        title: 'Custom renderers: a gradient area and lollipops',
         LvCartesianChart(
           series: <LvCartesianSeries>[
-            LvLineSeries(
+            LvAreaSeries(
               name: 'Trend',
               data: _trend,
-              renderer: const GradientLineRenderer(),
+              renderer: const GradientAreaRenderer(),
             ),
             LvCustomSeries(
               name: 'Monthly',
@@ -165,11 +165,11 @@ void main() {
           ],
         ),
       );
-      await _capture(tester, 'custom-renderers');
+      await capture(tester, 'custom-renderers');
     });
 
     testWidgets('radial-gauges', (WidgetTester tester) async {
-      await _show(
+      await showScene(
         tester,
         title: 'Radial gauges',
         size: const Size(900, 360),
@@ -184,35 +184,35 @@ void main() {
         ),
       );
       await tester.pump(const Duration(seconds: 1));
-      await _capture(tester, 'radial-gauges');
+      await capture(tester, 'radial-gauges');
     });
 
     testWidgets('linear-gauges', (WidgetTester tester) async {
-      await _show(
+      await showScene(
         tester,
         title: 'Linear gauges',
         size: const Size(800, 360),
         const _LinearGauges(fuel: 62, temperature: 18),
       );
       await tester.pump(const Duration(seconds: 1));
-      await _capture(tester, 'linear-gauges');
+      await capture(tester, 'linear-gauges');
     });
 
     testWidgets('grid', (WidgetTester tester) async {
       final LvGridController controller = LvGridController();
       addTearDown(controller.dispose);
-      await _show(
+      await showScene(
         tester,
         title: '1,000,000 orders, sorted by total',
         size: _gridSize,
         _ordersGrid(_orders, controller),
       );
       controller.sortBy('total', ascending: false);
-      await _settle(tester);
+      await settle(tester);
       // Select three rows from a tap and the keyboard, which shows the
       // focus ring.
       await tester.tap(find.byType(LvDataGrid<int>));
-      await _gridKeys(tester, <LogicalKeyboardKey>[
+      await gridKeys(tester, <LogicalKeyboardKey>[
         LogicalKeyboardKey.arrowDown,
         LogicalKeyboardKey.space,
         LogicalKeyboardKey.arrowDown,
@@ -220,13 +220,13 @@ void main() {
         LogicalKeyboardKey.arrowRight,
         LogicalKeyboardKey.arrowRight,
       ]);
-      await _capture(tester, 'grid');
+      await capture(tester, 'grid');
     });
 
     testWidgets('grid-groups', (WidgetTester tester) async {
       final LvGridController controller = LvGridController();
       addTearDown(controller.dispose);
-      await _show(
+      await showScene(
         tester,
         title: 'Grouped by status, searched for "lima"',
         size: _gridSize,
@@ -235,17 +235,17 @@ void main() {
       controller
         ..search = 'lima'
         ..groupBy('status');
-      await _settle(tester);
+      await settle(tester);
       controller.setGroupCollapsed('Delivered', true);
       controller.setGroupCollapsed('New', true);
-      await _settle(tester);
-      await _capture(tester, 'grid-groups');
+      await settle(tester);
+      await capture(tester, 'grid-groups');
     });
 
     testWidgets('grid-rtl-dark', (WidgetTester tester) async {
       final LvGridController controller = LvGridController();
       addTearDown(controller.dispose);
-      await _show(
+      await showScene(
         tester,
         title: 'Right to left, in a dark theme',
         size: _gridSize,
@@ -256,8 +256,8 @@ void main() {
         ),
       );
       controller.selectRows(<int>[2, 3]);
-      await _settle(tester);
-      await _capture(tester, 'grid-rtl-dark');
+      await settle(tester);
+      await capture(tester, 'grid-rtl-dark');
     });
   });
 
@@ -265,7 +265,7 @@ void main() {
     testWidgets('zoom-pan', (WidgetTester tester) async {
       final LvChartController controller = LvChartController();
       addTearDown(controller.dispose);
-      await _show(
+      await showScene(
         tester,
         title: 'Zoom and pan over 1,000,000 points',
         LvCartesianChart(
@@ -328,14 +328,18 @@ void main() {
     testWidgets('live-stream', (WidgetTester tester) async {
       final _Stream stream = _Stream()..advance(10);
       addTearDown(stream.dispose);
-      await _show(tester, title: '3 × 1,000 points a second', stream.chart());
+      await showScene(
+        tester,
+        title: '3 × 1,000 points a second',
+        stream.chart(),
+      );
       final _Clip clip = _Clip(tester, 'live-stream');
       await clip.run(6, (double t) => stream.advanceTo(10 + 6 * t));
     });
 
     testWidgets('trackball', (WidgetTester tester) async {
-      await _show(tester, title: 'Trackball', _mixed());
-      final TestGesture mouse = await _mouse(tester);
+      await showScene(tester, title: 'Trackball', _mixed());
+      final TestGesture mouse = await addMouse(tester);
       final Rect box = tester.getRect(find.byType(LvCartesianChart).first);
       final _Clip clip = _Clip(tester, 'trackball');
       Future<void> sweep(double seconds, double from, double to) =>
@@ -358,7 +362,7 @@ void main() {
       addTearDown(controller.dispose);
       addTearDown(vertical.dispose);
       addTearDown(horizontal.dispose);
-      await _show(
+      await showScene(
         tester,
         title: 'Scroll, sort and group 1,000,000 rows',
         _ordersGrid(
@@ -405,7 +409,7 @@ void main() {
       final ValueNotifier<double> fuel = ValueNotifier<double>(90);
       addTearDown(speed.dispose);
       addTearDown(fuel.dispose);
-      await _show(
+      await showScene(
         tester,
         title: 'Pointers animate; only the pointer layer repaints',
         size: const Size(800, 360),
@@ -444,117 +448,6 @@ void main() {
   });
 }
 
-// --- Hosting and capture -------------------------------------------------
-
-Future<void> _loadFonts() async {
-  final String fonts = <String>[
-    if (Platform.environment['FLUTTER_ROOT'] case final String root)
-      '$root/bin/cache/artifacts/material_fonts',
-    '${File(Platform.resolvedExecutable).parent.parent.parent.path}'
-        '/material_fonts',
-  ].firstWhere((String p) => Directory(p).existsSync());
-  final FontLoader loader = FontLoader(_font);
-  for (final String face in <String>['Regular', 'Medium', 'Bold']) {
-    final Uint8List bytes = File('$fonts/Roboto-$face.ttf').readAsBytesSync();
-    loader.addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
-  }
-  await loader.load();
-}
-
-TextStyle _withFont(TextStyle s) => s.copyWith(fontFamily: _font);
-
-LvThemeData _themed(LvThemeData t) => t.copyWith(
-  chart: t.chart.copyWith(
-    labelStyle: _withFont(t.chart.labelStyle),
-    tooltipTextStyle: _withFont(t.chart.tooltipTextStyle),
-    legendTextStyle: _withFont(t.chart.legendTextStyle),
-  ),
-  gauge: t.gauge.copyWith(labelStyle: _withFont(t.gauge.labelStyle)),
-  grid: t.grid.copyWith(
-    headerTextStyle: _withFont(t.grid.headerTextStyle),
-    cellTextStyle: _withFont(t.grid.cellTextStyle),
-  ),
-);
-
-Future<void> _show(
-  WidgetTester tester,
-  Widget child, {
-  String? title,
-  Size size = const Size(800, 450),
-  GalleryColors colors = GalleryColors.light,
-}) async {
-  tester.view.devicePixelRatio = _ratio;
-  tester.view.physicalSize = size * _ratio;
-  addTearDown(tester.view.reset);
-  await tester.pumpWidget(
-    Directionality(
-      textDirection: TextDirection.ltr,
-      child: LvTheme(
-        data: _themed(colors.components),
-        child: DefaultTextStyle(
-          style: TextStyle(fontFamily: _font, fontSize: 14, color: colors.text),
-          child: RepaintBoundary(
-            key: _frameKey,
-            child: ColoredBox(
-              color: colors.surface,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    if (title != null) ...<Widget>[
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    Expanded(child: child),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-  await tester.pump();
-}
-
-Future<TestGesture> _mouse(WidgetTester tester) async {
-  final TestGesture mouse = await tester.createGesture(
-    kind: PointerDeviceKind.mouse,
-  );
-  await mouse.addPointer(location: Offset.zero);
-  addTearDown(mouse.removePointer);
-  return mouse;
-}
-
-/// Hovers the mouse at a fraction of the chart's box.
-Future<void> _hover(WidgetTester tester, double fx, double fy) async {
-  final Rect box = tester.getRect(find.byType(LvCartesianChart).first);
-  final TestGesture mouse = await _mouse(tester);
-  await mouse.moveTo(
-    Offset(box.left + box.width * fx, box.top + box.height * fy),
-  );
-  await tester.pump();
-}
-
-/// Hovers the mouse over a data value.
-Future<void> _hoverValue(WidgetTester tester, double x, double y) async {
-  final RenderLvCartesianChart chart = tester.allRenderObjects
-      .whereType<RenderLvCartesianChart>()
-      .first;
-  final Offset at = chart.localToGlobal(Offset(chart.mapX(x), chart.mapY(y)));
-  final TestGesture mouse = await _mouse(tester);
-  await mouse.moveTo(at);
-  await tester.pump();
-}
-
 /// Wide enough for every column of [_ordersGrid].
 const Size _gridSize = Size(960, 480);
 
@@ -576,49 +469,12 @@ Widget _ordersGrid(
   selection: const LvGridSelectionBehavior(mode: LvGridSelectionMode.multiple),
 );
 
-/// Lets a sort, filter or grouping finish: its slices run after frames,
-/// and its isolate between them.
-Future<void> _settle(WidgetTester tester) async {
-  for (int i = 0; i < 150; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
-    await tester.pump();
-  }
-}
-
-Future<void> _gridKeys(
-  WidgetTester tester,
-  List<LogicalKeyboardKey> keys,
-) async {
-  for (final LogicalKeyboardKey key in keys) {
-    await tester.sendKeyEvent(key);
-    await tester.pump();
-  }
-}
-
-Future<void> _capture(WidgetTester tester, String name, {String? dir}) async {
-  final RenderRepaintBoundary boundary = tester
-      .renderObject<RenderRepaintBoundary>(find.byKey(_frameKey));
-  final ByteData? bytes = await tester.runAsync<ByteData?>(() async {
-    final ui.Image image = await boundary.toImage(pixelRatio: _ratio);
-    final ByteData? data = await image.toByteData(
-      format: ui.ImageByteFormat.png,
-    );
-    image.dispose();
-    return data;
-  });
-  File('${dir ?? '$_out/images'}/$name.png')
-    ..createSync(recursive: true)
-    ..writeAsBytesSync(bytes!.buffer.asUint8List());
-}
-
 double _ease(double t) =>
     t < 0.5 ? 4 * t * t * t : 1 - math.pow(-2 * t + 2, 3) / 2;
 
 /// Writes one PNG per frame at 30 frames a second.
 class _Clip {
-  _Clip(this.tester, String name) : dir = '$_out/frames/$name' {
+  _Clip(this.tester, String name) : dir = '$mediaOut/frames/$name' {
     final Directory d = Directory(dir);
     if (d.existsSync()) d.deleteSync(recursive: true);
   }
@@ -628,7 +484,7 @@ class _Clip {
   int _count = 0;
 
   Future<void> _shot() async {
-    await _capture(tester, 'f_${'$_count'.padLeft(4, '0')}', dir: dir);
+    await capture(tester, 'f_${'$_count'.padLeft(4, '0')}', dir: dir);
     _count++;
   }
 

@@ -5,7 +5,7 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 
 class Sale {
   const Sale(this.day, this.total);
-  final double day;
+  final DateTime day;
   final double total;
 }
 
@@ -41,6 +41,7 @@ late double setpoint;
 late double progress;
 
 const LvThemeData myDarkTokens = LvThemeData();
+const LvThemeData brandTheme = LvThemeData();
 const Widget child = SizedBox();
 const Widget dashboard = child;
 const Widget chart = child;

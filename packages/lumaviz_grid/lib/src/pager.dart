@@ -8,6 +8,8 @@ typedef LvGridPagerLabel = String Function(int page, int pageCount);
 /// first, previous, next and last page, around the page shown, as
 /// "Page 3 of 20".
 ///
+/// ![A page of orders with a pager below](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/grid-pages.webp)
+///
 /// Pages come from [LvGridController.pageSize]; without one there is a
 /// single page, and the buttons do nothing. Place the pager where the app
 /// wants it, such as under the grid or in a toolbar: it is [height] tall,
@@ -21,6 +23,23 @@ typedef LvGridPagerLabel = String Function(int page, int pageCount);
 ///
 /// Colours and text come from [LvGridThemeData], through the nearest
 /// [LvTheme].
+///
+/// ```dart
+/// Column(
+///   children: <Widget>[
+///     Expanded(
+///       child: LvDataGrid<Order>(
+///         rows: orders,
+///         columns: columns,
+///         controller: controller, // with a pageSize
+///       ),
+///     ),
+///     LvGridPager(controller: controller),
+///   ],
+/// )
+/// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/grid/pages-and-csv/).
 class LvGridPager extends StatelessWidget {
   /// A pager for the grid that [controller] drives.
   const LvGridPager({

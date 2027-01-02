@@ -402,10 +402,21 @@ String hexColor(Color color) =>
 /// Dart code, coloured, with a button that copies it.
 class CodeView extends StatefulWidget {
   /// Shows [code].
-  const CodeView({super.key, required this.code});
+  const CodeView({
+    super.key,
+    required this.code,
+    this.title = 'Code',
+    this.caption = 'Only the options you changed, ready to paste.',
+  });
 
   /// The code.
   final String code;
+
+  /// The heading above it.
+  final String title;
+
+  /// A line below the heading.
+  final String caption;
 
   @override
   State<CodeView> createState() => _CodeViewState();
@@ -439,8 +450,8 @@ class _CodeViewState extends State<CodeView> {
   Widget build(BuildContext context) {
     final GalleryColors colors = GalleryTheme.of(context);
     return DemoPanel(
-      title: 'Code',
-      caption: 'Only the options you changed, ready to paste.',
+      title: widget.title,
+      caption: widget.caption,
       actions: <Widget>[
         GalleryButton(
           label: _copied ? 'Copied' : 'Copy',
@@ -473,7 +484,7 @@ class _CodeViewState extends State<CodeView> {
 }
 
 final RegExp _token = RegExp(
-  r"(//[^\n]*)|('(?:[^'\\]|\\.)*')|(\b(?:const|final|true|false|null)\b)|"
+  r"(//[^\n]*)|('(?:[^'\\]|\\.)*')|(\b(?:abstract|as|async|await|case|class|const|else|extends|final|for|if|implements|import|in|interface|is|late|new|null|operator|override|return|sealed|static|super|switch|this|true|false|typedef|var|void|while|with)\b)|"
   r'(\b[A-Z]\w*)|(\b\d[\d.]*\b|0x[0-9A-Fa-f]+)',
 );
 

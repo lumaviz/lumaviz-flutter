@@ -1,5 +1,7 @@
 # lumaviz_cupertino
 
+[![Lumaviz: charts, a data grid and gauges for Flutter](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/banner.webp)](https://lumaviz.github.io/lumaviz-flutter/)
+
 Maps Cupertino themes (`cupertino_ui`) onto Lumaviz theme tokens, so Lumaviz charts, gauges and data grids follow an iOS-style app's look: its primary colour, Apple's system colours, light and dark appearance, and increased contrast.
 
 Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-Clause, with no licence key, and built on Flutter's widgets layer.
@@ -8,7 +10,7 @@ Part of [Lumaviz](https://github.com/lumaviz/lumaviz-flutter): free under BSD-3-
 flutter pub add lumaviz_cupertino
 ```
 
-**[Documentation](https://lumaviz.github.io/lumaviz-flutter/theming/#cupertino-apps)** · **[Live gallery](https://lumaviz.github.io/lumaviz-flutter/demo/)** · **[Playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart)** · **[Example](https://pub.dev/packages/lumaviz_cupertino/example)**
+**[Documentation](https://lumaviz.github.io/lumaviz-flutter/theming/#cupertino-apps)** · **[Live demo](https://lumaviz.github.io/lumaviz-flutter/demo/)** · **[Playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart)** · **[Example](https://pub.dev/packages/lumaviz_cupertino/example)**
 
 ## Usage
 
@@ -63,3 +65,7 @@ Text uses the theme's text style, so a custom font carries over. With the defaul
 ## Requirements
 
 The adapter reads the theme of `cupertino_ui`, the Cupertino library that left the Flutter SDK in 3.47. Apps still importing `package:flutter/cupertino.dart` should move to `cupertino_ui` first (`dart fix --apply --code=migrate_design_widgets`). The Lumaviz components themselves don't depend on Cupertino.
+
+## Help and licence
+
+Ask in [Discussions](https://github.com/lumaviz/lumaviz-flutter/discussions), or report a bug in [Issues](https://github.com/lumaviz/lumaviz-flutter/issues). [BSD-3-Clause](https://github.com/lumaviz/lumaviz-flutter/blob/main/LICENSE), free for any use.

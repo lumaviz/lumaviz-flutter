@@ -32,4 +32,6 @@ Run all of them before saying a change is done.
 - `packages/lumaviz_core`: scales, data sources, theme tokens, behaviours
 - `packages/lumaviz_charts`, `lumaviz_grid`, `lumaviz_gauges`: components (depend on core only)
 - `packages/lumaviz_material`, `lumaviz_cupertino`: design-system adapters
+- `apps/gallery/lib/samples`: one file per sample; the demo app, the docs and their pictures all come from it ([how to add one](apps/gallery/README.md#samples))
+- `website/`: the docs site. `hooks.py` builds its samples and option tables from the source, so doc comments show up there
 - `docs/plan.md`, `docs/adr/`, `rfcs/`: decisions and proposals

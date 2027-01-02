@@ -1,30 +1,14 @@
 ---
 title: Zoom and pan in Flutter charts
 description: Pinch to zoom, mouse wheel zoom and drag to pan in Flutter charts with Lumaviz, smooth over a million points. Drive the view from code with LvChartController.
-image: line-million.png
+image: images/line-million.png
 ---
 
 # Zoom and pan
 
-!!! tip "Try it live"
-    Change every option of zoom and pan and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart).
+[[sample charts/zoom_pan:chart]]
 
-<video autoplay muted loop playsinline width="800" poster="../../assets/images/line-million.png" aria-label="Zooming into one million points, panning, and zooming out">
-  <source src="../../assets/clips/zoom-pan.mp4" type="video/mp4">
-</video>
-
-Zooming and panning are off until a chart is given behaviours:
-
-```dart
-final LvChartController controller = LvChartController();
-
-LvCartesianChart(
-  controller: controller,
-  zoomBehavior: const LvZoomBehavior(), // pinch, trackpad and mouse wheel
-  panBehavior: const LvPanBehavior(),   // drag, two-finger trackpad, sideways wheel
-  series: series,
-)
-```
+Zooming and panning are off until a chart is given the behaviours.
 
 | Input | Does |
 | --- | --- |
@@ -37,18 +21,40 @@ LvCartesianChart(
 
 Both act on the x-axis unless given `axes: LvAxes.y` or `LvAxes.both`. Zooming stops at `maxZoom` and never goes further out than the axes' own ranges, and panning stops at their edges. With an x-only pan, a vertical drag still scrolls a list the chart is in.
 
-## Driving the view from code
+## Zoom both axes { #zoom-both-axes }
+
+```dart
+LvCartesianChart(
+  zoomBehavior: const LvZoomBehavior(axes: LvAxes.both),
+  panBehavior: const LvPanBehavior(axes: LvAxes.both),
+  series: series,
+)
+```
+
+## Drive the view from code
 
 The controller holds the visible ranges in data values: milliseconds on a date-time axis, indices on a category axis.
 
 ```dart
+final controller = LvChartController();
+
+LvCartesianChart(controller: controller, series: series)
+
 controller.xRange = (100, 200); // show part of the data
 controller.yRange = (0, 50);
 controller.reset();             // show it all again
 controller.addListener(() => print(controller.xRange)); // follow the user
 ```
 
-Give two charts the same controller to keep them in step. Moving the view through the controller rebuilds nothing and costs the same as a pan.
+Moving the view through the controller rebuilds nothing and costs the same as a pan. A chart without a controller keeps its own.
+
+## Charts that move together
+
+Give two charts the same controller:
+
+[[sample charts/synced:chart]]
+
+## Fit y to the points in view
 
 By default the y-axis keeps the whole data's range while x zooms. To fit y to the points in view, give the y-axis `fitVisible: true`:
 
@@ -75,3 +81,13 @@ A chart with a zoom, pan, trackball or tooltip behaviour takes focus with Tab an
 | Home or 0 | Shows everything again, like `controller.reset()` |
 
 See [Trackball and tooltip](trackball-and-tooltip.md#keyboard) for stepping through points from the keyboard.
+
+## Options
+
+### LvZoomBehavior
+
+[[options LvZoomBehavior]]
+
+### LvPanBehavior
+
+[[options LvPanBehavior]]

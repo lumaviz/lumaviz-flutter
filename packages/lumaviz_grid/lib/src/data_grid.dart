@@ -44,6 +44,8 @@ typedef LvGridCellValue = Object? Function(int row, int column);
 
 /// A data grid that scrolls a million rows within the frame budget.
 ///
+/// ![A data grid with chips, meters and sparklines](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/grid-cell_builders.webp)
+///
 /// The grid reads the app's data where it already lives. The default
 /// constructor takes the app's `List<R>` and reads each cell through its
 /// column's [LvGridColumn.value]. The [LvDataGrid.indexed] form suits data
@@ -107,6 +109,8 @@ typedef LvGridCellValue = Object? Function(int row, int column);
 ///   ],
 /// )
 /// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/grid/).
 class LvDataGrid<R> extends StatefulWidget {
   /// A grid over the app's [rows], read in place through each column's
   /// [LvGridColumn.value].

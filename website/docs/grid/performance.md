@@ -1,7 +1,7 @@
 ---
 title: Flutter data grid performance at a million rows
 description: Benchmarks of the Lumaviz Flutter data grid with 1,000,000 rows × 20 columns. Frame times for flings, jumps and sideways scrolling, sort times off the UI isolate, and how to keep your own grid fast.
-image: grid.png
+image: images/grid.png
 ---
 
 # Performance

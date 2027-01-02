@@ -1,0 +1,138 @@
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #0b1022;
+  --md-primary-bg-color: #ffffff;
+  --md-accent-fg-color: #0072b2;
+  --md-typeset-a-color: #0067a3;
+}
+[data-md-color-scheme="slate"] {
+  --md-hue: 222;
+  --md-primary-fg-color: #0b1022;
+  --md-accent-fg-color: #7cc7f0;
+  --md-typeset-a-color: #7cc7f0;
+}
+
+/* Buttons that read in both themes. */
+.md-typeset .md-button {
+  margin: 0 0.3rem 0.4rem 0;
+  color: var(--md-typeset-a-color);
+  border-color: currentcolor;
+  border-radius: 0.2rem;
+}
+.md-typeset .md-button--primary {
+  color: #ffffff;
+  background: #0067a3;
+  border-color: #0067a3;
+}
+.md-typeset .md-button:is(:hover, :focus-visible) {
+  color: #ffffff;
+  background: #005484;
+  border-color: #005484;
+}
+
+/* A sample: its picture or the running thing, and its links. */
+.md-typeset .lv-sample {
+  width: 100%;
+  max-width: none;
+  margin: 1em 0;
+  text-align: start;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.4rem;
+  overflow: hidden;
+}
+.md-typeset .lv-stage > img {
+  width: 100%;
+  margin: 0;
+  vertical-align: top;
+}
+.md-typeset .lv-stage > iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+.md-typeset .lv-stage:has(iframe) > img {
+  display: none !important;
+}
+.md-typeset .lv-sample figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  max-width: none;
+  margin: 0;
+  padding: 0.5rem 0.8rem;
+  font-style: normal;
+  color: inherit;
+  border-top: 1px solid var(--md-default-fg-color--lightest);
+}
+.md-typeset .lv-run {
+  padding: 0.3rem 0.8rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: #0067a3;
+  border-radius: 0.2rem;
+  cursor: pointer;
+}
+.md-typeset .lv-run:hover {
+  background: #005484;
+}
+.md-typeset .lv-run:focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: 2px;
+}
+
+/* Cards that lead to a sample's page. */
+.md-typeset .lv-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.8rem;
+  margin: 1em 0 2em;
+}
+.md-typeset .lv-card {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0.7rem;
+  color: inherit;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.4rem;
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+.md-typeset .lv-card:hover,
+.md-typeset .lv-card:focus-visible {
+  border-color: var(--md-accent-fg-color);
+}
+.md-typeset .lv-card img {
+  width: 100%;
+  aspect-ratio: 20 / 11;
+  object-fit: contain;
+  background: #ffffff;
+  border-bottom: 1px solid var(--md-default-fg-color--lightest);
+}
+.md-typeset .lv-card img[src$="#only-dark"] {
+  background: #111827;
+}
+.md-typeset .lv-card strong {
+  padding: 0.5rem 0.7rem 0;
+}
+.md-typeset .lv-card span {
+  padding: 0.1rem 0.7rem 0;
+  font-size: 0.65rem;
+  line-height: 1.5;
+  color: var(--md-default-fg-color--light);
+}
+
+/* Option names and defaults stay whole. */
+.md-typeset table:not([class]) td:first-child code {
+  white-space: nowrap;
+}
+
+/* The home page's top. */
+.lv-hero h1 {
+  margin-bottom: 0.4em;
+  font-weight: 700;
+  color: inherit;
+}
+.lv-hero p {
+  font-size: 0.95rem;
+}

@@ -1,13 +1,10 @@
 ---
 title: Flutter gauge pointers and dragging
 description: Needles, markers and bars on Flutter gauges with Lumaviz. Animated values, draggable pointers that work like sliders, keyboard and screen reader input, and custom pointer painters.
-image: radial-gauges.png
+image: images/radial-gauges.png
 ---
 
 # Pointers and dragging
-
-!!! tip "Try it live"
-    Change every option of needles, markers and bars and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/radial-gauge).
 
 | Pointer | Draws | Options |
 | --- | --- | --- |
@@ -29,15 +26,7 @@ Only the pointer layer repaints while a pointer moves; the axes, ticks and label
 
 Pointers are fixed unless made draggable. The gauge reports the new value, already clamped to the axis and snapped to `step`, and your app passes it back, as with a `Slider`:
 
-```dart
-LvGaugeMarker(
-  value: target,
-  draggable: true,
-  step: 5,
-  semanticLabel: 'Target',
-  onChanged: (double value) => setState(() => target = value),
-)
-```
+[[sample gauges/thermostat:gauge]]
 
 | Input | Does |
 | --- | --- |
@@ -47,11 +36,15 @@ LvGaugeMarker(
 | Home and End | The axis ends |
 | Screen reader increase and decrease | The same as the arrow keys; each draggable pointer reads as a slider |
 
-A touch grabs a pointer anywhere within the platform's minimum touch target around it (48 logical pixels on Android, 44 on iOS, 24 on desktop), however small it's drawn. A drag that starts on a pointer moves it rather than a list it's in; elsewhere, drags pass through.
+A touch grabs a pointer anywhere within the platform's minimum touch target around it (48 logical pixels on Android, 44 on iOS, 24 on desktop), however small it's drawn. A drag that starts on a pointer moves it rather than a list it's in; elsewhere, drags pass through. At an end of a dial the pointer stays until the finger comes back, so it never jumps across the gap.
+
+On a dial, up and right increase the value, and left and right swap in right-to-left text. On a linear gauge, the arrows move the pointer the way they point.
 
 ## Custom painters
 
 `painter:` replaces a needle or marker with your own drawing. The canvas is turned so that −y points outwards and +x the way values increase, so one painter works at any angle and on either gauge.
+
+[[sample gauges/custom_needle:painter]]
 
 A bar's `painter:` gets the path along the middle of the bar, its thickness and its colour, and draws in place of the built-in stroke: a gradient, dashes, segments.
 
@@ -73,3 +66,27 @@ LvGaugeBar(
 ## Annotations
 
 `LvRadialAnnotation` places a widget by `angle` and `radius` (a fraction of the gauge's radius, 0 at the centre). `LvLinearAnnotation` places one by `value` on an axis and `offset` from its line. Annotations paint above the axes and below the pointers.
+
+## Options
+
+### LvGaugeNeedle
+
+Radial gauges only.
+
+[[options LvGaugeNeedle]]
+
+### LvGaugeMarker
+
+[[options LvGaugeMarker]]
+
+### LvGaugeBar
+
+[[options LvGaugeBar]]
+
+### LvRadialAnnotation
+
+[[options LvRadialAnnotation]]
+
+### LvLinearAnnotation
+
+[[options LvLinearAnnotation]]

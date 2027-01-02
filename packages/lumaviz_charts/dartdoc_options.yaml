@@ -1,0 +1,12 @@
+# Groups the main classes in the API reference.
+dartdoc:
+  categories:
+    Charts:
+      name: Charts
+    Series:
+      name: Series
+    Axes:
+      name: Axes
+    Interaction:
+      name: Interaction
+  categoryOrder: [Charts, Series, Axes, Interaction]

@@ -11,9 +11,23 @@ typedef LvGridCellBuilder<V> = Widget Function(
 /// A column of an [LvDataGrid]: its label, how a row's value is read, and
 /// how wide it is.
 ///
+/// ![Typed columns, with numbers to the right](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/grid-basic.webp)
+///
 /// The grid never copies the app's data and keeps no object per row or
 /// cell: it calls [value] only for the cells inside the viewport and its
 /// cache area.
+///
+/// ```dart
+/// LvGridColumn<Order, double>(
+///   id: 'total',
+///   label: 'Total',
+///   value: (Order o) => o.total,
+///   formatter: const LvNumberFormatter(decimals: 2),
+///   alignment: AlignmentDirectional.centerEnd,
+/// )
+/// ```
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/grid/data-and-columns/).
 @immutable
 final class LvGridColumn<R, V> {
   /// Creates a column.

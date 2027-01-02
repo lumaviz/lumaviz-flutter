@@ -16,6 +16,8 @@ import 'series.dart';
 
 /// A chart with an x-axis and a y-axis, drawing one or more series.
 ///
+/// ![A line chart with a legend and a trackball](https://raw.githubusercontent.com/lumaviz/lumaviz-flutter/main/website/docs/assets/samples/charts-line.webp)
+///
 /// ```dart
 /// LvCartesianChart(
 ///   semanticLabel: 'Daily revenue, January',
@@ -64,6 +66,10 @@ import 'series.dart';
 /// The plot is never mirrored: in right-to-left text too, x grows to the
 /// right and y upwards, as charts usually do, and Right and Up show larger
 /// values. Tick labels and the legend follow the text direction.
+///
+/// See the [guide](https://lumaviz.github.io/lumaviz-flutter/charts/).
+///
+/// {@category Charts}
 class LvCartesianChart extends StatefulWidget {
   /// Creates a cartesian chart.
   const LvCartesianChart({
