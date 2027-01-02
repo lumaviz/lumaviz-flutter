@@ -84,10 +84,6 @@ An axis fits the data unless given `min` and `max`. On a y-axis, a `min` above t
 
 ## Where labels go
 
-A label is centred on its tick. At the edge of the chart it moves in just enough to stay inside, and an x label wider than the whole chart ends in an ellipsis. Labels that would overlap are thinned to every second, third … label, so keep category names short, or show fewer categories.
-
-## Where labels go
-
 A label is centred on its tick. At the edge of the chart it moves in just enough to stay inside, and an x label wider than the whole chart ends in an ellipsis. Labels that would overlap are thinned to every second, third … label.
 
 Names on a category axis are shortened first: one too long for its band ends in an ellipsis, and only bands too narrow for about eight letters are thinned. Zooming in brings the whole names back, and the tooltip always shows them.
