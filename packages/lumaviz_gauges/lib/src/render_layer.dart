@@ -228,7 +228,7 @@ abstract class RenderGaugePointerBox extends RenderBox
   List<double> get from => _from;
   List<double> _from;
   set from(List<double> value) {
-    if (listEquals(value, _from)) return;
+    if (sameValues(value, _from)) return;
     _from = value;
     markNeedsPaint();
   }
@@ -237,7 +237,7 @@ abstract class RenderGaugePointerBox extends RenderBox
   List<double> get to => _to;
   List<double> _to;
   set to(List<double> value) {
-    if (listEquals(value, _to)) return;
+    if (sameValues(value, _to)) return;
     _to = value;
     markNeedsPaint();
   }
@@ -282,10 +282,12 @@ abstract class RenderGaugePointerBox extends RenderBox
 
   late final GrabRecognizer _grab;
 
-  /// The values drawn now, part way through any animation.
+  /// The values drawn now, part way through any animation. NaN for a
+  /// pointer without one.
   @visibleForTesting
   List<double> get debugValues => <double>[
-    for (int i = 0; i < _pointers.length; i++) valueOf(i),
+    for (int i = 0; i < _pointers.length; i++)
+      hasValue(i) ? valueOf(i) : double.nan,
   ];
 
   /// How many times this has painted.
@@ -319,10 +321,16 @@ abstract class RenderGaugePointerBox extends RenderBox
   @protected
   GaugeScale scaleOf(int axisIndex);
 
-  /// The value pointer [i] shows now, clamped to its axis.
-  double valueOf(int i) =>
-      scaleOf(_pointers[i].axisIndex)
-          .clamp(lerpDouble(_from[i], _to[i], _progress.value)!);
+  /// Whether pointer [i] has a value to show.
+  bool hasValue(int i) => !_to[i].isNaN;
+
+  /// The value pointer [i] shows now, clamped to its axis. Without one, the
+  /// axis's minimum, which is where the keyboard moves the pointer from.
+  double valueOf(int i) {
+    final GaugeScale scale = scaleOf(_pointers[i].axisIndex);
+    if (!hasValue(i)) return scale.min;
+    return scale.clamp(lerpDouble(_from[i], _to[i], _progress.value)!);
+  }
 
   @override
   void paint(PaintingContext context, Offset offset) {
@@ -334,7 +342,7 @@ abstract class RenderGaugePointerBox extends RenderBox
     canvas.save();
     canvas.translate(offset.dx, offset.dy);
     for (int i = 0; i < _pointers.length; i++) {
-      paintPointer(canvas, i);
+      if (hasValue(i)) paintPointer(canvas, i);
     }
     final int? focused = _focused;
     if (focused != null &&
@@ -390,7 +398,7 @@ abstract class RenderGaugePointerBox extends RenderBox
     int? best;
     double bestDistance = double.infinity;
     for (int i = 0; i < _pointers.length; i++) {
-      if (!canGrab(_pointers[i])) continue;
+      if (!canGrab(_pointers[i]) || !hasValue(i)) continue;
       final double d = distanceTo(i, position);
       if (d <= math.max(hitRadius, handle(i).$2) && d <= bestDistance) {
         best = i;

@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'geometry.dart' show sameValue;
+
 /// Paints a pointer in place of its built-in shape.
 ///
 /// The canvas is turned so that the pointer always looks the same: −y
@@ -70,6 +72,11 @@ sealed class LvPointer {
 
   /// The value shown, on the axis at [axisIndex]. Values past the axis ends
   /// are drawn at the ends.
+  ///
+  /// [double.nan] means there is no value, such as a sensor that is
+  /// offline. The pointer isn't drawn, a screen reader hears no value for
+  /// it, and it can't be dragged; the keyboard moves a [draggable] one from
+  /// the axis's minimum. The next value shows at once, without animation.
   final double value;
 
   /// Which of the gauge's axes the value is on.
@@ -101,7 +108,7 @@ sealed class LvPointer {
   final String? semanticLabel;
 
   bool _sameAs(LvPointer other) =>
-      other.value == value &&
+      sameValue(other.value, value) &&
       other.axisIndex == axisIndex &&
       other.color == color &&
       other.draggable == draggable &&

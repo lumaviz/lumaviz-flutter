@@ -1,6 +1,10 @@
 ## Unreleased
 
+- **Missing values draw as gaps.** A NaN or infinite y in a line, step line, area or sparkline made the whole series vanish. The line now breaks there and starts again, and a point with no neighbours is a dot. The axes fit the finite values, and bars leave out an infinite value as they did NaN. See "Missing values" in the README, also for custom renderers.
+- The Left and Right keys step past missing values. Before, landing on one hid the trackball or tooltip and sent the next press back to the middle.
+- A line, step line or area of a single point draws a dot, as a sparkline does. Before, it drew nothing.
 - Axis labels stay inside the chart. A label at the edge, such as the first x label of a chart without y labels, was drawn partly outside it; it now moves in just enough to fit. The plot and the other labels keep their places. An x label wider than the whole chart ends in an ellipsis.
+- A log y-axis no longer throws when a series has no values.
 
 ## 0.1.2
 

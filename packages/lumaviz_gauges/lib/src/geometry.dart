@@ -78,12 +78,13 @@ base class GaugeScale {
   /// how far an arrow key moves a pointer without its own step.
   double get minorStep => step / (minorTickCount + 1);
 
-  /// [value] clamped to the axis.
-  double clamp(double value) => value.clamp(min, max);
+  /// [value] clamped to the axis, or [min] when it is NaN: Dart's own clamp
+  /// takes NaN for the largest number there is, and would return [max].
+  double clamp(double value) => value.isNaN ? min : value.clamp(min, max);
 
-  /// How far along the axis [value] is, from 0 to 1, clamped.
-  double fractionOf(double value) =>
-      ((value - min) / (max - min)).clamp(0.0, 1.0);
+  /// How far along the axis [value] is, from 0 to 1, clamped as [clamp]
+  /// does.
+  double fractionOf(double value) => (clamp(value) - min) / (max - min);
 
   /// The value [fraction] of the way along the axis.
   double valueAt(double fraction) =>
@@ -431,6 +432,20 @@ final class ArcDrag {
 
   double _offset(double angle) =>
       ((angle - startAngle) * sweepAngle.sign) % 360;
+}
+
+/// Whether [a] and [b] are the same value, or both NaN: no value. NaN never
+/// equals itself, so without this a gauge with no value would animate and
+/// paint again on every rebuild.
+bool sameValue(double a, double b) => a == b || (a.isNaN && b.isNaN);
+
+/// Whether [a] and [b] hold the same values, as [sameValue] compares them.
+bool sameValues(List<double> a, List<double> b) {
+  if (a.length != b.length) return false;
+  for (int i = 0; i < a.length; i++) {
+    if (!sameValue(a[i], b[i])) return false;
+  }
+  return true;
 }
 
 /// [value] clamped to [min] and [max], and snapped to [step] counted from
