@@ -177,7 +177,7 @@ LvCartesianChart(
 )
 ```
 
-An axis fits the data unless it is given `min` and `max`. Numeric and log axes widen to round ticks; a time axis fills the data's span exactly unless `nice: true`. Time ticks fall on calendar boundaries in local time (or UTC with `utc: true`), and labels show the shortest text that places them: "2026", "Apr", "Apr 9", "14:30". `formatter:` takes any `LvFormatter`, such as `LvDateTimeFormatter('d MMM')`. Labels that would overlap are thinned to every second, third … label.
+An axis fits the data unless it is given `min` and `max`. Numeric and log axes widen to round ticks; a time axis fills the data's span exactly unless `nice: true`. Time ticks fall on calendar boundaries in local time (or UTC with `utc: true`), and labels show the shortest text that places them: "2026", "Apr", "Apr 9", "14:30". `formatter:` takes any `LvFormatter`, such as `LvDateTimeFormatter('d MMM')`. Labels that would overlap are thinned to every second, third … label; category names are shortened with an ellipsis first. `title:` on any axis says what it measures, such as `LvNumericAxis(title: 'Revenue (€m)')`.
 
 On a log axis, values at or below zero have no place: on x those points are skipped, and on y they are drawn below the plot.
 

@@ -321,6 +321,8 @@ class RenderLvCartesianChart extends RenderBox
   List<_Label> _yLabels = <_Label>[];
   List<_Label> _xShown = const <_Label>[];
   List<_Label> _yShown = const <_Label>[];
+  TextPainter? _xTitle;
+  TextPainter? _yTitle;
   Rect _plot = Rect.zero;
   final List<Float32List> _buffers = <Float32List>[];
   final List<ScatterProjector> _scatter = <ScatterProjector>[];
@@ -416,6 +418,8 @@ class RenderLvCartesianChart extends RenderBox
         : _yFull;
     markNeedsSemanticsUpdate();
 
+    _xTitle = _makeTitle(_xAxis, _xTitle);
+    _yTitle = _makeTitle(_yAxis, _yTitle);
     final Map<String, TextPainter> spare = _spareLabels();
     // An x label wider than the chart ends in an ellipsis.
     _xLabels = _makeLabels(_x, spare, maxWidth: size.width);
@@ -435,10 +439,12 @@ class RenderLvCartesianChart extends RenderBox
     );
     // Labels centred on the first and last ticks reach past the plot's
     // corners, so leave room for half of them.
-    final double left = _yLabels.isEmpty ? 0 : yLabelWidth + gap;
+    final double left =
+        _titleRoom(_yTitle) + (_yLabels.isEmpty ? 0 : yLabelWidth + gap);
     final double top = _yLabels.isEmpty ? 0 : _yLabels.last.painter.height / 2;
     final double right = _xLabels.isEmpty ? 0 : _xLabels.last.painter.width / 2;
-    final double bottom = _xLabels.isEmpty ? 0 : xLabelHeight + gap;
+    final double bottom =
+        _titleRoom(_xTitle) + (_xLabels.isEmpty ? 0 : xLabelHeight + gap);
     _plot = Rect.fromLTRB(
       left,
       top,
@@ -447,6 +453,9 @@ class RenderLvCartesianChart extends RenderBox
     );
 
     _xShown = _thin(_xLabels, horizontal: true);
+    if (_xAxis is LvCategoryAxis) _shortenNames();
+    _xTitle?.layout(maxWidth: _plot.width);
+    _yTitle?.layout(maxWidth: _plot.height);
     _yShown = _thin(_yLabels, horizontal: false);
     _scheduleHitRefresh();
   }
@@ -768,7 +777,55 @@ class RenderLvCartesianChart extends RenderBox
         textScaler: _textScaler,
         maxLines: 1,
         ellipsis: '\u2026',
+        // So that a shortened label is centred as it looks.
+        textWidthBasis: TextWidthBasis.longestLine,
       );
+
+  /// The painter of [axis]'s title, [old] where it still serves.
+  TextPainter? _makeTitle(LvAxis axis, TextPainter? old) {
+    final String title = axis.title ?? '';
+    if (!_labelStyleChanged && old?.plainText == title) return old;
+    old?.dispose();
+    if (title.isEmpty) return null;
+    return _labelPainter(title, <String, TextPainter>{})..layout();
+  }
+
+  double _titleRoom(TextPainter? title) =>
+      title == null ? 0 : title.height + _theme.labelGap;
+
+  /// Where names on a category axis overlap, shows more of them, shortened
+  /// with an ellipsis, if there is room for about eight letters of each.
+  void _shortenNames() {
+    if (_xShown.length == _xLabels.length) return;
+    // Each name keeps to its own band, so none reaches past the plot.
+    final Rect wide = Rect.fromLTRB(
+      _plot.left,
+      _plot.top,
+      math.max(_plot.left, size.width),
+      _plot.bottom,
+    );
+    final double band =
+        (_x.fraction(_x.ticks[_xLabels[1].tick]) -
+                _x.fraction(_x.ticks[_xLabels[0].tick]))
+            .abs() *
+        wide.width;
+    final double gap = _theme.labelGap;
+    final double least = 4 * _xLabels.first.painter.height + gap;
+    if (!(band > 0)) return;
+    final int every = (least / band).ceil();
+    if ((_xLabels.length / every).ceil() <= _xShown.length) return;
+    _plot = wide;
+    _xShown = <_Label>[
+      for (int i = 0; i < _xLabels.length; i += every) _xLabels[i],
+    ];
+    final double width = every * band - gap;
+    for (final _Label l in _xShown) {
+      // A band partly out of view has room for less.
+      final double centre = mapX(_x.ticks[l.tick]);
+      final double side = math.min(centre, size.width - centre);
+      l.painter.layout(maxWidth: math.min(width, side + width / 2));
+    }
+  }
 
   /// Every k-th label, for the smallest k at which none overlap.
   List<_Label> _thin(List<_Label> labels, {required bool horizontal}) {
@@ -810,6 +867,8 @@ class RenderLvCartesianChart extends RenderBox
       math.max(0, math.min(start, last));
 
   void _disposeLabels() {
+    _xTitle?.dispose();
+    _yTitle?.dispose();
     for (final _Label l in _xLabels) {
       l.painter.dispose();
     }
@@ -865,6 +924,21 @@ class RenderLvCartesianChart extends RenderBox
     for (final _Label l in _yShown) {
       final TextPainter p = l.painter;
       p.paint(canvas, Offset(_plot.left - gap - p.width, _yLabelTop(l)));
+    }
+    if (_plot.isEmpty) return;
+    if (_xTitle case final TextPainter p) {
+      p.paint(
+        canvas,
+        Offset(_plot.center.dx - p.width / 2, size.height - p.height),
+      );
+    }
+    if (_yTitle case final TextPainter p) {
+      canvas
+        ..save()
+        ..translate(0, _plot.center.dy + p.width / 2)
+        ..rotate(-math.pi / 2);
+      p.paint(canvas, Offset.zero);
+      canvas.restore();
     }
   }
 
@@ -1811,6 +1885,12 @@ class RenderLvCartesianChart extends RenderBox
     final LvPanBehavior? pan = _panBehavior;
     if (zoom == null && pan == null) {
       config.isImage = true;
+      if (_xTitle != null || _yTitle != null) {
+        config.value = <String>[
+          if (_xTitle != null) 'x: ${_xAxis.title}',
+          if (_yTitle != null) 'y: ${_yAxis.title}',
+        ].join(', ');
+      }
       return;
     }
     final _Ranges now = ((_x.start, _x.end), (_y.start, _y.end));
@@ -1837,7 +1917,8 @@ class RenderLvCartesianChart extends RenderBox
   }
 
   /// Says what [ranges] show, on the axes that zoom or pan, such as
-  /// "Showing x 25 to 75". A null range is the axis's own.
+  /// "Showing x 25 to 75", or an axis's title in place of "x". A null range
+  /// is the axis's own.
   String _describe(_Ranges ranges) {
     bool acts(bool Function(LvAxes axes) on) =>
         (_zoomBehavior != null && on(_zoomBehavior!.axes)) ||
@@ -1847,7 +1928,7 @@ class RenderLvCartesianChart extends RenderBox
       return '${visible.format(from)} to ${visible.format(to)}';
     }
 
-    return 'Showing ${<String>[if (acts((LvAxes a) => a.hasX)) 'x ${span(_x, _xFull, ranges.$1)}', if (acts((LvAxes a) => a.hasY)) 'y ${span(_y, _yFull, ranges.$2)}'].join(', ')}';
+    return 'Showing ${<String>[if (acts((LvAxes a) => a.hasX)) '${_xTitle == null ? 'x' : _xAxis.title} ${span(_x, _xFull, ranges.$1)}', if (acts((LvAxes a) => a.hasY)) '${_yTitle == null ? 'y' : _yAxis.title} ${span(_y, _yFull, ranges.$2)}'].join(', ')}';
   }
 
   @override
