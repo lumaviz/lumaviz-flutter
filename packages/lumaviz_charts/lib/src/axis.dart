@@ -84,7 +84,8 @@ final class LvNumericAxis extends LvValueAxis {
   /// The value at the start of the axis. Taken from the data when null.
   final double? min;
 
-  /// The value at the end of the axis. Taken from the data when null.
+  /// The value at the end of the axis. Taken from the data when null. Below
+  /// [min], it turns a y-axis upside down; an x-axis can't run backwards.
   final double? max;
 
   /// Whether ends taken from the data widen to the nearest ticks. Ends given
@@ -175,7 +176,8 @@ final class LvLogAxis extends LvValueAxis {
   /// value in the data when null.
   final double? min;
 
-  /// The value at the end of the axis. Taken from the data when null.
+  /// The value at the end of the axis. Taken from the data when null. Below
+  /// [min], it turns a y-axis upside down; an x-axis can't run backwards.
   final double? max;
 
   /// Whether ends taken from the data widen to powers of ten.

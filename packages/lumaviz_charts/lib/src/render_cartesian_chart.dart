@@ -381,25 +381,29 @@ class RenderLvCartesianChart extends RenderBox
   void performLayout() {
     size = _sizeFor(constraints);
     assert(_debugCheckSorted());
+    assert(_debugCheckXAxis());
 
     final (AxisData xData, AxisData yData) = _collectData();
     final (double, double)? follow = _followWindow(xData);
     _followRange = follow;
     // Zooming and panning reach every point held, and the follow window.
-    _xFull = resolveAxis(
-      _xAxis,
-      follow == null
-          ? xData
-          : AxisData(
-              min: math.min(xData.min!, follow.$1),
-              max: math.max(xData.max!, follow.$2),
-              positiveMin: xData.positiveMin,
-            ),
-    );
+    final AxisData xSpan = follow == null
+        ? xData
+        : AxisData(
+            min: math.min(xData.min!, follow.$1),
+            max: math.max(xData.max!, follow.$2),
+            positiveMin: xData.positiveMin,
+          );
+    _xFull = resolveAxis(_xAxis, xSpan);
+    // Reading the points in view needs x to run upwards. It doesn't when all
+    // of the data lies beyond the one end the axis was given.
+    if (_xFull.start > _xFull.end) {
+      _xFull = resolveAxis(_xAxis, xSpan, window: (_xFull.end, _xFull.start));
+    }
     _yFull = resolveAxis(_yAxis, yData);
     final (double, double)? xWindow = _validWindow(
       _xAxis,
-      _controller.xRange ?? follow,
+      _upwards(_controller.xRange) ?? follow,
     );
     final (double, double)? yWindow = _validWindow(_yAxis, _controller.yRange);
     _x = xWindow == null ? _xFull : resolveAxis(_xAxis, xData, window: xWindow);
@@ -609,6 +613,10 @@ class RenderLvCartesianChart extends RenderBox
       ? null
       : window;
 
+  /// [range] from its smaller end to its larger one.
+  static (double, double)? _upwards((double, double)? range) =>
+      range != null && range.$1 > range.$2 ? (range.$2, range.$1) : range;
+
   static bool _needsData(LvAxis axis) => switch (axis) {
     LvNumericAxis(:final double? min, :final double? max) ||
     LvLogAxis(
@@ -681,6 +689,31 @@ class RenderLvCartesianChart extends RenderBox
           'in any order.',
         );
       }
+    }
+    return true;
+  }
+
+  bool _debugCheckXAxis() {
+    final (Object?, Object?, bool) ends = switch (_xAxis) {
+      LvNumericAxis(:final double? min, :final double? max) ||
+      LvLogAxis(
+        :final double? min,
+        :final double? max,
+      ) => (min, max, min != null && max != null && min > max),
+      LvDateTimeAxis(:final DateTime? min, :final DateTime? max) => (
+        min,
+        max,
+        min != null && max != null && min.isAfter(max),
+      ),
+      LvCategoryAxis() => (null, null, false),
+    };
+    if (ends.$3) {
+      throw FlutterError(
+        'The x-axis has a min above its max.\n'
+        'It runs from ${ends.$1} to ${ends.$2}. An x-axis runs from its '
+        'smaller value to its larger one, so swap them. Only a y-axis can '
+        'run the other way.',
+      );
     }
     return true;
   }
@@ -1253,7 +1286,10 @@ class RenderLvCartesianChart extends RenderBox
     // several pointer events can arrive between two frames. While following,
     // x starts from the follow window, and a gesture on x stops following,
     // unless it pans the view back to the newest points.
-    final (double, double)? xSet = _validWindow(_xAxis, _controller.xRange);
+    final (double, double)? xSet = _validWindow(
+      _xAxis,
+      _upwards(_controller.xRange),
+    );
     final (double, double)? xWindow =
         xSet ?? _validWindow(_xAxis, _followRange);
     final (double, double)? yWindow = _validWindow(_yAxis, _controller.yRange);
