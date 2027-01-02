@@ -1,3 +1,8 @@
+## Unreleased
+
+- `LvXYData.project` keeps the lowest and highest values of a pixel column that starts with a missing (NaN) one. Before, the whole column came out as NaN.
+- `LvLttb` works around missing values: a NaN or infinite y no longer hides a peak beside it, and is picked only when its bucket holds nothing else.
+
 ## 0.1.3
 
 - `LvGridThemeData`, the data grid's tokens: header colour and text style, cell text style, stripes, grid lines, dividers, cell padding, the selection colour, the focus ring, the group header colour and the error colour of an edit that was not accepted. `LvThemeData` holds it as `grid`. Cell text keeps 4.5:1 on a selected row, and the focus ring 3:1, on white and on a stripe; header text keeps 4.5:1 on a group header, and the focus ring 3:1; the error colour keeps 4.5:1 on the header colour, and 3:1 on white and on a stripe.

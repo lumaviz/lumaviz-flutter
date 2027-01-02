@@ -1,7 +1,7 @@
 name: CI
 
-# Free and fast for now (plan: "CI"): one Linux job on every pull request,
-# the full matrix on main, and a nightly run on the Flutter beta channel.
+# Free and fast for now (plan: "CI"): one Linux job on every pull request and
+# a second on the minimum Flutter, the full matrix on main, and a nightly run on the Flutter beta channel.
 # Revisit once outside contributions start.
 
 on:
@@ -47,16 +47,45 @@ jobs:
         run: dart format --output=none --set-exit-if-changed .
       - name: Analyze
         run: flutter analyze
+      - name: Snippets in the documentation compile
+        run: dart run tool/check_snippets.dart
       - name: Widgets layer only (ADR-0001)
         run: sh tool/check_widgets_only.sh
       - name: No public type name in two packages
         run: sh tool/check_public_names.sh
       - name: Test
-        run: dart run melos run test
+        run: dart run melos run test:coverage
+      - name: Keep the images of failed goldens
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: golden-failures
+          path: apps/gallery/test/failures
+          if-no-files-found: ignore
+      - name: Coverage floors
+        run: sh tool/check_coverage.sh
       # Web builds print numbers differently (100, not 100.0), which only a
       # browser run shows.
       - name: Test on the web (Chrome)
         run: dart run melos run test:web
+
+  # The checks above run on the latest Flutter, which accepts code the minimum
+  # doesn't: #61 to #63 passed their pull requests and broke main.
+  minimum:
+    name: minimum Flutter
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.x" # the matrix's first, below
+          cache: true
+      - run: dart pub get
+      - run: flutter analyze
+      - name: Test
+        run: dart run melos run test
 
   dco:
     name: dco
@@ -106,6 +135,13 @@ jobs:
       - run: flutter analyze
       - name: Test
         run: dart run melos run test
+      - name: Keep the images of failed goldens
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: golden-failures-${{ matrix.os }}-${{ matrix.flutter }}
+          path: apps/gallery/test/failures
+          if-no-files-found: ignore
       - name: Test on the web (Chrome)
         if: matrix.os == 'ubuntu-latest'
         run: |
