@@ -1,47 +1,74 @@
 ---
 title: Flutter charts for large datasets
 description: Flutter line, area, bar, scatter and step charts that stay fast with a million points. Numeric, log, date-time and category axes, zoom, pan, trackball, legend, real-time data and sparklines.
+image: images/line-area-step.png
 ---
 
 # Charts
 
-!!! tip "Try it live"
-    Change every option of the chart and copy the code in the [playground](https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart).
-
-`lumaviz_charts` draws Cartesian charts (x and y axes) for small and very large datasets. One `LvCartesianChart` holds any mix of series:
+`lumaviz_charts` draws charts with an x-axis and a y-axis, for ten points or a million. One widget, `LvCartesianChart`, holds any mix of series.
 
 ```sh
 flutter pub add lumaviz_charts lumaviz_core
 ```
 
-<div class="grid" markdown>
+[[sample charts/line:chart]]
 
-[![Line, area and step series](../assets/images/line-area-step.png)](series.md)
+## Chart types
 
-[![A bar chart on a category axis](../assets/images/bar.png)](series.md#bar)
+[[cards charts/line charts/area charts/step charts/bar charts/scatter charts/combination charts/sparkline charts/candlestick]]
 
-[![A scatter chart of 20,000 points](../assets/images/scatter.png)](series.md#scatter)
+Not sure which? See [Choosing a chart type](series.md).
 
-[![A date-time axis over a year of readings](../assets/images/time-axis.png)](axes.md)
+## The parts of a chart
 
-[![A log axis](../assets/images/log-axis.png)](axes.md#log-axis)
+| Part | Given by | Page |
+| --- | --- | --- |
+| Series | `series:` | [Chart types](series.md) |
+| Axes | `xAxis:`, `yAxis:` | [Axes](axes.md) |
+| Zoom and pan | `zoomBehavior:`, `panBehavior:` | [Zoom and pan](zoom-and-pan.md) |
+| Reading values | `trackballBehavior:`, `tooltipBehavior:` | [Trackball and tooltip](trackball-and-tooltip.md) |
+| Legend | `legend:` | [Legend](legend.md) |
+| Live data | `followBehavior:` | [Real-time data](real-time.md) |
+| The visible range, from code | `controller:` | [Zoom and pan](zoom-and-pan.md#drive-the-view-from-code) |
+| Colours and text | `LvTheme` above the chart | [Theming](../theming.md) |
 
-[![Sparklines in KPI rows](../assets/images/sparklines.png)](sparklines.md)
+Everything but the series is optional. A chart with none of the behaviours just shows the data.
 
-</div>
+## Data
 
-| Topic | What's there |
+A series reads its points from an `LvXYData`, where your app already keeps them:
+
+| Form | Use it for |
 | --- | --- |
-| [Series](series.md) | Line, step, area, bar, scatter and custom series |
-| [Axes](axes.md) | Numeric, log, date-time and category axes, ticks and label formats |
-| [Zoom and pan](zoom-and-pan.md) | Pinch, wheel, drag and keyboard; a controller to drive the view |
-| [Trackball and tooltip](trackball-and-tooltip.md) | Reading values with a mouse, a finger or the keyboard |
-| [Legend](legend.md) | Showing and hiding series |
-| [Real-time data](real-time.md) | Streaming thousands of points a second into a ring buffer |
-| [Large datasets](large-datasets.md) | How a million points stay fast, and how to keep them fast |
-| [Sparklines](sparklines.md) | Small charts for tables, tiles and text |
-| [Custom renderers](custom-renderers.md) | Drawing a series your own way |
+| `LvXYMapped<T>(list, x: ..., y: ...)` | Your own objects, read through two functions |
+| `LvXYColumns(x: xs, y: ys)` | Two `Float64List`s. The fastest form, for large data |
+| `LvXYIndexed(length: n, x: ..., y: ...)` | Values by index, such as a list of numbers |
+| `LvSeriesController(capacity: n).data` | The newest points of a [live stream](real-time.md) |
 
-Every chart follows the nearest `LvTheme` for colours and text, and the platform's text size. In dark mode, give it dark tokens or use an adapter: see [Theming](../theming.md).
+```dart
+LvLineSeries(
+  name: 'Revenue',
+  data: LvXYMapped<Sale>(
+    sales,
+    x: (sale) => sale.day.millisecondsSinceEpoch.toDouble(),
+    y: (sale) => sale.total,
+  ),
+)
+```
 
-![The same chart in a dark theme](../assets/images/line-area-step-dark.png)
+- x must not decrease from one point to the next, except in scatter and custom series marked `sortedByX: false`.
+- Keep the data object outside `build`, so the chart sees that nothing changed when its parent rebuilds.
+- After changing values inside your lists, make a new data object over them. It copies nothing, and tells the chart to read them again.
+
+## Size
+
+The chart fills the space it's given. In a column or a list, where the height is unbounded, give it one:
+
+```dart
+SizedBox(height: 240, child: LvCartesianChart(series: series))
+```
+
+## Options of the chart
+
+[[options LvCartesianChart]]

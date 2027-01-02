@@ -1,19 +1,16 @@
 ---
 title: Group rows in a Flutter data grid
 description: Group the rows of a Lumaviz Flutter data grid by a column's values, with a header row for each group that shows its count and collapses and expands, from touch, the keyboard or code.
-image: grid-groups.png
+image: images/grid-groups.png
 ---
 
 # Groups
 
-```dart
-controller.groupBy('status');
-controller.clearGroup();
-```
+[[sample grid/groups:controller]]
+
+`controller.groupBy('status')` groups by a column, and `controller.clearGroup()` takes the groups away.
 
 Grouping puts the rows that pass the filters under a header row for each value of the column. The header shows the value as the column shows it, with how many rows the group holds.
-
-![Orders grouped by status and searched for a city, two groups collapsed](../assets/images/grid-groups.png)
 
 ## Order
 

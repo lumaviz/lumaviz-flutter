@@ -1,7 +1,7 @@
 ---
-title: Flutter data grid columns, rows and layout
-description: Feed a Lumaviz Flutter data grid from your own list or an index callback. Typed columns, formatters, cell builders, pinned columns, frozen rows, stacked headers, resizable and movable columns, content-sized rows and right-to-left layout.
-image: grid.png
+title: Flutter data grid rows, columns and cells
+description: Feed a Lumaviz Flutter data grid from your own list or an index callback. Typed columns, formats, widgets in cells, and rows that change in place.
+image: images/grid.png
 ---
 
 # Data and columns
@@ -10,20 +10,9 @@ image: grid.png
 
 `LvDataGrid<R>` reads a `List<R>` in place. Each column reads its cells from a row with `value`:
 
-```dart
-LvDataGrid<Order>(
-  rows: orders,
-  columns: <LvGridColumn<Order, Object?>>[
-    LvGridColumn<Order, String>(id: 'customer', label: 'Customer', value: (Order o) => o.customer),
-    LvGridColumn<Order, DateTime>(
-      id: 'date',
-      label: 'Ordered',
-      value: (Order o) => o.date,
-      formatter: const LvDateTimeFormatter('d MMM yyyy'),
-    ),
-  ],
-)
-```
+[[sample grid/basic:grid]]
+
+The grid reads the list and never changes it. A sort or a filter works on row numbers.
 
 ## Rows by index
 
@@ -50,59 +39,29 @@ An `LvGridColumn<R, V>` has a typed value `V`, and:
 - `alignment`: where the cell's content sits, `AlignmentDirectional.centerEnd` for numbers.
 - `width`, `minWidth` and `maxWidth`.
 - `cellBuilder: (context, value, row) => ...` for any cell content: a chip, an icon, a [sparkline](../charts/sparklines.md).
-- `maxLines` to let the default text cell wrap, with [content-sized rows](#content-sized-rows).
+- `maxLines` to let the default text cell wrap, with [rows that fit their text](columns-and-headers.md#rows-that-fit-their-text).
 - `sortable`, `compare`, `searchable`, `resizable` and `reorderable` to opt out of or change what users can do.
 
-## Pinned columns and frozen rows
+## Formats
 
-The header row stays on top. `pinnedColumns: 1` keeps the first column at the start while the others scroll sideways, and `frozenRows: 2` keeps the first two rows under the header while the others scroll.
-
-Frozen rows are the first rows in the order shown, so a sort or a filter changes which rows they are. Only as many freeze as fit in half the height below the header, so the other rows always have room. A divider marks where pinned columns and frozen rows end.
-
-## Stacked headers
-
-`headerGroups` puts headers over groups of columns, named by id. Each level of groups adds a header row:
+A `formatter` writes the value as text, and the column still sorts and filters by the value. `LvNumberFormatter` takes `decimals`, `prefix` and `suffix`; `LvDateTimeFormatter` takes a pattern such as `'d MMM yyyy'`. For anything else, write your own:
 
 ```dart
-headerGroups: const <LvGridHeaderGroup>[
-  LvGridHeaderGroup(label: '2026', groups: <LvGridHeaderGroup>[
-    LvGridHeaderGroup(label: 'H1', columns: <String>['q1', 'q2']),
-    LvGridHeaderGroup(label: 'H2', columns: <String>['q3', 'q4']),
-  ]),
-],
+class YesNo implements LvFormatter<bool> {
+  const YesNo();
+
+  @override
+  String format(bool value) => value ? 'Yes' : 'No';
+}
 ```
 
-A group's columns stay together: a column moves only among its group's columns, and dragging a group's header moves the whole group.
+## Widgets in cells
 
-## Resizing and moving columns
+`cellBuilder` puts any widget in a column's cells:
 
-Drag the end edge of a header to resize its column. Double-click or double-tap that edge to fit the column to its header and its widest cell on screen. Drag a header with a mouse, or long-press it on touch, to move its column; a line shows where it goes. Columns move within their side of `pinnedColumns`.
+[[sample grid/cell_builders:grid]]
 
-From the keyboard, Ctrl or ⌘ with Shift and Left or Right moves the column with focus, and Alt with Left or Right resizes it. Screen readers get the same as actions on the header.
-
-The widths and the order live in the controller by column id, so you can save and restore them:
-
-```dart
-final Map<String, double> widths = controller.columnWidths;
-final List<String>? order = controller.columnOrder;
-// later
-widths.forEach(controller.setColumnWidth);
-controller.columnOrder = order;
-```
-
-## Content-sized rows
-
-With `rowSizing: LvGridRowSizing.content`, a row is as tall as its tallest cell, and at least `rowHeight`. Heights are kept per data row, so a sort keeps them, and every lookup is O(log n), so a fling over a million content-sized rows stays inside the frame budget.
-
-Columns with `sizesRow: true`, the default, set the height even while scrolled out of view, so rows don't change height as you scroll. Set it to `false` on columns that never wrap, to save that work.
-
-## Right to left
-
-Under a right-to-left `Directionality`, the grid mirrors: columns run from the right, pinned columns sit on the right edge, and horizontal scrolling starts from the right. Header groups, resize handles, the drop line, the sort arrow, group headers and the focus ring all mirror with it. Left and Right follow the screen, and screen readers read the cells in reading order.
-
-![The grid right to left, in a dark theme](../assets/images/grid-rtl-dark.png)
-
-`horizontalController`'s offset counts from the start edge, the right one in this case, as a horizontal `ListView`'s does.
+It fills the whole cell, so add your own padding. To let a double-tap on the header's edge [fit the column](columns-and-headers.md#resize-and-move-columns), its widgets need an intrinsic width, which a `LayoutBuilder` doesn't have.
 
 ## Rows that change
 
@@ -122,3 +81,9 @@ controller.reset(); // after anything else
 ```
 
 Unsorted, rows inserted or removed above the first row on screen don't move it.
+
+Sorted or filtered, the grid sorts and filters again. Until the new order arrives, inserted rows show at the end.
+
+## Options of a column
+
+[[options LvGridColumn]]

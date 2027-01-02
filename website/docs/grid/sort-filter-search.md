@@ -1,10 +1,14 @@
 ---
 title: Sort, filter and search a Flutter data grid
 description: Sort a million rows off the UI isolate, filter with conditions as plain data, and search across columns in a Lumaviz Flutter data grid. The app's list is never copied.
-image: grid.png
+image: images/grid.png
 ---
 
 # Sort, filter and search
+
+[[sample grid/sort_filter:controller]]
+
+All three live in the grid's [controller](index.md#the-controller).
 
 ## Sort
 

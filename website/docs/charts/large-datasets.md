@@ -1,7 +1,7 @@
 ---
 title: Flutter charts with a million points
 description: How Lumaviz draws Flutter charts over a million data points at 120 Hz. Typed columns read in place, per-pixel min-max decimation, a block summary, LTTB downsampling, and the rules that keep it fast.
-image: line-million.png
+image: images/line-million.png
 ---
 
 # Large datasets

@@ -1,22 +1,14 @@
 ---
 title: Editable cells in a Flutter data grid
 description: Edit cells in a Lumaviz Flutter data grid with text, number and check box editors, validation messages, and editors of your own. The grid never writes to your data.
-image: grid.png
+image: images/grid.png
 ---
 
 # Editing
 
-A column with `onCommit` is editable:
+A column with `onCommit` is editable. Double-tap a cell below, or select it and press Enter:
 
-```dart
-LvGridColumn<Order, int>(
-  id: 'qty',
-  label: 'Qty',
-  value: (Order o) => o.qty,
-  validate: (int qty) => qty < 1 ? 'At least 1' : null,
-  onCommit: (int row, int qty) => orders[row].qty = qty,
-)
-```
+[[sample grid/editing:columns]]
 
 You store the value; the grid reads the row again, as after `rowChanged`, so the sort, the filters, the groups and a content-sized row follow it. The grid never writes to your data. `row` is the row's index in your data, which a sort doesn't change.
 

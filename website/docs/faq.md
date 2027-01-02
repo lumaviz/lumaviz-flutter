@@ -19,7 +19,7 @@ Yes. Append points to an `LvSeriesController`, a fixed-size ring buffer, and the
 
 ## Which chart types are there?
 
-Line, step line, area, bar and scatter series, which can be mixed in one chart, plus sparklines and custom series that you draw yourself. Axes can be numeric, logarithmic, date-time or category. See [Charts](charts/index.md).
+Line, step line, area, bar and scatter series, which can be mixed in one chart, plus sparklines and custom series that you draw yourself. Axes can be numeric, logarithmic, date-time or category. See [Choosing a chart type](charts/series.md). Pie charts, and grouped or stacked bars, aren't there yet; [Features](features.md#not-there-yet) lists what's missing.
 
 ## Are there gauges?
 

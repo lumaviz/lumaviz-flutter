@@ -20,15 +20,15 @@ theme:
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: blue grey
-      accent: blue
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-night
         name: Dark theme
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: blue grey
-      accent: light blue
+      primary: custom
+      accent: custom
       toggle:
         icon: material/weather-sunny
         name: Light theme
@@ -38,7 +38,10 @@ theme:
   features:
     - navigation.instant
     - navigation.tracking
+    - navigation.tabs
+    - navigation.tabs.sticky
     - navigation.sections
+    - navigation.indexes
     - navigation.top
     - navigation.footer
     - search.suggest
@@ -48,6 +51,15 @@ theme:
 
 plugins:
   - search
+
+# Builds samples, option tables and the catalogue from the repository.
+hooks:
+  - hooks.py
+
+extra_css:
+  - assets/css/lumaviz.css
+extra_javascript:
+  - assets/js/samples.js
 
 markdown_extensions:
   - admonition
@@ -60,6 +72,8 @@ markdown_extensions:
       anchor_linenums: true
   - pymdownx.inlinehilite
   - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
   - pymdownx.details
 
 extra:
@@ -71,23 +85,35 @@ extra:
 
 nav:
   - Home: index.md
-  - Getting started: getting-started.md
-  - Live gallery: gallery.md
-  - Playground: https://lumaviz.github.io/lumaviz-flutter/demo/#/playground/chart
+  - Get started:
+      - Getting started: getting-started.md
+      - Catalogue: catalogue.md
+      - Features: features.md
+      - Live demo and playground: gallery.md
   - Charts:
-      - Overview: charts/index.md
-      - Line, area, bar, scatter, step: charts/series.md
+      - charts/index.md
+      - Chart types:
+          - Choosing a chart type: charts/series.md
+          - Line: charts/line.md
+          - Area: charts/area.md
+          - Step line: charts/step.md
+          - Bar: charts/bar.md
+          - Scatter: charts/scatter.md
+          - Combination: charts/combination.md
+          - Sparklines: charts/sparklines.md
+          - Your own chart type: charts/custom-renderers.md
       - Axes: charts/axes.md
-      - Zoom and pan: charts/zoom-and-pan.md
-      - Trackball and tooltip: charts/trackball-and-tooltip.md
-      - Legend: charts/legend.md
-      - Real-time data: charts/real-time.md
-      - Large datasets: charts/large-datasets.md
-      - Sparklines: charts/sparklines.md
-      - Custom renderers: charts/custom-renderers.md
+      - Interaction:
+          - Zoom and pan: charts/zoom-and-pan.md
+          - Trackball and tooltip: charts/trackball-and-tooltip.md
+          - Legend: charts/legend.md
+      - Data:
+          - Real-time data: charts/real-time.md
+          - Large datasets: charts/large-datasets.md
   - Data grid:
-      - Overview: grid/index.md
+      - grid/index.md
       - Data and columns: grid/data-and-columns.md
+      - Column layout and headers: grid/columns-and-headers.md
       - Sort, filter and search: grid/sort-filter-search.md
       - Groups: grid/groups.md
       - Selection and keyboard: grid/selection-and-keyboard.md
@@ -96,14 +122,15 @@ nav:
       - Theming: grid/theming.md
       - Performance: grid/performance.md
   - Gauges:
-      - Overview: gauges/index.md
+      - gauges/index.md
       - Radial gauge: gauges/radial-gauge.md
       - Linear gauge: gauges/linear-gauge.md
       - Pointers and dragging: gauges/pointers.md
-  - Theming: theming.md
-  - Accessibility: accessibility.md
-  - Performance: performance.md
-  - FAQ: faq.md
+  - Guides:
+      - Theming and dark mode: theming.md
+      - Accessibility: accessibility.md
+      - Performance: performance.md
+      - FAQ: faq.md
   - API reference:
       - lumaviz_charts: https://pub.dev/documentation/lumaviz_charts/latest/
       - lumaviz_grid: https://pub.dev/documentation/lumaviz_grid/latest/

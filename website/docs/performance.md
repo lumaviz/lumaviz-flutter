@@ -1,7 +1,7 @@
 ---
 title: Flutter chart performance and benchmarks
 description: Benchmarks of Lumaviz Flutter charts with a million points on a Pixel 7 Pro and a Mac. Frame times at 120 Hz, first paint, real-time streaming and memory.
-image: line-million.png
+image: images/line-million.png
 ---
 
 # Performance
