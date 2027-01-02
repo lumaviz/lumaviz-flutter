@@ -55,3 +55,6 @@ melos:
     check:public-names:
       description: Fail if two packages declare a public type with the same name.
       run: sh tool/check_public_names.sh
+    check:snippets:
+      description: Fail if a Dart snippet in the documentation doesn't compile.
+      run: dart run tool/check_snippets.dart

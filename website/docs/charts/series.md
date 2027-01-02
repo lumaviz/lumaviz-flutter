@@ -52,9 +52,9 @@ LvCartesianChart(
     LvBarSeries(
       name: 'Sales',
       data: LvXYIndexed(
-        length: sales.length,
+        length: unitsSold.length,
         x: (int i) => i.toDouble(), // the category's index
-        y: (int i) => sales[i],
+        y: (int i) => unitsSold[i],
       ),
     ),
   ],
