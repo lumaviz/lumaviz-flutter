@@ -184,6 +184,33 @@ class OrderData {
   ];
 }
 
+/// The grid over [data], with a pinned column and stacked headers.
+class OrdersGrid extends StatelessWidget {
+  const OrdersGrid({
+    super.key,
+    required this.data,
+    this.columns,
+    this.controller,
+  });
+
+  final OrderData data;
+  final List<LvGridColumn<int, Object?>>? columns;
+  final LvGridController? controller;
+
+  @override
+  Widget build(BuildContext context) => LvDataGrid<int>.indexed(
+    rowCount: data.length,
+    columns: columns ?? data.columns(),
+    cellValue: data.cellValue,
+    controller: controller,
+    pinnedColumns: 1,
+    headerGroups: OrderData.headerGroups,
+    selection: const LvGridSelectionBehavior(
+      mode: LvGridSelectionMode.multiple,
+    ),
+  );
+}
+
 /// A data grid over 10,000 to 1,000,000 orders: sort, search, group,
 /// select, edit, pages, right to left and CSV export.
 class GridDemo extends StatefulWidget {
@@ -263,145 +290,91 @@ class _GridDemoState extends State<GridDemo> {
     final GalleryColors colors = GalleryTheme.of(context);
     final bool grouped = _controller.groupedBy != null;
     final bool paged = _controller.pageSize != null;
-    final Widget grid = LvDataGrid<int>.indexed(
-      rowCount: _data.length,
+    final Widget grid = OrdersGrid(
+      data: _data,
       columns: _columns,
-      cellValue: _data.cellValue,
       controller: _controller,
-      pinnedColumns: 1,
-      headerGroups: OrderData.headerGroups,
-      selection: const LvGridSelectionBehavior(
-        mode: LvGridSelectionMode.multiple,
-      ),
     );
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: DemoPanel(
-        title: '${_count(_data.length)} orders',
-        caption: kIsWeb ? '$_hint $_webNote' : _hint,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          '${_count(_data.length)} orders',
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          kIsWeb ? '$_hint $_webNote' : _hint,
+          style: TextStyle(fontSize: 12, color: colors.muted),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: <Widget>[
-                for (final int rows in _sizes)
-                  GalleryButton(
-                    label: rows == 1000000
-                        ? '1M rows'
-                        : '${rows ~/ 1000}K rows',
-                    selected: _data.length == rows,
-                    onPressed: () => _setSize(rows),
-                  ),
-                GalleryButton(
-                  label: 'Group by status',
-                  selected: grouped,
-                  onPressed: () => setState(
-                    () => grouped
-                        ? _controller.clearGroup()
-                        : _controller.groupBy('status'),
-                  ),
-                ),
-                GalleryButton(
-                  label: 'Pages of 100',
-                  selected: paged,
-                  onPressed: () =>
-                      setState(() => _controller.pageSize = paged ? null : 100),
-                ),
-                GalleryButton(
-                  label: 'Right to left',
-                  selected: _rtl,
-                  onPressed: () => setState(() => _rtl = !_rtl),
-                ),
-                GalleryButton(label: 'Export CSV', onPressed: _export),
-                SizedBox(
-                  width: 200,
-                  child: _SearchBox(
-                    controller: _search,
-                    focusNode: _searchFocus,
-                    colors: colors,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            ValueListenableBuilder<int?>(
-              valueListenable: _controller.shownRowCount,
-              builder: (BuildContext context, int? shown, Widget? _) => Text(
-                <String>[
-                  if (shown != null) '${_count(shown)} rows shown',
-                  ?_exported,
-                ].join(' · '),
-                style: TextStyle(fontSize: 12, color: colors.muted),
+            for (final int rows in _sizes)
+              GalleryButton(
+                label: rows == 1000000 ? '1M rows' : '${rows ~/ 1000}K rows',
+                selected: _data.length == rows,
+                onPressed: () => _setSize(rows),
+              ),
+            GalleryButton(
+              label: 'Group by status',
+              selected: grouped,
+              onPressed: () => setState(
+                () => grouped
+                    ? _controller.clearGroup()
+                    : _controller.groupBy('status'),
               ),
             ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: Directionality(
-                textDirection: _rtl ? TextDirection.rtl : TextDirection.ltr,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    Expanded(child: grid),
-                    if (paged) LvGridPager(controller: _controller),
-                  ],
-                ),
+            GalleryButton(
+              label: 'Pages of 100',
+              selected: paged,
+              onPressed: () =>
+                  setState(() => _controller.pageSize = paged ? null : 100),
+            ),
+            GalleryButton(
+              label: 'Right to left',
+              selected: _rtl,
+              onPressed: () => setState(() => _rtl = !_rtl),
+            ),
+            GalleryButton(label: 'Export CSV', onPressed: _export),
+            SizedBox(
+              width: 200,
+              child: SearchBox(
+                controller: _search,
+                focusNode: _searchFocus,
+                hint: 'Search, e.g. lima paid',
               ),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 8),
+        ValueListenableBuilder<int?>(
+          valueListenable: _controller.shownRowCount,
+          builder: (BuildContext context, int? shown, Widget? _) => Text(
+            <String>[
+              if (shown != null) '${_count(shown)} rows shown',
+              ?_exported,
+            ].join(' · '),
+            style: TextStyle(fontSize: 12, color: colors.muted),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: Directionality(
+            textDirection: _rtl ? TextDirection.rtl : TextDirection.ltr,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Expanded(child: grid),
+                if (paged) LvGridPager(controller: _controller),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
-}
-
-/// A one-line text field on the widgets layer, for the grid's search.
-class _SearchBox extends StatelessWidget {
-  const _SearchBox({
-    required this.controller,
-    required this.focusNode,
-    required this.colors,
-  });
-
-  final TextEditingController controller;
-  final FocusNode focusNode;
-  final GalleryColors colors;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    textField: true,
-    label: 'Search',
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        border: Border.all(color: colors.border),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Stack(
-        children: <Widget>[
-          ListenableBuilder(
-            listenable: controller,
-            builder: (BuildContext context, Widget? _) =>
-                controller.text.isEmpty
-                ? Text(
-                    'Search, e.g. lima paid',
-                    style: TextStyle(fontSize: 13, color: colors.muted),
-                  )
-                : const SizedBox.shrink(),
-          ),
-          EditableText(
-            controller: controller,
-            focusNode: focusNode,
-            style: TextStyle(fontSize: 13, color: colors.text),
-            cursorColor: colors.accent,
-            backgroundCursorColor: colors.muted,
-            selectionColor: colors.selection,
-            maxLines: 1,
-          ),
-        ],
-      ),
-    ),
-  );
 }
