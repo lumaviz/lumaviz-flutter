@@ -4,6 +4,7 @@
 - An x-axis with a `min` above its `max` is an error that says so, in debug builds. It drew an empty plot. Release builds draw the axis from the smaller value to the larger. An `xRange` on the controller works with its ends in either order.
 - The Left and Right keys step past missing values. Before, landing on one hid the trackball or tooltip and sent the next press back to the middle.
 - A line, step line or area of a single point draws a dot, as a sparkline does. Before, it drew nothing.
+- Axis labels stay inside the chart. A label at the edge, such as the first x label of a chart without y labels, was drawn partly outside it; it now moves in just enough to fit. The plot and the other labels keep their places. An x label wider than the whole chart ends in an ellipsis.
 - A log y-axis no longer throws when a series has no values.
 
 ## 0.1.2

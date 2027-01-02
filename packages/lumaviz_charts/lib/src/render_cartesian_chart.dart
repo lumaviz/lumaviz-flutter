@@ -417,7 +417,8 @@ class RenderLvCartesianChart extends RenderBox
     markNeedsSemanticsUpdate();
 
     final Map<String, TextPainter> spare = _spareLabels();
-    _xLabels = _makeLabels(_x, spare);
+    // An x label wider than the chart ends in an ellipsis.
+    _xLabels = _makeLabels(_x, spare, maxWidth: size.width);
     _yLabels = _makeLabels(_y, spare);
     for (final TextPainter painter in spare.values) {
       painter.dispose();
@@ -739,7 +740,11 @@ class RenderLvCartesianChart extends RenderBox
 
   /// Lays out [axis]'s labels, taking painters from [spare] where the text
   /// matches.
-  List<_Label> _makeLabels(AxisLayout axis, Map<String, TextPainter> spare) {
+  List<_Label> _makeLabels(
+    AxisLayout axis,
+    Map<String, TextPainter> spare, {
+    double maxWidth = double.infinity,
+  }) {
     final List<int> labelled = <int>[
       for (int i = 0; i < axis.ticks.length; i++)
         if (axis.labels[i] != null) i,
@@ -747,33 +752,38 @@ class RenderLvCartesianChart extends RenderBox
     final int stride = (labelled.length / maxLabels).ceil();
     return <_Label>[
       for (int j = 0; j < labelled.length; j += math.max(1, stride))
-        _Label(labelled[j], _labelPainter(axis.labels[labelled[j]]!, spare)),
+        _Label(
+          labelled[j],
+          _labelPainter(axis.labels[labelled[j]]!, spare)
+            ..layout(maxWidth: maxWidth),
+        ),
     ];
   }
 
   TextPainter _labelPainter(String text, Map<String, TextPainter> spare) =>
       spare.remove(text) ??
-      (TextPainter(
+      TextPainter(
         text: TextSpan(text: text, style: _theme.labelStyle),
         textDirection: _textDirection,
         textScaler: _textScaler,
         maxLines: 1,
-      )..layout());
+        ellipsis: '\u2026',
+      );
 
   /// Every k-th label, for the smallest k at which none overlap.
   List<_Label> _thin(List<_Label> labels, {required bool horizontal}) {
     if (labels.length < 2) return labels;
-    final AxisLayout axis = horizontal ? _x : _y;
     final double gap = _theme.labelGap;
-    double at(_Label l) =>
-        horizontal ? mapX(axis.ticks[l.tick]) : mapY(axis.ticks[l.tick]);
-    double extent(_Label l) => horizontal ? l.painter.width : l.painter.height;
+    double start(_Label l) => horizontal ? _xLabelLeft(l) : _yLabelTop(l);
+    double end(_Label l) =>
+        start(l) + (horizontal ? l.painter.width : l.painter.height);
     for (int k = 1; k < labels.length; k++) {
       bool fits = true;
       for (int j = k; j < labels.length && fits; j += k) {
         final _Label a = labels[j - k];
         final _Label b = labels[j];
-        fits = (at(b) - at(a)).abs() >= (extent(a) + extent(b)) / 2 + gap;
+        // An axis can run either way, so b may be on either side of a.
+        fits = math.max(start(b) - end(a), start(a) - end(b)) >= gap - 1e-6;
       }
       if (fits) {
         return <_Label>[for (int j = 0; j < labels.length; j += k) labels[j]];
@@ -781,6 +791,23 @@ class RenderLvCartesianChart extends RenderBox
     }
     return <_Label>[labels.first];
   }
+
+  /// The left edge of an x label: centred on its tick, but moved in where it
+  /// would reach outside the chart. The plot keeps its place, so it doesn't
+  /// shift as labels come and go while panning.
+  double _xLabelLeft(_Label l) => _inside(
+    mapX(_x.ticks[l.tick]) - l.painter.width / 2,
+    size.width - l.painter.width,
+  );
+
+  /// The top edge of a y label, as [_xLabelLeft].
+  double _yLabelTop(_Label l) => _inside(
+    mapY(_y.ticks[l.tick]) - l.painter.height / 2,
+    size.height - l.painter.height,
+  );
+
+  static double _inside(double start, double last) =>
+      math.max(0, math.min(start, last));
 
   void _disposeLabels() {
     for (final _Label l in _xLabels) {
@@ -833,20 +860,11 @@ class RenderLvCartesianChart extends RenderBox
     final double gap = _theme.labelGap;
     for (final _Label l in _xShown) {
       final TextPainter p = l.painter;
-      p.paint(
-        canvas,
-        Offset(mapX(_x.ticks[l.tick]) - p.width / 2, _plot.bottom + gap),
-      );
+      p.paint(canvas, Offset(_xLabelLeft(l), _plot.bottom + gap));
     }
     for (final _Label l in _yShown) {
       final TextPainter p = l.painter;
-      p.paint(
-        canvas,
-        Offset(
-          _plot.left - gap - p.width,
-          mapY(_y.ticks[l.tick]) - p.height / 2,
-        ),
-      );
+      p.paint(canvas, Offset(_plot.left - gap - p.width, _yLabelTop(l)));
     }
   }
 
