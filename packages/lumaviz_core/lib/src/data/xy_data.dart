@@ -195,6 +195,10 @@ sealed class LvXYData {
   /// is reduced to its first, lowest, highest and last points, which keeps
   /// the line's shape exactly at that width (min-max decimation).
   ///
+  /// A y that is NaN is a missing value: its point is written with a NaN y,
+  /// for the caller to break the line at. A reduced column takes its lowest
+  /// and highest points from the rest, and is all NaN when there are none.
+  ///
   /// Needs [sortedByX].
   int project(LvXYWindow window, Float32List out);
 
@@ -445,7 +449,14 @@ final class _Column {
 
   void start(int column, int index, double y) {
     _column = column;
-    _first = _last = _low = _high = y;
+    _first = _last = y;
+    if (y.isNaN) {
+      // Nothing yet: any number is lower than one and higher than the other.
+      _low = double.infinity;
+      _high = double.negativeInfinity;
+    } else {
+      _low = _high = y;
+    }
     _lowIndex = _highIndex = index;
   }
 
@@ -469,6 +480,7 @@ final class _Column {
 
   void _flush() {
     final double x = _left + _column;
+    if (_low > _high) _low = _high = double.nan; // every y was missing
     _put(x, _first);
     if (_lowIndex <= _highIndex) {
       _put(x, _low);

@@ -18,6 +18,8 @@ Pointers sit on an axis (`axisIndex`, 0 by default) and are drawn in order, abov
 
 A new `value` animates over the gauge's `animationDuration` (500 ms) with its `animationCurve`. `Duration.zero`, or the platform's reduce-motion setting, makes pointers jump. Values past the axis ends are drawn at the ends.
 
+`double.nan` means there is no value, such as a sensor that is offline: the pointer isn't drawn, screen readers hear no value for it, and it can't be dragged until it has one. The keyboard moves a draggable one from the axis's minimum. Consider an annotation that says what is wrong, since the gauge only shows that nothing is there.
+
 Only the pointer layer repaints while a pointer moves; the axes, ticks and labels stay as they were painted.
 
 ## Dragging

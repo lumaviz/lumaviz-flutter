@@ -8,6 +8,8 @@ Thanks for helping. This page covers how to set up, the rules every change follo
 2. Fork and clone the repo, then run `dart pub get` at the root. That resolves every package in the workspace.
 3. Check everything works: `dart run melos run analyze` and `dart run melos run test`.
 
+`apps/gallery/test/goldens_test.dart` compares pictures of every component with the images in `goldens/`. After a change that is meant to look different, run `flutter test --update-goldens test/goldens_test.dart` in `apps/gallery`, look at each changed image, and commit them. CI also checks coverage: at least 90% of the lines of `lumaviz_core`, and 80% of the other packages' (`dart run melos run test:coverage`, then `sh tool/check_coverage.sh`).
+
 ## Before you start
 
 - **Small fixes:** open a pull request directly.

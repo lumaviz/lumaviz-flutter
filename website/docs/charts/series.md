@@ -38,6 +38,29 @@ A bar for each point, from a baseline. See [Bar](bar.md).
 
 A marker at each point, in any order. See [Scatter](scatter.md).
 
+## Missing values
+
+A y that is `double.nan` or infinite is a missing value:
+
+```dart
+LvLineSeries(
+  data: LvXYMapped<Reading>(
+    readings,
+    x: (Reading r) => r.seconds,
+    y: (Reading r) => r.celsius ?? double.nan, // the sensor was offline
+  ),
+)
+```
+
+- Lines, step lines, areas and sparklines break there and start again at the next value. A point with a gap on both sides is a dot.
+- Bars and scatter points are left out.
+- The axes fit the values that are there.
+- The trackball leaves the series out there. The tooltip, and the arrow keys that step through the points, skip it.
+
+A gap narrower than a pixel may not show. To join the points on either side instead, leave the missing ones out of the data. On a log y-axis, zero and negative values aren't missing: the line drops out of the bottom of the plot.
+
+A [custom renderer](custom-renderers.md#missing-values) that joins points has to break its line itself.
+
 ## Mixing series
 
 Series draw in order, so later ones sit on top. They share the axes, which fit all the visible series together. See [Combination](combination.md).

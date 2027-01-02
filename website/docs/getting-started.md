@@ -46,6 +46,22 @@ class Sale {
   final double total;
 }
 
+final sales = [
+  Sale(DateTime(2027, 1, 4), 120),
+  Sale(DateTime(2027, 1, 5), 180),
+  Sale(DateTime(2027, 1, 6), 150),
+];
+
+final revenue = LvXYMapped<Sale>(
+  sales,
+  x: (sale) => sale.day.millisecondsSinceEpoch.toDouble(),
+  y: (sale) => sale.total,
+);
+```
+
+**3. Put it in a chart.** Give the chart a height, and axes that suit the values.
+
+```dart
 class RevenueChart extends StatefulWidget {
   const RevenueChart({super.key, required this.sales});
 
@@ -62,11 +78,7 @@ class _RevenueChartState extends State<RevenueChart> {
     x: (sale) => sale.day.millisecondsSinceEpoch.toDouble(),
     y: (sale) => sale.total,
   );
-```
 
-**3. Put it in a chart.** Give the chart a height, and axes that suit the values.
-
-```dart
   @override
   Widget build(BuildContext context) => SizedBox(
     height: 240,

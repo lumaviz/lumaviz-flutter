@@ -43,7 +43,7 @@ Chart series read points where the app already keeps them, and nothing is copied
 
 ```dart
 LvXYColumns(x: times, y: values); // two Float64Lists: fastest
-LvXYMapped<Sale>(sales, x: (Sale s) => s.day, y: (Sale s) => s.total);
+LvXYMapped<Sale>(sales, x: (Sale s) => s.day.millisecondsSinceEpoch.toDouble(), y: (Sale s) => s.total);
 LvXYIndexed(length: 1000, x: (int i) => i.toDouble(), y: (int i) => math.sin(i / 50));
 ```
 

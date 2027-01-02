@@ -26,6 +26,10 @@ SizedBox(
 
 `LvSparkline` is a small chart with no axes, labels or grid, for table cells, KPI tiles and inline text. `LvSparkline.values(list)` takes y values and uses the index as x, reading the list in place. `LvSparkline(data: ...)` takes any `LvXYData`.
 
+## Missing values
+
+A value that is `double.nan` or infinite leaves a gap in a line or area, and no bar. The summary for screen readers covers the values that are there. See [Missing values](series.md#missing-values).
+
 ## In lists and tables
 
 A sparkline makes no widget or object per point and adds no repaint boundary, so hundreds fit in a scrolling list. Give the rows of a table the same `yRange`, so they share one scale. It fills its constraints, and takes 100 by 24 along an unbounded axis, such as the height in a `ListView`. Inside text, give it a width with a `SizedBox`.

@@ -34,6 +34,14 @@ melos:
       exec: flutter test
       packageFilters:
         dirExists: test
+    test:coverage:
+      description: Run the tests as `test` does, and write each package's coverage.
+      exec: flutter test --coverage
+      packageFilters:
+        dirExists: test
+    check:coverage:
+      description: Fail if a package's tests cover less than its floor.
+      run: sh tool/check_coverage.sh
     test:web:
       description: Run the tests of every package that has them in Chrome.
       exec: flutter test --platform chrome
@@ -47,3 +55,6 @@ melos:
     check:public-names:
       description: Fail if two packages declare a public type with the same name.
       run: sh tool/check_public_names.sh
+    check:snippets:
+      description: Fail if a Dart snippet in the documentation doesn't compile.
+      run: dart run tool/check_snippets.dart

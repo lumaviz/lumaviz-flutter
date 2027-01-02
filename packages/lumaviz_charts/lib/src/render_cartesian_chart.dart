@@ -321,6 +321,8 @@ class RenderLvCartesianChart extends RenderBox
   List<_Label> _yLabels = <_Label>[];
   List<_Label> _xShown = const <_Label>[];
   List<_Label> _yShown = const <_Label>[];
+  TextPainter? _xTitle;
+  TextPainter? _yTitle;
   Rect _plot = Rect.zero;
   final List<Float32List> _buffers = <Float32List>[];
   final List<ScatterProjector> _scatter = <ScatterProjector>[];
@@ -381,25 +383,29 @@ class RenderLvCartesianChart extends RenderBox
   void performLayout() {
     size = _sizeFor(constraints);
     assert(_debugCheckSorted());
+    assert(_debugCheckXAxis());
 
     final (AxisData xData, AxisData yData) = _collectData();
     final (double, double)? follow = _followWindow(xData);
     _followRange = follow;
     // Zooming and panning reach every point held, and the follow window.
-    _xFull = resolveAxis(
-      _xAxis,
-      follow == null
-          ? xData
-          : AxisData(
-              min: math.min(xData.min!, follow.$1),
-              max: math.max(xData.max!, follow.$2),
-              positiveMin: xData.positiveMin,
-            ),
-    );
+    final AxisData xSpan = follow == null
+        ? xData
+        : AxisData(
+            min: math.min(xData.min!, follow.$1),
+            max: math.max(xData.max!, follow.$2),
+            positiveMin: xData.positiveMin,
+          );
+    _xFull = resolveAxis(_xAxis, xSpan);
+    // Reading the points in view needs x to run upwards. It doesn't when all
+    // of the data lies beyond the one end the axis was given.
+    if (_xFull.start > _xFull.end) {
+      _xFull = resolveAxis(_xAxis, xSpan, window: (_xFull.end, _xFull.start));
+    }
     _yFull = resolveAxis(_yAxis, yData);
     final (double, double)? xWindow = _validWindow(
       _xAxis,
-      _controller.xRange ?? follow,
+      _upwards(_controller.xRange) ?? follow,
     );
     final (double, double)? yWindow = _validWindow(_yAxis, _controller.yRange);
     _x = xWindow == null ? _xFull : resolveAxis(_xAxis, xData, window: xWindow);
@@ -412,8 +418,11 @@ class RenderLvCartesianChart extends RenderBox
         : _yFull;
     markNeedsSemanticsUpdate();
 
+    _xTitle = _makeTitle(_xAxis, _xTitle);
+    _yTitle = _makeTitle(_yAxis, _yTitle);
     final Map<String, TextPainter> spare = _spareLabels();
-    _xLabels = _makeLabels(_x, spare);
+    // An x label wider than the chart ends in an ellipsis.
+    _xLabels = _makeLabels(_x, spare, maxWidth: size.width);
     _yLabels = _makeLabels(_y, spare);
     for (final TextPainter painter in spare.values) {
       painter.dispose();
@@ -430,10 +439,12 @@ class RenderLvCartesianChart extends RenderBox
     );
     // Labels centred on the first and last ticks reach past the plot's
     // corners, so leave room for half of them.
-    final double left = _yLabels.isEmpty ? 0 : yLabelWidth + gap;
+    final double left =
+        _titleRoom(_yTitle) + (_yLabels.isEmpty ? 0 : yLabelWidth + gap);
     final double top = _yLabels.isEmpty ? 0 : _yLabels.last.painter.height / 2;
     final double right = _xLabels.isEmpty ? 0 : _xLabels.last.painter.width / 2;
-    final double bottom = _xLabels.isEmpty ? 0 : xLabelHeight + gap;
+    final double bottom =
+        _titleRoom(_xTitle) + (_xLabels.isEmpty ? 0 : xLabelHeight + gap);
     _plot = Rect.fromLTRB(
       left,
       top,
@@ -442,6 +453,9 @@ class RenderLvCartesianChart extends RenderBox
     );
 
     _xShown = _thin(_xLabels, horizontal: true);
+    if (_xAxis is LvCategoryAxis) _shortenNames();
+    _xTitle?.layout(maxWidth: _plot.width);
+    _yTitle?.layout(maxWidth: _plot.height);
     _yShown = _thin(_yLabels, horizontal: false);
     _scheduleHitRefresh();
   }
@@ -467,8 +481,10 @@ class RenderLvCartesianChart extends RenderBox
       // A hidden series keeps its facts but leaves the axes' ranges.
       if (_controller.isSeriesHidden(i) || (!needX && !needY)) continue;
 
-      final LvXYBounds? b = (facts.bounds ??= (data.bounds(),)).$1;
+      final LvXYBounds? b = (facts.bounds ??= (finiteBounds(data),)).$1;
       if (b == null) continue;
+      // Without a single y, the series still counts towards the x-axis.
+      final bool hasY = b.minY <= b.maxY;
       double x0 = b.minX, x1 = b.maxX, y0 = b.minY, y1 = b.maxY;
       final double? baseline = switch (s) {
         LvAreaSeries(:final double baseline) => baseline,
@@ -487,15 +503,17 @@ class RenderLvCartesianChart extends RenderBox
       }
       minX = math.min(minX ?? x0, x0);
       maxX = math.max(maxX ?? x1, x1);
-      minY = math.min(minY ?? y0, y0);
-      maxY = math.max(maxY ?? y1, y1);
+      if (y0 <= y1) {
+        minY = math.min(minY ?? y0, y0);
+        maxY = math.max(maxY ?? y1, y1);
+      }
       if (logX && needX) {
         final double? p = (facts.positiveX ??= (
           smallestPositive(data, x: true),
         )).$1;
         if (p != null) posX = math.min(posX ?? p, p);
       }
-      if (logY && needY) {
+      if (logY && needY && hasY) {
         // When every y is above zero, the smallest is the bounds' least.
         final double? p = b.minY > 0
             ? b.minY
@@ -551,6 +569,9 @@ class RenderLvCartesianChart extends RenderBox
           if (y > high) high = y;
         }
       }
+      if (low <= high && !(low.isFinite && high.isFinite)) {
+        (low, high) = finiteYRange(data, start, end);
+      }
       if (!(low <= high)) continue;
       double? positive = low > 0 ? low : null;
       if (logY && positive == null && high > 0) {
@@ -602,6 +623,10 @@ class RenderLvCartesianChart extends RenderBox
       ? null
       : window;
 
+  /// [range] from its smaller end to its larger one.
+  static (double, double)? _upwards((double, double)? range) =>
+      range != null && range.$1 > range.$2 ? (range.$2, range.$1) : range;
+
   static bool _needsData(LvAxis axis) => switch (axis) {
     LvNumericAxis(:final double? min, :final double? max) ||
     LvLogAxis(
@@ -652,13 +677,17 @@ class RenderLvCartesianChart extends RenderBox
           ? (int i) => log10(data.xAt(i + skip))
           : (int i) => data.xAt(i + skip),
       y: logY
-          ? (int i) => log10(data.yAt(i + skip))
+          ? (int i) => _logY(data.yAt(i + skip))
           : (int i) => data.yAt(i + skip),
       sortedByX: data.sortedByX,
     );
     facts.view = _LogView(logX, logY, view);
     return view;
   }
+
+  // A log y-axis has no place for values at or below zero, which are drawn
+  // below it (see [_placeBelow]). A missing value stays missing.
+  static double _logY(double y) => y.isFinite ? log10(y) : double.nan;
 
   bool _debugCheckSorted() {
     for (final LvCartesianSeries s in _series) {
@@ -670,6 +699,31 @@ class RenderLvCartesianChart extends RenderBox
           'in any order.',
         );
       }
+    }
+    return true;
+  }
+
+  bool _debugCheckXAxis() {
+    final (Object?, Object?, bool) ends = switch (_xAxis) {
+      LvNumericAxis(:final double? min, :final double? max) ||
+      LvLogAxis(
+        :final double? min,
+        :final double? max,
+      ) => (min, max, min != null && max != null && min > max),
+      LvDateTimeAxis(:final DateTime? min, :final DateTime? max) => (
+        min,
+        max,
+        min != null && max != null && min.isAfter(max),
+      ),
+      LvCategoryAxis() => (null, null, false),
+    };
+    if (ends.$3) {
+      throw FlutterError(
+        'The x-axis has a min above its max.\n'
+        'It runs from ${ends.$1} to ${ends.$2}. An x-axis runs from its '
+        'smaller value to its larger one, so swap them. Only a y-axis can '
+        'run the other way.',
+      );
     }
     return true;
   }
@@ -695,7 +749,11 @@ class RenderLvCartesianChart extends RenderBox
 
   /// Lays out [axis]'s labels, taking painters from [spare] where the text
   /// matches.
-  List<_Label> _makeLabels(AxisLayout axis, Map<String, TextPainter> spare) {
+  List<_Label> _makeLabels(
+    AxisLayout axis,
+    Map<String, TextPainter> spare, {
+    double maxWidth = double.infinity,
+  }) {
     final List<int> labelled = <int>[
       for (int i = 0; i < axis.ticks.length; i++)
         if (axis.labels[i] != null) i,
@@ -703,33 +761,86 @@ class RenderLvCartesianChart extends RenderBox
     final int stride = (labelled.length / maxLabels).ceil();
     return <_Label>[
       for (int j = 0; j < labelled.length; j += math.max(1, stride))
-        _Label(labelled[j], _labelPainter(axis.labels[labelled[j]]!, spare)),
+        _Label(
+          labelled[j],
+          _labelPainter(axis.labels[labelled[j]]!, spare)
+            ..layout(maxWidth: maxWidth),
+        ),
     ];
   }
 
   TextPainter _labelPainter(String text, Map<String, TextPainter> spare) =>
       spare.remove(text) ??
-      (TextPainter(
+      TextPainter(
         text: TextSpan(text: text, style: _theme.labelStyle),
         textDirection: _textDirection,
         textScaler: _textScaler,
         maxLines: 1,
-      )..layout());
+        ellipsis: '\u2026',
+        // So that a shortened label is centred as it looks.
+        textWidthBasis: TextWidthBasis.longestLine,
+      );
+
+  /// The painter of [axis]'s title, [old] where it still serves.
+  TextPainter? _makeTitle(LvAxis axis, TextPainter? old) {
+    final String title = axis.title ?? '';
+    if (!_labelStyleChanged && old?.plainText == title) return old;
+    old?.dispose();
+    if (title.isEmpty) return null;
+    return _labelPainter(title, <String, TextPainter>{})..layout();
+  }
+
+  double _titleRoom(TextPainter? title) =>
+      title == null ? 0 : title.height + _theme.labelGap;
+
+  /// Where names on a category axis overlap, shows more of them, shortened
+  /// with an ellipsis, if there is room for about eight letters of each.
+  void _shortenNames() {
+    if (_xShown.length == _xLabels.length) return;
+    // Each name keeps to its own band, so none reaches past the plot.
+    final Rect wide = Rect.fromLTRB(
+      _plot.left,
+      _plot.top,
+      math.max(_plot.left, size.width),
+      _plot.bottom,
+    );
+    final double band =
+        (_x.fraction(_x.ticks[_xLabels[1].tick]) -
+                _x.fraction(_x.ticks[_xLabels[0].tick]))
+            .abs() *
+        wide.width;
+    final double gap = _theme.labelGap;
+    final double least = 4 * _xLabels.first.painter.height + gap;
+    if (!(band > 0)) return;
+    final int every = (least / band).ceil();
+    if ((_xLabels.length / every).ceil() <= _xShown.length) return;
+    _plot = wide;
+    _xShown = <_Label>[
+      for (int i = 0; i < _xLabels.length; i += every) _xLabels[i],
+    ];
+    final double width = every * band - gap;
+    for (final _Label l in _xShown) {
+      // A band partly out of view has room for less.
+      final double centre = mapX(_x.ticks[l.tick]);
+      final double side = math.min(centre, size.width - centre);
+      l.painter.layout(maxWidth: math.min(width, side + width / 2));
+    }
+  }
 
   /// Every k-th label, for the smallest k at which none overlap.
   List<_Label> _thin(List<_Label> labels, {required bool horizontal}) {
     if (labels.length < 2) return labels;
-    final AxisLayout axis = horizontal ? _x : _y;
     final double gap = _theme.labelGap;
-    double at(_Label l) =>
-        horizontal ? mapX(axis.ticks[l.tick]) : mapY(axis.ticks[l.tick]);
-    double extent(_Label l) => horizontal ? l.painter.width : l.painter.height;
+    double start(_Label l) => horizontal ? _xLabelLeft(l) : _yLabelTop(l);
+    double end(_Label l) =>
+        start(l) + (horizontal ? l.painter.width : l.painter.height);
     for (int k = 1; k < labels.length; k++) {
       bool fits = true;
       for (int j = k; j < labels.length && fits; j += k) {
         final _Label a = labels[j - k];
         final _Label b = labels[j];
-        fits = (at(b) - at(a)).abs() >= (extent(a) + extent(b)) / 2 + gap;
+        // An axis can run either way, so b may be on either side of a.
+        fits = math.max(start(b) - end(a), start(a) - end(b)) >= gap - 1e-6;
       }
       if (fits) {
         return <_Label>[for (int j = 0; j < labels.length; j += k) labels[j]];
@@ -738,7 +849,26 @@ class RenderLvCartesianChart extends RenderBox
     return <_Label>[labels.first];
   }
 
+  /// The left edge of an x label: centred on its tick, but moved in where it
+  /// would reach outside the chart. The plot keeps its place, so it doesn't
+  /// shift as labels come and go while panning.
+  double _xLabelLeft(_Label l) => _inside(
+    mapX(_x.ticks[l.tick]) - l.painter.width / 2,
+    size.width - l.painter.width,
+  );
+
+  /// The top edge of a y label, as [_xLabelLeft].
+  double _yLabelTop(_Label l) => _inside(
+    mapY(_y.ticks[l.tick]) - l.painter.height / 2,
+    size.height - l.painter.height,
+  );
+
+  static double _inside(double start, double last) =>
+      math.max(0, math.min(start, last));
+
   void _disposeLabels() {
+    _xTitle?.dispose();
+    _yTitle?.dispose();
     for (final _Label l in _xLabels) {
       l.painter.dispose();
     }
@@ -789,20 +919,26 @@ class RenderLvCartesianChart extends RenderBox
     final double gap = _theme.labelGap;
     for (final _Label l in _xShown) {
       final TextPainter p = l.painter;
-      p.paint(
-        canvas,
-        Offset(mapX(_x.ticks[l.tick]) - p.width / 2, _plot.bottom + gap),
-      );
+      p.paint(canvas, Offset(_xLabelLeft(l), _plot.bottom + gap));
     }
     for (final _Label l in _yShown) {
       final TextPainter p = l.painter;
+      p.paint(canvas, Offset(_plot.left - gap - p.width, _yLabelTop(l)));
+    }
+    if (_plot.isEmpty) return;
+    if (_xTitle case final TextPainter p) {
       p.paint(
         canvas,
-        Offset(
-          _plot.left - gap - p.width,
-          mapY(_y.ticks[l.tick]) - p.height / 2,
-        ),
+        Offset(_plot.center.dx - p.width / 2, size.height - p.height),
       );
+    }
+    if (_yTitle case final TextPainter p) {
+      canvas
+        ..save()
+        ..translate(0, _plot.center.dy + p.width / 2)
+        ..rotate(-math.pi / 2);
+      p.paint(canvas, Offset.zero);
+      canvas.restore();
     }
   }
 
@@ -902,22 +1038,17 @@ class RenderLvCartesianChart extends RenderBox
         ? _lttb[i].project(data, window, points)
         : _projectMinMax(data, window, points);
     if (n == 0) return;
-    if (_y.log) _placeMissing(points, n);
+    if (_y.log) _placeBelow(points, n);
     switch (s) {
       case LvLineSeries():
-        if (n < 2) return;
-        canvas.drawPath(
-          linePath(points, n),
-          _stroke(color, s.width ?? _theme.lineWidth),
-        );
+        final double width = s.width ?? _theme.lineWidth;
+        canvas.drawPath(linePath(points, n), _stroke(color, width));
+        _paintLone(canvas, points, n, color, width);
       case LvStepLineSeries():
-        if (n < 2) return;
-        canvas.drawPath(
-          stepPath(points, n, s.mode),
-          _stroke(color, s.width ?? _theme.lineWidth),
-        );
+        final double width = s.width ?? _theme.lineWidth;
+        canvas.drawPath(stepPath(points, n, s.mode), _stroke(color, width));
+        _paintLone(canvas, points, n, color, width);
       case LvAreaSeries():
-        if (n < 2) return;
         canvas.drawPath(
           areaPath(points, n, _baseY(s.baseline)),
           Paint()..color = s.fillColor ?? color.withValues(alpha: color.a / 4),
@@ -925,6 +1056,7 @@ class RenderLvCartesianChart extends RenderBox
         final double lineWidth = s.lineWidth ?? _theme.lineWidth;
         if (lineWidth > 0) {
           canvas.drawPath(linePath(points, n), _stroke(color, lineWidth));
+          _paintLone(canvas, points, n, color, lineWidth);
         }
       case LvBarSeries():
         final double halfWidth = _barHalfWidth(s);
@@ -940,6 +1072,27 @@ class RenderLvCartesianChart extends RenderBox
         );
       case LvScatterSeries() || LvCustomSeries():
     }
+  }
+
+  /// Draws a dot, twice the line's width across, at each point that a line
+  /// has nothing to join to.
+  static void _paintLone(
+    Canvas canvas,
+    Float32List points,
+    int n,
+    Color color,
+    double width,
+  ) {
+    final Float32List? lone = lonePoints(points, n);
+    if (lone == null) return;
+    canvas.drawRawPoints(
+      PointMode.points,
+      lone,
+      Paint()
+        ..color = color
+        ..strokeWidth = 2 * width
+        ..strokeCap = StrokeCap.round,
+    );
   }
 
   // Each renderer's projected points, apart from the built-in buffers so
@@ -973,7 +1126,7 @@ class RenderLvCartesianChart extends RenderBox
         points,
       ),
     };
-    if (_y.log) _placeMissing(points, n);
+    if (_y.log) _placeBelow(points, n);
     return Float32List.sublistView(points, 0, 2 * n);
   }
 
@@ -999,13 +1152,13 @@ class RenderLvCartesianChart extends RenderBox
 
   // On a log y-axis, values at or below zero project to infinity. They are
   // drawn a plot's height below it instead, so a line through one drops
-  // straight out of the bottom.
-  void _placeMissing(Float32List points, int n) {
+  // straight out of the bottom. A missing value stays NaN.
+  void _placeBelow(Float32List points, int n) {
     final double below = _plot.bottom + _plot.height;
     final double above = _plot.top - _plot.height;
     for (int j = 1; j < 2 * n; j += 2) {
       final double y = points[j];
-      if (y.isNaN || y == double.infinity) {
+      if (y == double.infinity) {
         points[j] = below;
       } else if (y == double.negativeInfinity) {
         points[j] = above;
@@ -1225,7 +1378,10 @@ class RenderLvCartesianChart extends RenderBox
     // several pointer events can arrive between two frames. While following,
     // x starts from the follow window, and a gesture on x stops following,
     // unless it pans the view back to the newest points.
-    final (double, double)? xSet = _validWindow(_xAxis, _controller.xRange);
+    final (double, double)? xSet = _validWindow(
+      _xAxis,
+      _upwards(_controller.xRange),
+    );
     final (double, double)? xWindow =
         xSet ?? _validWindow(_xAxis, _followRange);
     final (double, double)? yWindow = _validWindow(_yAxis, _controller.yRange);
@@ -1579,15 +1735,44 @@ class RenderLvCartesianChart extends RenderBox
         hi,
         distance: (double x) => (mapX(x) - centre).abs(),
       );
-      if (j >= 0) return (i, j);
+      if (j < 0) continue;
+      final (int, int) on = (i, j);
+      final (int, int)? found = _hasPlace(on)
+          ? on
+          : _neighbour(on, 1) ?? _neighbour(on, -1);
+      if (found != null) return found;
     }
     return null;
+  }
+
+  /// Whether a point is somewhere to show: not a missing value, nor one a
+  /// log axis has no place for.
+  bool _hasPlace((int, int) on) {
+    final LvXYData data = _series[on.$1].data;
+    return mapX(data.xAt(on.$2)).isFinite && mapY(data.yAt(on.$2)).isFinite;
+  }
+
+  /// The point [step] points along x from point [on] of its series, or the
+  /// next one past it that has a place on the plot. With none left that way,
+  /// [on] itself, or null when it has no place in view either.
+  (int, int)? _neighbour((int, int) on, int step) {
+    (int, int)? next = _stepFrom(on, step);
+    while (next != null && !_hasPlace(next)) {
+      final (int, int)? further = _stepFrom(next, step.sign);
+      if (further == null || further == next) {
+        final double x = _series[on.$1].data.xAt(on.$2);
+        final (double lo, double hi) = _visibleX;
+        return _hasPlace(on) && x >= lo && x <= hi ? on : null;
+      }
+      next = further;
+    }
+    return next;
   }
 
   /// The point [step] points along x from point [on] of its series, kept to
   /// the visible x range. A trackball finds its points by x, so for one this
   /// steps over points that share an x.
-  (int, int)? _neighbour((int, int) on, int step) {
+  (int, int)? _stepFrom((int, int) on, int step) {
     final (int i, int j) = on;
     final LvXYData data = _series[i].data;
     final (double lo, double hi) = _visibleX;
@@ -1609,7 +1794,7 @@ class RenderLvCartesianChart extends RenderBox
     // Data in any order: the next point in order of x, then of index.
     int k = j;
     for (int s = 0; s < step.abs(); s++) {
-      final int next = _nextByX(data, k, forward: step > 0, lo: lo, hi: hi);
+      final int next = _nextByX(i, k, forward: step > 0, lo: lo, hi: hi);
       if (next < 0) break;
       k = next;
     }
@@ -1617,16 +1802,17 @@ class RenderLvCartesianChart extends RenderBox
     return x >= lo && x <= hi ? (i, k) : null;
   }
 
-  /// The index of the visible point that follows (or, unless [forward],
-  /// precedes) point [k] in order of x, then of index; -1 when none does.
-  /// Reads every point.
-  static int _nextByX(
-    LvXYData data,
+  /// The index of the visible point of series [i] that follows (or, unless
+  /// [forward], precedes) point [k] in order of x, then of index, leaving out
+  /// points with no place on the plot; -1 when none does. Reads every point.
+  int _nextByX(
+    int i,
     int k, {
     required bool forward,
     required double lo,
     required double hi,
   }) {
+    final LvXYData data = _series[i].data;
     final double xk = data.xAt(k);
     int best = -1;
     double bestX = 0;
@@ -1640,7 +1826,7 @@ class RenderLvCartesianChart extends RenderBox
           (forward
               ? (x < bestX || (x == bestX && m < best))
               : (x > bestX || (x == bestX && m > best)));
-      if (better) {
+      if (better && _hasPlace((i, m))) {
         best = m;
         bestX = x;
       }
@@ -1699,6 +1885,12 @@ class RenderLvCartesianChart extends RenderBox
     final LvPanBehavior? pan = _panBehavior;
     if (zoom == null && pan == null) {
       config.isImage = true;
+      if (_xTitle != null || _yTitle != null) {
+        config.value = <String>[
+          if (_xTitle != null) 'x: ${_xAxis.title}',
+          if (_yTitle != null) 'y: ${_yAxis.title}',
+        ].join(', ');
+      }
       return;
     }
     final _Ranges now = ((_x.start, _x.end), (_y.start, _y.end));
@@ -1725,7 +1917,8 @@ class RenderLvCartesianChart extends RenderBox
   }
 
   /// Says what [ranges] show, on the axes that zoom or pan, such as
-  /// "Showing x 25 to 75". A null range is the axis's own.
+  /// "Showing x 25 to 75", or an axis's title in place of "x". A null range
+  /// is the axis's own.
   String _describe(_Ranges ranges) {
     bool acts(bool Function(LvAxes axes) on) =>
         (_zoomBehavior != null && on(_zoomBehavior!.axes)) ||
@@ -1735,7 +1928,7 @@ class RenderLvCartesianChart extends RenderBox
       return '${visible.format(from)} to ${visible.format(to)}';
     }
 
-    return 'Showing ${<String>[if (acts((LvAxes a) => a.hasX)) 'x ${span(_x, _xFull, ranges.$1)}', if (acts((LvAxes a) => a.hasY)) 'y ${span(_y, _yFull, ranges.$2)}'].join(', ')}';
+    return 'Showing ${<String>[if (acts((LvAxes a) => a.hasX)) '${_xTitle == null ? 'x' : _xAxis.title} ${span(_x, _xFull, ranges.$1)}', if (acts((LvAxes a) => a.hasY)) '${_yTitle == null ? 'y' : _yAxis.title} ${span(_y, _yFull, ranges.$2)}'].join(', ')}';
   }
 
   @override

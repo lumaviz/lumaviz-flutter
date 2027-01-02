@@ -14,6 +14,10 @@ part of 'xy_data.dart';
 /// points. Typed columns and ring buffers are read straight from their
 /// lists. The data must be sorted by x.
 ///
+/// A y that is NaN or infinite is a missing value. A bucket keeps a point
+/// with a value when it has one, so a gap shorter than a bucket is bridged,
+/// and one that fills a bucket is kept.
+///
 /// ```dart
 /// final Int32List kept = LvLttb.select(data, 500);
 /// for (final int i in kept) {
@@ -95,15 +99,22 @@ abstract final class LvLttb {
         ..sumX = 0
         ..sumY = 0
         ..sum(to, nextTo);
-      final int size = nextTo - to;
+      int size = nextTo - to;
+      if (!r.sumY.isFinite) size = r.sumPresent(to, nextTo);
       r
         ..bx = r.sumX / size
         ..by = r.sumY / size
         ..ax = r.xAt(kept)
-        ..ay = r.yAt(kept)
+        ..ay = r.yAt(kept);
+      // Beside a gap one end of the triangle has no y: it takes the other's.
+      if (!r.by.isFinite) r.by = r.ay.isFinite ? r.ay : 0;
+      if (!r.ay.isFinite) r.ay = r.by;
+      r
         ..bestArea = -1
         ..bestIndex = from
         ..scan(from, to);
+      // An infinite y makes the largest triangle of all.
+      if (r.bestArea == double.infinity) r.scanPresent(from, to);
       kept = r.bestIndex;
       out[b + 1] = kept;
       from = to;
@@ -141,9 +152,47 @@ sealed class _LttbReader {
   /// Adds the x and y of indices [from, to) to [sumX] and [sumY].
   void sum(int from, int to);
 
+  /// Sets [sumX] to the sum of every x in [from, to) and [sumY] to that of
+  /// the finite ys, scaled up as if every point had one, and returns the
+  /// number of points. [sumY] is NaN when none has a y. For the rare bucket
+  /// with a missing value, so that [sum] needs no check per point.
+  int sumPresent(int from, int to) {
+    double sx = 0;
+    double sy = 0;
+    int present = 0;
+    for (int i = from; i < to; i++) {
+      sx += xAt(i);
+      final double y = yAt(i);
+      if (!y.isFinite) continue;
+      sy += y;
+      present++;
+    }
+    final int size = to - from;
+    sumX = sx;
+    sumY = present == 0 ? double.nan : sy / present * size;
+    return size;
+  }
+
   /// Finds the index in [from, to) whose point makes the largest triangle
   /// with a and b, updating [bestArea] and [bestIndex] when it beats them.
   void scan(int from, int to);
+
+  /// What [scan] would find without the infinite ys, or [from] when no y is
+  /// finite.
+  void scanPresent(int from, int to) {
+    bestArea = -1;
+    bestIndex = from;
+    for (int i = from; i < to; i++) {
+      final double y = yAt(i);
+      if (!y.isFinite) continue;
+      final double area = ((ax - bx) * (y - ay) - (ax - xAt(i)) * (by - ay))
+          .abs();
+      if (area > bestArea) {
+        bestArea = area;
+        bestIndex = i;
+      }
+    }
+  }
 }
 
 /// Two `Float64List`s, where index i sits in slot i + [offset] until the

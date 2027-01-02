@@ -22,3 +22,5 @@ Bug fixes, docs and internal refactors don't need one.
 | RFC | Title | Status |
 | --- | --- | --- |
 | [0001](0001-architecture.md) | Architecture | Accepted |
+| [0002](0002-pie-and-donut-charts.md) | Pie and donut charts | Draft |
+| [0003](0003-grouped-and-stacked-series.md) | Grouped and stacked bars, and stacked areas | Draft |

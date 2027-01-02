@@ -13,9 +13,9 @@ Every line links to the page that explains it. What's missing is [listed too](#n
 | --- | --- |
 | Chart types | [Line](charts/line.md), [area](charts/area.md), [step line](charts/step.md), [bar](charts/bar.md), [scatter](charts/scatter.md), any [mix of them](charts/combination.md), [sparklines](charts/sparklines.md) |
 | Your own types | [Candlestick, lollipop, dashed, gradient](charts/custom-renderers.md) and anything else you can draw on a canvas |
-| Axes | [Numeric, logarithmic, date-time and category](charts/axes.md), your own label formats, fixed or fitted ranges |
+| Axes | [Numeric, logarithmic, date-time and category](charts/axes.md), [titles](charts/axes.md#axis-titles), your own label formats, fixed or fitted ranges |
 | Interaction | [Zoom and pan](charts/zoom-and-pan.md) by pinch, wheel, trackpad, drag and keyboard; [trackball and tooltip](charts/trackball-and-tooltip.md); a [legend](charts/legend.md) that hides series; charts that move together |
-| Data | Typed lists, your own objects, or values by index, [read in place](charts/index.md#data); [live streams](charts/real-time.md) in a ring buffer |
+| Data | Typed lists, your own objects, or values by index, [read in place](charts/index.md#data); [gaps](charts/series.md#missing-values) where a value is missing; [live streams](charts/real-time.md) in a ring buffer |
 | Large data | [A million points](charts/large-datasets.md) inside a 120 Hz frame; exact per-pixel thinning, or LTTB |
 
 ## Data grid

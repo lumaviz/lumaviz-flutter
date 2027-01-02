@@ -35,7 +35,7 @@ Pie charts, and grouped or stacked bars, aren't there yet. See [what's there and
 
 ## Features
 
-- **[Axes](https://lumaviz.github.io/lumaviz-flutter/charts/axes/):** numeric, logarithmic, date-time and category, with label formats of your own.
+- **[Axes](https://lumaviz.github.io/lumaviz-flutter/charts/axes/):** numeric, logarithmic, date-time and category, with titles and label formats of your own.
 - **[Zoom and pan](https://lumaviz.github.io/lumaviz-flutter/charts/zoom-and-pan/):** pinch, mouse wheel, trackpad, drag and keyboard. Charts can move together.
 - **[Trackball and tooltip](https://lumaviz.github.io/lumaviz-flutter/charts/trackball-and-tooltip/):** read every series at once, in your own widget if you like.
 - **[Legend](https://lumaviz.github.io/lumaviz-flutter/charts/legend/):** tap an item to hide its series.

@@ -29,6 +29,27 @@ Give the renderer to a series:
 | `smallestXGap` | The smallest gap between x values in pixels, for a bar or candle width |
 | `paintDefault(canvas)` | The series type's own drawing, to draw on top of it |
 
+## Missing values
+
+A [missing value](series.md#missing-values) reaches your renderer as a y that isn't finite, from `project()` as from the data. Start a new line after it. One such coordinate in a `Path` can make the whole path vanish, without an error:
+
+```dart
+final Float32List points = context.project();
+final Path path = Path();
+bool drawing = false;
+for (int i = 0; i < points.length; i += 2) {
+  final double y = points[i + 1];
+  if (!y.isFinite) {
+    drawing = false;
+  } else if (drawing) {
+    path.lineTo(points[i], y);
+  } else {
+    path.moveTo(points[i], y);
+    drawing = true;
+  }
+}
+```
+
 ## Candlestick
 
 Wicks and bodies, from prices looked up by the point's index:

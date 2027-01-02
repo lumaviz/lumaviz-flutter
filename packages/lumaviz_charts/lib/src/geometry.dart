@@ -10,24 +10,75 @@ import 'series.dart' show LvStepMode;
 // Series geometry from projected screen points: (x, y) pairs in a
 // Float32List, as LvXYData.project writes them. Kept apart from the render
 // object so tests can check shapes exactly.
+//
+// A point that isn't finite is a missing value (ADR-0004), and must not get
+// into a path: one such coordinate makes the engine drop the whole path. The
+// paths stop at it and start again at the next point.
 
-/// A polyline through the first [n] points of [pts].
+/// Whether point [j] of [pts] is somewhere on screen, not a missing value.
+bool _isPresent(Float32List pts, int j) =>
+    pts[2 * j].isFinite && pts[2 * j + 1].isFinite;
+
+/// A polyline through the first [n] points of [pts], broken at missing
+/// values.
 Path linePath(Float32List pts, int n) {
-  final Path path = Path()..moveTo(pts[0], pts[1]);
-  for (int j = 1; j < n; j++) {
-    path.lineTo(pts[2 * j], pts[2 * j + 1]);
+  final Path path = Path();
+  bool drawing = false;
+  for (int j = 0; j < n; j++) {
+    if (!_isPresent(pts, j)) {
+      drawing = false;
+    } else if (drawing) {
+      path.lineTo(pts[2 * j], pts[2 * j + 1]);
+    } else {
+      path.moveTo(pts[2 * j], pts[2 * j + 1]);
+      drawing = true;
+    }
   }
   return path;
 }
 
-/// A step line through the first [n] points of [pts].
-Path stepPath(Float32List pts, int n, LvStepMode mode) {
-  final Path path = Path()..moveTo(pts[0], pts[1]);
-  for (int j = 1; j < n; j++) {
-    final double px = pts[2 * j - 2];
-    final double py = pts[2 * j - 1];
+/// The points that [linePath] and [stepPath] draw nothing for, because no
+/// neighbour is there to join them to, as (x, y) pairs, or null when there
+/// are none: a point alone between missing values, or a line's only point.
+Float32List? lonePoints(Float32List pts, int n) {
+  List<double>? lone;
+  int j = 0;
+  while (j < n) {
+    if (!_isPresent(pts, j)) {
+      j++;
+      continue;
+    }
     final double x = pts[2 * j];
     final double y = pts[2 * j + 1];
+    // A pixel column can hold one point four times over: still one place.
+    bool moves = false;
+    for (j++; j < n && _isPresent(pts, j); j++) {
+      if (pts[2 * j] != x || pts[2 * j + 1] != y) moves = true;
+    }
+    if (!moves) (lone ??= <double>[]).addAll(<double>[x, y]);
+  }
+  return lone == null ? null : Float32List.fromList(lone);
+}
+
+/// A step line through the first [n] points of [pts], broken at missing
+/// values.
+Path stepPath(Float32List pts, int n, LvStepMode mode) {
+  final Path path = Path();
+  bool drawing = false;
+  for (int j = 0; j < n; j++) {
+    if (!_isPresent(pts, j)) {
+      drawing = false;
+      continue;
+    }
+    final double x = pts[2 * j];
+    final double y = pts[2 * j + 1];
+    if (!drawing) {
+      path.moveTo(x, y);
+      drawing = true;
+      continue;
+    }
+    final double px = pts[2 * j - 2];
+    final double py = pts[2 * j - 1];
     switch (mode) {
       case LvStepMode.after:
         path.lineTo(x, py);
@@ -44,16 +95,24 @@ Path stepPath(Float32List pts, int n, LvStepMode mode) {
   return path;
 }
 
-/// The closed area between a line through the first [n] points of [pts] and
-/// the horizontal line at [baseY].
+/// The closed areas between [linePath]'s line through the first [n] points
+/// of [pts] and the horizontal line at [baseY]: one for each unbroken run.
 Path areaPath(Float32List pts, int n, double baseY) {
-  final Path path = Path()..moveTo(pts[0], baseY);
-  for (int j = 0; j < n; j++) {
-    path.lineTo(pts[2 * j], pts[2 * j + 1]);
+  final Path path = Path();
+  bool drawing = false;
+  for (int j = 0; j <= n; j++) {
+    if (j < n && _isPresent(pts, j)) {
+      if (!drawing) path.moveTo(pts[2 * j], baseY);
+      drawing = true;
+      path.lineTo(pts[2 * j], pts[2 * j + 1]);
+    } else if (drawing) {
+      path
+        ..lineTo(pts[2 * j - 2], baseY)
+        ..close();
+      drawing = false;
+    }
   }
-  return path
-    ..lineTo(pts[2 * n - 2], baseY)
-    ..close();
+  return path;
 }
 
 /// Vertical bar segments from [baseY] to the first [n] points of [pts], as
@@ -64,7 +123,8 @@ Path areaPath(Float32List pts, int n, double baseY) {
 /// Points that share an x, such as a pixel column that projection reduced to
 /// its first, lowest, highest and last points, merge into one segment over
 /// their full range, so no two bars overlap. (One filled path of overlapping
-/// rectangles stalled the raster thread at 1M points.)
+/// rectangles stalled the raster thread at 1M points.) A missing value adds
+/// nothing to its bar.
 int barSegments(Float32List pts, int n, double baseY, Float32List out) {
   int w = 0;
   int j = 0;
@@ -74,8 +134,8 @@ int barSegments(Float32List pts, int n, double baseY, Float32List out) {
     double bottom = baseY;
     while (j < n && pts[2 * j] == x) {
       final double y = pts[2 * j + 1];
-      if (y < top) top = y;
-      if (y > bottom) bottom = y;
+      if (y < top && y.isFinite) top = y;
+      if (y > bottom && y.isFinite) bottom = y;
       j++;
     }
     out[w++] = x;
@@ -84,6 +144,46 @@ int barSegments(Float32List pts, int n, double baseY, Float32List out) {
     out[w++] = bottom;
   }
   return w >> 2;
+}
+
+/// The bounds of [data]'s points, leaving out values that aren't finite, or
+/// null when no x is. The least y is infinity and the greatest negative
+/// infinity when no y is. Reads every point again only when the data's own
+/// bounds aren't finite.
+LvXYBounds? finiteBounds(LvXYData data) {
+  final LvXYBounds? b = data.bounds();
+  if (b == null ||
+      (b.minX.isFinite &&
+          b.maxX.isFinite &&
+          b.minY.isFinite &&
+          b.maxY.isFinite)) {
+    return b;
+  }
+  double minX = double.infinity;
+  double maxX = double.negativeInfinity;
+  for (int i = 0; i < data.length; i++) {
+    final double x = data.xAt(i);
+    if (!x.isFinite) continue;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+  }
+  if (minX > maxX) return null;
+  final (double minY, double maxY) = finiteYRange(data, 0, data.length);
+  return LvXYBounds(minX, maxX, minY, maxY);
+}
+
+/// The least and greatest finite y of [data] from [start] up to [end];
+/// infinity and negative infinity when there is none.
+(double, double) finiteYRange(LvXYData data, int start, int end) {
+  double low = double.infinity;
+  double high = double.negativeInfinity;
+  for (int i = start; i < end; i++) {
+    final double y = data.yAt(i);
+    if (!y.isFinite) continue;
+    if (y < low) low = y;
+    if (y > high) high = y;
+  }
+  return (low, high);
 }
 
 /// The smallest positive gap between neighbouring x values of sorted
@@ -432,8 +532,8 @@ int projectMinMax(
   int column = ((xs[i0] - xStart) * sx).floor();
   double first = bottom - (ys[i0] - yStart) * sy;
   double last = first;
-  double low = first;
-  double high = first;
+  double low = first.isNaN ? double.infinity : first;
+  double high = first.isNaN ? double.negativeInfinity : first;
   int lowIndex = i0;
   int highIndex = i0;
   int i = i0 + 1;
@@ -475,99 +575,93 @@ int projectMinMax(
       }
       final int end = scan;
       last = bottom - (ys[end - 1] - yStart) * sy;
-      // A column that starts at a NaN keeps NaN as its lowest and highest,
-      // as LvXYData.project's does.
-      if (low == low) {
-        // The lowest and highest screen y in [i, end), each the first of
-        // equal ones: points one by one up to a block edge, then whole
-        // blocks and groups, then the points after the last whole block.
-        int lowAt = -1;
-        int highAt = -1;
-        double lowY = double.infinity;
-        double highY = double.negativeInfinity;
-        int k = i;
-        final int headEnd = math.min(
-          end,
-          ((k + block1 - 1) >> shift1) << shift1,
-        );
-        for (; k < headEnd; k++) {
-          final double y = bottom - (ys[k] - yStart) * sy;
-          if (y < lowY) {
-            lowY = y;
-            lowAt = k;
-          }
-          if (y > highY) {
-            highY = y;
-            highAt = k;
-          }
+      // The lowest and highest screen y in [i, end), each the first of
+      // equal ones: points one by one up to a block edge, then whole
+      // blocks and groups, then the points after the last whole block.
+      int lowAt = -1;
+      int highAt = -1;
+      double lowY = double.infinity;
+      double highY = double.negativeInfinity;
+      int k = i;
+      final int headEnd = math.min(end, ((k + block1 - 1) >> shift1) << shift1);
+      for (; k < headEnd; k++) {
+        final double y = bottom - (ys[k] - yStart) * sy;
+        if (y < lowY) {
+          lowY = y;
+          lowAt = k;
         }
-        while (k + block1 <= end && (k & (block2 - 1)) != 0) {
-          final int e = k >> shift1;
-          final double l = bottom - (low1[e] - yStart) * sy;
-          if (l < lowY) {
-            lowY = l;
-            lowAt = lowAt1[e];
-          }
-          final double h = bottom - (high1[e] - yStart) * sy;
-          if (h > highY) {
-            highY = h;
-            highAt = highAt1[e];
-          }
-          k += block1;
+        if (y > highY) {
+          highY = y;
+          highAt = k;
         }
-        while (k + block2 <= end) {
-          final int g = k >> shift2;
-          final double l = bottom - (low2[g] - yStart) * sy;
-          if (l < lowY) {
-            lowY = l;
-            lowAt = lowAt2[g];
-          }
-          final double h = bottom - (high2[g] - yStart) * sy;
-          if (h > highY) {
-            highY = h;
-            highAt = highAt2[g];
-          }
-          k += block2;
+      }
+      while (k + block1 <= end && (k & (block2 - 1)) != 0) {
+        final int e = k >> shift1;
+        final double l = bottom - (low1[e] - yStart) * sy;
+        if (l < lowY) {
+          lowY = l;
+          lowAt = lowAt1[e];
         }
-        while (k + block1 <= end) {
-          final int e = k >> shift1;
-          final double l = bottom - (low1[e] - yStart) * sy;
-          if (l < lowY) {
-            lowY = l;
-            lowAt = lowAt1[e];
-          }
-          final double h = bottom - (high1[e] - yStart) * sy;
-          if (h > highY) {
-            highY = h;
-            highAt = highAt1[e];
-          }
-          k += block1;
+        final double h = bottom - (high1[e] - yStart) * sy;
+        if (h > highY) {
+          highY = h;
+          highAt = highAt1[e];
         }
-        for (; k < end; k++) {
-          final double y = bottom - (ys[k] - yStart) * sy;
-          if (y < lowY) {
-            lowY = y;
-            lowAt = k;
-          }
-          if (y > highY) {
-            highY = y;
-            highAt = k;
-          }
+        k += block1;
+      }
+      while (k + block2 <= end) {
+        final int g = k >> shift2;
+        final double l = bottom - (low2[g] - yStart) * sy;
+        if (l < lowY) {
+          lowY = l;
+          lowAt = lowAt2[g];
         }
-        if (lowAt >= 0 && lowY < low) {
-          low = lowY;
-          lowIndex = lowAt;
+        final double h = bottom - (high2[g] - yStart) * sy;
+        if (h > highY) {
+          highY = h;
+          highAt = highAt2[g];
         }
-        if (highAt >= 0 && highY > high) {
-          high = highY;
-          highIndex = highAt;
+        k += block2;
+      }
+      while (k + block1 <= end) {
+        final int e = k >> shift1;
+        final double l = bottom - (low1[e] - yStart) * sy;
+        if (l < lowY) {
+          lowY = l;
+          lowAt = lowAt1[e];
         }
+        final double h = bottom - (high1[e] - yStart) * sy;
+        if (h > highY) {
+          highY = h;
+          highAt = highAt1[e];
+        }
+        k += block1;
+      }
+      for (; k < end; k++) {
+        final double y = bottom - (ys[k] - yStart) * sy;
+        if (y < lowY) {
+          lowY = y;
+          lowAt = k;
+        }
+        if (y > highY) {
+          highY = y;
+          highAt = k;
+        }
+      }
+      if (lowAt >= 0 && lowY < low) {
+        low = lowY;
+        lowIndex = lowAt;
+      }
+      if (highAt >= 0 && highY > high) {
+        high = highY;
+        highIndex = highAt;
       }
       i = end;
       continue;
     }
     // The column ends: write it, then start the next at point i.
     final double x = left + column;
+    if (low > high) low = high = double.nan; // every y was missing
     out[w++] = x;
     out[w++] = first;
     if (lowIndex <= highIndex) {
@@ -586,7 +680,9 @@ int projectMinMax(
     if (i >= i1) break;
     column = ((xs[i] - xStart) * sx).floor();
     first = bottom - (ys[i] - yStart) * sy;
-    last = low = high = first;
+    last = first;
+    low = first.isNaN ? double.infinity : first;
+    high = first.isNaN ? double.negativeInfinity : first;
     lowIndex = highIndex = i;
     i++;
   }

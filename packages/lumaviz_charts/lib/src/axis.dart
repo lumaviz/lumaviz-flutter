@@ -10,13 +10,20 @@ import 'package:lumaviz_core/lumaviz_core.dart';
 @immutable
 sealed class LvAxis {
   const LvAxis({
+    this.title,
     this.showLabels = true,
     this.showGridLines = true,
     this.showAxisLine = true,
   });
 
+  /// What the axis measures, such as "Revenue (€)": under the labels of an
+  /// x-axis, and beside those of a y-axis, reading upwards. One line, in the
+  /// theme's label style, that ends in an ellipsis where the plot is too
+  /// short for it. Null or empty shows none and takes no room.
+  final String? title;
+
   /// Whether to show tick labels. Labels that would overlap are thinned to
-  /// every second, third … label.
+  /// every second, third … label; an [LvCategoryAxis] shortens them first.
   final bool showLabels;
 
   /// Whether to draw a grid line at each tick across the plot.
@@ -26,11 +33,13 @@ sealed class LvAxis {
   final bool showAxisLine;
 
   bool _sameOptions(LvAxis other) =>
+      other.title == title &&
       other.showLabels == showLabels &&
       other.showGridLines == showGridLines &&
       other.showAxisLine == showAxisLine;
 
-  int get _optionsHash => Object.hash(showLabels, showGridLines, showAxisLine);
+  int get _optionsHash =>
+      Object.hash(title, showLabels, showGridLines, showAxisLine);
 }
 
 /// An axis of continuous numbers, which either axis of a chart can use:
@@ -38,6 +47,7 @@ sealed class LvAxis {
 sealed class LvValueAxis extends LvAxis {
   const LvValueAxis({
     this.fitVisible = false,
+    super.title,
     super.showLabels,
     super.showGridLines,
     super.showAxisLine,
@@ -82,6 +92,7 @@ final class LvNumericAxis extends LvValueAxis {
     this.tickCount = 5,
     this.formatter,
     super.fitVisible,
+    super.title,
     super.showLabels,
     super.showGridLines,
     super.showAxisLine,
@@ -90,7 +101,8 @@ final class LvNumericAxis extends LvValueAxis {
   /// The value at the start of the axis. Taken from the data when null.
   final double? min;
 
-  /// The value at the end of the axis. Taken from the data when null.
+  /// The value at the end of the axis. Taken from the data when null. Below
+  /// [min], it turns a y-axis upside down; an x-axis can't run backwards.
   final double? max;
 
   /// Whether ends taken from the data widen to the nearest ticks. Ends given
@@ -176,6 +188,7 @@ final class LvLogAxis extends LvValueAxis {
     this.tickCount = 5,
     this.formatter,
     super.fitVisible,
+    super.title,
     super.showLabels,
     super.showGridLines,
     super.showAxisLine,
@@ -187,7 +200,8 @@ final class LvLogAxis extends LvValueAxis {
   /// value in the data when null.
   final double? min;
 
-  /// The value at the end of the axis. Taken from the data when null.
+  /// The value at the end of the axis. Taken from the data when null. Below
+  /// [min], it turns a y-axis upside down; an x-axis can't run backwards.
   final double? max;
 
   /// Whether ends taken from the data widen to powers of ten.
@@ -251,6 +265,7 @@ final class LvDateTimeAxis extends LvAxis {
     this.tickCount = 5,
     this.utc = false,
     this.formatter,
+    super.title,
     super.showLabels,
     super.showGridLines,
     super.showAxisLine,
@@ -299,6 +314,9 @@ final class LvDateTimeAxis extends LvAxis {
 /// Each category gets a band of equal width, with its label in the middle,
 /// so a bar series fills 70% of each band by default.
 ///
+/// Names too long for their bands end in an ellipsis. Bands too narrow for
+/// that show every second, third … name.
+///
 /// ```dart
 /// LvCartesianChart(
 ///   xAxis: const LvCategoryAxis(labels: <String>['Q1', 'Q2', 'Q3', 'Q4']),
@@ -317,6 +335,7 @@ final class LvCategoryAxis extends LvAxis {
   /// Creates a category axis.
   const LvCategoryAxis({
     this.labels = const <String>[],
+    super.title,
     super.showLabels,
     super.showGridLines = false,
     super.showAxisLine,
