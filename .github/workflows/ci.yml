@@ -1,7 +1,7 @@
 name: CI
 
-# Free and fast for now (plan: "CI"): one Linux job on every pull request,
-# the full matrix on main, and a nightly run on the Flutter beta channel.
+# Free and fast for now (plan: "CI"): one Linux job on every pull request and
+# a second on the minimum Flutter, the full matrix on main, and a nightly run on the Flutter beta channel.
 # Revisit once outside contributions start.
 
 on:
@@ -57,6 +57,24 @@ jobs:
       # browser run shows.
       - name: Test on the web (Chrome)
         run: dart run melos run test:web
+
+  # The checks above run on the latest Flutter, which accepts code the minimum
+  # doesn't: #61 to #63 passed their pull requests and broke main.
+  minimum:
+    name: minimum Flutter
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.47.x" # the matrix's first, below
+          cache: true
+      - run: dart pub get
+      - run: flutter analyze
+      - name: Test
+        run: dart run melos run test
 
   dco:
     name: dco

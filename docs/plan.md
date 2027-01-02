@@ -121,7 +121,7 @@ Gauges ship with Charts because they reuse the same scale and axis code in `luma
 - `LICENSE` (BSD-3), `README.md`, `CONTRIBUTING.md` (design principles, clean-room rules, DCO, AI disclosure), `AGENTS.md`, `CODE_OF_CONDUCT.md` (Contributor Covenant), `SECURITY.md` with private vulnerability reporting on, `CODEOWNERS`, issue and PR templates (the PR template carries the AI and DCO checkboxes), labels including `good first issue`.
 - A ruleset on `main`: pull requests and passing checks required, no force pushes. No required approvals while there is one maintainer, because GitHub won't let you approve your own PR; raise it to one approval when the co-maintainer joins.
 - The pub-workspace monorepo scaffold (layout below), with Melos 8 in the root `pubspec.yaml`.
-- CI: on PRs, one Linux job (format, analyze, test). On `main`, the full matrix: Android, iOS, Web (JS + Wasm), Windows, macOS, Linux, on minimum and latest stable Flutter, plus a non-blocking nightly beta run. Tag a release only after the full matrix passes on that commit.
+- CI: on PRs, one Linux job (format, analyze, test) and one on the minimum Flutter (analyze, test). On `main`, the full matrix: Android, iOS, Web (JS + Wasm), Windows, macOS, Linux, on minimum and latest stable Flutter, plus a non-blocking nightly beta run. Tag a release only after the full matrix passes on that commit.
 - Move this plan into `docs/plan.md`, then archive `uveshm003/plumage`.
 
 **Architecture (weeks 2–3)**
