@@ -217,6 +217,10 @@ final class LvSeriesPaintContext {
   /// per pixel column, however many points the data has. On a log y-axis,
   /// points at or below zero are placed a plot's height below the plot.
   ///
+  /// A missing value (a NaN or infinite y) comes through as a y that isn't
+  /// finite. Start a new line after it: one such coordinate in a [Path] can
+  /// make the whole path vanish.
+  ///
   /// The list is a view of a buffer the chart reuses, valid until the next
   /// call: copy it to keep it. Needs data sorted by x.
   Float32List project({LvDownsampling downsampling = LvDownsampling.minMax}) {

@@ -1,3 +1,8 @@
+## Unreleased
+
+- **A pointer whose value is NaN shows no value.** In release builds it pointed at the axis's maximum, and screen readers announced the maximum; debug builds threw. Now it isn't drawn or announced until it has a value.
+- An infinite value goes to the axis's end in debug builds too, where it threw.
+
 ## 0.1.2
 
 - Docs: the README links to the live playground, where every option can be tried and its code copied.

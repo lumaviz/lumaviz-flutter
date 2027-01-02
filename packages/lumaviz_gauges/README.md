@@ -141,6 +141,8 @@ LvGaugeBar(
 
 A new `value` animates over `animationDuration` (500 ms) with `animationCurve`. `Duration.zero`, or the platform's reduce-motion setting, makes pointers jump. Values past the axis ends are drawn at the ends.
 
+`double.nan` means there is no value, such as a sensor that is offline: the pointer isn't drawn, screen readers hear no value for it, and it can't be dragged until it has one. The keyboard moves a draggable one from the axis's minimum. Consider an annotation that says what is wrong, since the gauge only shows that nothing is there.
+
 ## Dragging
 
 Pointers are fixed unless made draggable. The gauge reports the new value, already clamped to the axis and snapped to `step`, and the app passes it back, as with a slider:

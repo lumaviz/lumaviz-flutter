@@ -17,6 +17,10 @@ A Lumaviz line chart pans and zooms over 1,000,000 points in 5 to 7 ms a frame o
 
 Yes. Append points to an `LvSeriesController`, a fixed-size ring buffer, and the chart redraws once per frame and follows the newest data. Five series at 1,000 points a second each take 5.5 ms a frame on a Pixel 7 Pro. See [Real-time data](charts/real-time.md).
 
+## What happens to missing or null values?
+
+Pass `double.nan` for a point without a value. A line or area leaves a gap there, a bar is left out, and the axes fit the values that are there. A gauge pointer without a value isn't drawn. See [Missing values](charts/series.md#missing-values).
+
 ## Which chart types are there?
 
 Line, step line, area, bar and scatter series, which can be mixed in one chart, plus sparklines and custom series that you draw yourself. Axes can be numeric, logarithmic, date-time or category. See [Charts](charts/index.md).

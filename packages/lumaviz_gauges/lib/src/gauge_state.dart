@@ -203,8 +203,11 @@ abstract class GaugeState<W extends StatefulWidget> extends State<W>
   /// The pointer whose focus ring shows, if any.
   int? get focused => _focused;
 
+  // An infinite value goes to the axis's end here, since there is no way to
+  // animate towards infinity. NaN, no value, stays.
   List<double> _targets() => <double>[
-    for (final LvPointer p in pointers) p.value,
+    for (final LvPointer p in pointers)
+      p.value.isInfinite ? _scaleOf(p).clamp(p.value) : p.value,
   ];
 
   @override
@@ -220,21 +223,26 @@ abstract class GaugeState<W extends StatefulWidget> extends State<W>
   /// Starts pointers towards their new values, from wherever they are now.
   void _retarget() {
     final List<double> targets = _targets();
-    if (listEquals(targets, _to)) return;
+    if (sameValues(targets, _to)) return;
     final bool jump =
         animationDuration == Duration.zero ||
         (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     final double t = progress.value;
     final List<double> from = <double>[
       for (int i = 0; i < targets.length; i++)
-        // New pointers, dragged pointers and reduced motion jump.
-        jump || _dragging.contains(i) || i >= _to.length
+        // New pointers, dragged pointers and reduced motion jump, and so
+        // does a pointer to or from no value.
+        jump ||
+                _dragging.contains(i) ||
+                i >= _to.length ||
+                _to[i].isNaN ||
+                targets[i].isNaN
             ? targets[i]
             : _from[i] + (_to[i] - _from[i]) * t,
     ];
     _from = from;
     _to = targets;
-    if (listEquals(from, targets)) {
+    if (sameValues(from, targets)) {
       _controller.stop();
     } else {
       _controller.forward(from: 0);
@@ -353,7 +361,9 @@ abstract class GaugeState<W extends StatefulWidget> extends State<W>
 
   /// [value] as screen readers hear it: through the axis's formatter, or
   /// with enough decimals for the pointer's step.
+  /// Empty for no value.
   static String _describe(GaugeScale scale, LvPointer p, double value) {
+    if (value.isNaN) return '';
     final double v = scale.clamp(value);
     return scale.formatter?.format(v) ??
         LvNumberFormatter.forStep(p.step ?? scale.minorStep).format(v);
@@ -361,7 +371,7 @@ abstract class GaugeState<W extends StatefulWidget> extends State<W>
 
   String _readOnlyValues() => <String>[
     for (final LvPointer p in pointers)
-      if (!p.draggable && shows(p))
+      if (!p.draggable && shows(p) && !p.value.isNaN)
         <String>[
           ?p.semanticLabel,
           _describe(_scaleOf(p), p, p.value),
@@ -425,9 +435,10 @@ abstract class GaugeState<W extends StatefulWidget> extends State<W>
     return _PointerControl(
       focusNode: _focusNode(i),
       label: p.semanticLabel ?? semanticLabel ?? 'Gauge',
-      value: _describe(scale, p, value),
-      increasedValue: _describe(scale, p, up),
-      decreasedValue: _describe(scale, p, down),
+      // Without a value, all three are empty: semantics takes all or none.
+      value: _describe(scale, p, p.value),
+      increasedValue: p.value.isNaN ? '' : _describe(scale, p, up),
+      decreasedValue: p.value.isNaN ? '' : _describe(scale, p, down),
       onIncrease: adjustable && up != value
           ? () => _adjust(i, GaugeAdjust.up)
           : null,
