@@ -321,6 +321,29 @@ class RenderLvSparkline extends RenderBox {
         }
       }
     }
+    // An infinite y is a missing value too. It is rare, so the loops above
+    // don't look for one: it shows in the sum, and the points are read again.
+    if (!sum.isFinite) {
+      low = double.infinity;
+      high = double.negativeInfinity;
+      sum = 0;
+      lowIndex = highIndex = -1;
+      counted = 0;
+      for (int i = 0; i < n; i++) {
+        final double y = points.yAt(i);
+        if (!y.isFinite) continue;
+        if (y < low) {
+          low = y;
+          lowIndex = i;
+        }
+        if (y > high) {
+          high = y;
+          highIndex = i;
+        }
+        sum += y;
+        counted++;
+      }
+    }
     return _Stats(
       count: n,
       minX: points.xAt(0),
@@ -555,15 +578,15 @@ class RenderLvSparkline extends RenderBox {
     double width,
   ) {
     if (width <= 0) return;
-    if (n == 1) {
-      // One point makes no line; a dot shows where it is.
-      canvas.drawCircle(
-        Offset(points[0], points[1]),
-        width,
-        Paint()..color = color,
-      );
-      return;
+    // One point makes no line; a dot shows where it is.
+    final Float32List? lone = lonePoints(points, n);
+    if (lone != null) {
+      final Paint dot = Paint()..color = color;
+      for (int k = 0; k < lone.length; k += 2) {
+        canvas.drawCircle(Offset(lone[k], lone[k + 1]), width, dot);
+      }
     }
+    if (n == 1) return;
     canvas.drawPath(
       linePath(points, n),
       Paint()
@@ -637,8 +660,9 @@ class RenderLvSparkline extends RenderBox {
     if (!s.hasValues) return 'Sparkline, $count';
     final LvFormatter<double> f = _formatter ?? _formatterFor(s);
     if (s.count == 1) return 'Sparkline, $count: ${f.format(s.last)}';
+    final String last = s.last.isFinite ? ', last ${f.format(s.last)}' : '';
     return 'Sparkline, $count, low ${f.format(s.low)}, '
-        'high ${f.format(s.high)}, last ${f.format(s.last)}';
+        'high ${f.format(s.high)}$last';
   }
 
   // Enough decimals to tell apart about five steps across the range, or
@@ -702,6 +726,6 @@ final class _Stats {
   final int highIndex;
   final double average;
 
-  /// Whether any y is a number.
+  /// Whether any y is a finite number.
   bool get hasValues => lowIndex >= 0;
 }

@@ -1,6 +1,10 @@
 ## Unreleased
 
+- **Missing values draw as gaps.** A NaN or infinite y in a line, step line, area or sparkline made the whole series vanish. The line now breaks there and starts again, and a point with no neighbours is a dot. The axes fit the finite values, and bars leave out an infinite value as they did NaN. See "Missing values" in the README, also for custom renderers.
 - An x-axis with a `min` above its `max` is an error that says so, in debug builds. It drew an empty plot. Release builds draw the axis from the smaller value to the larger. An `xRange` on the controller works with its ends in either order.
+- The Left and Right keys step past missing values. Before, landing on one hid the trackball or tooltip and sent the next press back to the middle.
+- A line, step line or area of a single point draws a dot, as a sparkline does. Before, it drew nothing.
+- A log y-axis no longer throws when a series has no values.
 
 ## 0.1.2
 

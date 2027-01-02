@@ -161,4 +161,56 @@ void main() {
     expect(() => LvLttb.select(data, 3, end: 5), throwsRangeError);
     expect(() => LvLttb.selectInto(data, 3, Int32List(2)), throwsArgumentError);
   });
+
+  group('missing values', () {
+    // 1,000 flat points with one peak, picked down to about 10 a bucket.
+    List<double> flat() => List<double>.filled(1000, 1)..[505] = 50;
+    final List<double> xs = <double>[for (int i = 0; i < 1000; i++) i + 0.0];
+
+    test('beside a peak do not hide it', () {
+      for (final double hole in <double>[
+        double.nan,
+        double.infinity,
+        double.negativeInfinity,
+      ]) {
+        // In the peak's bucket, the one before and the one after.
+        for (final int at in <int>[495, 503, 507, 515]) {
+          final List<double> ys = flat()..[at] = hole;
+          for (final LvXYData data in <LvXYData>[
+            _xy(xs, ys),
+            LvXYIndexed(length: 1000, x: (int i) => xs[i], y: (int i) => ys[i]),
+          ]) {
+            final Int32List kept = LvLttb.select(data, 102);
+            expect(kept, contains(505), reason: '$hole at $at');
+            if (hole.isNaN) {
+              expect(kept, isNot(contains(at)), reason: 'a one-point gap');
+            }
+          }
+        }
+      }
+    });
+
+    test('that fill buckets are kept, and the points around them picked', () {
+      final List<double> ys = flat()
+        ..fillRange(200, 300, double.nan)
+        ..[150] = 40
+        ..[350] = -40;
+      final Int32List kept = LvLttb.select(_xy(xs, ys), 102);
+      expect(kept, hasLength(102));
+      expect(kept, containsAll(<int>[150, 350, 505]));
+      final int missing = kept.where((int i) => ys[i].isNaN).length;
+      expect(missing, inInclusiveRange(9, 11));
+    });
+
+    test('and nothing else still give indices in order', () {
+      final Int32List kept = LvLttb.select(
+        _xy(xs, List<double>.filled(1000, double.nan)),
+        50,
+      );
+      expect(kept, hasLength(50));
+      for (int k = 1; k < 50; k++) {
+        expect(kept[k], greaterThan(kept[k - 1]));
+      }
+    });
+  });
 }
