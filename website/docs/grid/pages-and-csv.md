@@ -41,9 +41,12 @@ LvGridPager(
 `controller.csv()` gives the rows the grid shows as a `Stream<String>` of CSV text:
 
 ```dart
+import 'dart:convert';
+import 'dart:io';
+
 // Write the chunks to a file as they come…
 final IOSink sink = File(path).openWrite();
-await sink.addStream(controller.csv());
+await sink.addStream(controller.csv().transform(utf8.encoder));
 await sink.close();
 
 // …or join them.

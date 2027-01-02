@@ -11,6 +11,7 @@ dart run melos run analyze
 dart run melos run test
 dart run melos run check:widgets-only
 dart run melos run check:public-names
+dart run melos run check:snippets      # Dart snippets in the READMEs and the site
 ```
 
 Run all of them before saying a change is done.

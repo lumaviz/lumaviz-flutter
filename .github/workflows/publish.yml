@@ -14,6 +14,7 @@ on:
     tags:
       - "lumaviz_core-v[0-9]+.[0-9]+.[0-9]+*"
       - "lumaviz_charts-v[0-9]+.[0-9]+.[0-9]+*"
+      - "lumaviz_grid-v[0-9]+.[0-9]+.[0-9]+*"
       - "lumaviz_gauges-v[0-9]+.[0-9]+.[0-9]+*"
       - "lumaviz_material-v[0-9]+.[0-9]+.[0-9]+*"
       - "lumaviz_cupertino-v[0-9]+.[0-9]+.[0-9]+*"
